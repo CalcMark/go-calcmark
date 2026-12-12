@@ -114,3 +114,30 @@ func TestParseRecovery_FrontmatterScaleStillAppliesToCleanLines(t *testing.T) {
 	}
 	t.Fatal("no calc block")
 }
+
+// A half-typed assignment (`time = number(distance / speed`, the user
+// still wrapping names in number()) stays in the calc block with a
+// parse_error on its own line; the lines above keep their values and no
+// "looks like a calculation" warning is needed because it is not text.
+func TestParseRecovery_HalfTypedAssignmentStaysInBlock(t *testing.T) {
+	cb := evaluateSingleBlock(t, "distance = 100 km\nspeed = 5 miles\ntime = number(distance / speed\n")
+	results := cb.Results()
+	if len(results) != 3 {
+		t.Fatalf("len(Results()) = %d, want 3: %v", len(results), results)
+	}
+	if results[0] == nil || results[1] == nil {
+		t.Fatalf("clean lines lost their values: %v", results)
+	}
+	if results[2] != nil {
+		t.Errorf("half-typed line should have no value, got %v", results[2])
+	}
+	var parseErrLines []int
+	for _, d := range cb.Diagnostics() {
+		if d.Code == "parse_error" {
+			parseErrLines = append(parseErrLines, d.Line)
+		}
+	}
+	if len(parseErrLines) != 1 || parseErrLines[0] != 3 {
+		t.Errorf("want one parse_error on line 3, got lines %v", parseErrLines)
+	}
+}

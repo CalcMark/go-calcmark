@@ -1104,6 +1104,8 @@ a = 22       -> 22
 f = a * 2    -> 44
 ```
 
+A half-typed assignment stays a calculation too. While you edit `time = distance / speed` into `time = number(distance) / number(speed)`, states such as `time = number(distance / speed` are still incomplete at the end of the line, so the line stays in its calc block with a `parse_error`, and later lines can still use `time`. Assignment-shaped prose such as `x = the thing we want` breaks the grammar in the middle of the line and stays Markdown.
+
 An incomplete line that does not look like a calculation at all, such as `x *`, is classified as Markdown instead (see [Edge Cases](#edge-cases)).
 
 ### Diagnostic Codes

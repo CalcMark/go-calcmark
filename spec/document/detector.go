@@ -1,6 +1,7 @@
 package document
 
 import (
+	"errors"
 	"strings"
 
 	"github.com/CalcMark/go-calcmark/v2/spec/features"
@@ -526,6 +527,16 @@ func (d *Detector) isCalculationWithKnownNames(line string, knownNames map[strin
 		if isCalcUnambiguousLeader(first.Type) {
 			return true, nil
 		}
+		// `name = <partial>` whose parse error sits at end of line is
+		// a viable prefix of an assignment: the user is mid-edit
+		// (`time = number(distance / speed`). Keep it calc so the
+		// block does not split and re-render on every keystroke; the
+		// evaluator's per-line recovery reports the parse error.
+		// Assignment-shaped prose (`x = the thing we want`) fails
+		// mid-line and stays text.
+		if isAssignmentLead(meaningfulTokens) && parseErrorAtEndOfLine(source, parseErr) {
+			return true, nil
+		}
 		return false, nil
 	}
 
@@ -533,6 +544,33 @@ func (d *Detector) isCalculationWithKnownNames(line string, knownNames map[strin
 	// `Hello` parses as a bare identifier; the token-shape check
 	// (`looksLikeCalculation`) is what filters those out as prose.
 	return d.looksLikeCalculation(meaningfulTokens, knownNames), nil
+}
+
+// isAssignmentLead reports whether tokens start with `IDENT =`.
+func isAssignmentLead(tokens []lexer.Token) bool {
+	return len(tokens) >= 2 && tokens[0].Type == lexer.IDENTIFIER && tokens[1].Type == lexer.ASSIGN
+}
+
+// parseErrorAtEndOfLine reports whether parseErr points at the end of
+// the (single-line) source: the parser consumed every token and then
+// wanted more, which is what an incomplete calculation looks like.
+// Errors that land on an earlier token mean the text itself does not
+// fit the grammar, which is what prose looks like.
+func parseErrorAtEndOfLine(source string, parseErr error) bool {
+	var pe *parser.ParseError
+	if !errors.As(parseErr, &pe) {
+		return false
+	}
+	tokens, err := lexer.NewLexer(source).Tokenize()
+	if err != nil {
+		return false
+	}
+	for _, tok := range tokens {
+		if tok.Type == lexer.NEWLINE || tok.Type == lexer.EOF {
+			return pe.Line == tok.Line && pe.Column >= tok.Column
+		}
+	}
+	return false
 }
 
 // isCalcUnambiguousLeader returns true when the given leading token
