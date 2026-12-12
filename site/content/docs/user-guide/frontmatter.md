@@ -5,7 +5,7 @@ weight: 3
 
 CalcMark uses YAML frontmatter to configure document-wide behavior: global variables, directive references, template interpolation, and scaling/conversion transforms.
 
-Editors with CalcMark LSP support (including the TUI and the CalcMark web editor) show hover documentation, completion, and document-outline entries for CalcMark-specific frontmatter keys. Keys outside the CalcMark set (e.g., Jekyll-style `title`, `date`, `author`) pass through untouched with no editor hints. The authoritative list of CalcMark-grammar keys lives in [`spec/document/frontmatter_registry.go`](https://github.com/CalcMark/go-calcmark/blob/main/spec/document/frontmatter_registry.go).
+Editors with CalcMark LSP support (including the TUI and the CalcMark web editor) show hover documentation, completion, and document-outline entries for CalcMark-specific frontmatter keys. Keys outside the CalcMark set (e.g., Jekyll-style `title`, `date`, `author`) pass through untouched with no editor hints; see [Other Keys](#other-keys). The authoritative list of CalcMark-grammar keys lives in [`spec/document/frontmatter_registry.go`](https://github.com/CalcMark/go-calcmark/blob/main/spec/document/frontmatter_registry.go).
 
 ### Global Variables {#global-variables}
 
@@ -221,3 +221,26 @@ calendar_year_offset: before       # optional — `before` (default) or `after`
 The setting only affects labeling; the duration and quarter shape of the fiscal year are unchanged. It has no effect when `fiscal_year_starts: january`.
 
 See [Dates & Time → Fiscal Periods](../dates/#fiscal) for fiscal expressions and worked examples.
+
+### Other Keys {#other-keys}
+
+Frontmatter is ordinary Markdown YAML frontmatter, so it can hold keys that mean nothing to CalcMark, such as the `title`, `date`, `author`, and `tags` used by Hugo, Jekyll, Obsidian, and other Markdown tools:
+
+```yaml
+---
+title: 2027 Budget
+author: Finance team
+tags: [planning, budget]
+globals:
+  tax_rate: 0.32
+---
+```
+
+CalcMark leaves these keys alone:
+
+- CalcMark doesn't change them, so the same file still works with the other tools that read them.
+- Calculations can't read them. `title` in a calc line is an undefined variable, and `{{title}}` in prose is not filled in. To use a value in a calculation, put it under `globals:` and reference it as `@globals.name`.
+- HTML output (`cm convert --to=html`) lists them in the frontmatter section along with the CalcMark settings.
+- The CalcMark web editor's frontmatter panel shows them read-only under **Other**. Edit them in the document's YAML.
+
+The CalcMark keys are `globals`, `exchange`, `scale`, `convert_to`, `measurement`, `fiscal_year_starts`, and `calendar_year_offset`. Anything else is an other key.
