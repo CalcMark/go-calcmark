@@ -306,6 +306,21 @@ func (c *Checker) checkIdentifier(id *ast.Identifier) {
 	if !c.env.Has(id.Name) {
 		// Check if it's a boolean keyword (true, false, yes, no, etc.)
 		if !isBooleanKeyword(id.Name) {
+			// A bare name that matches a frontmatter global means the
+			// @globals. prefix is missing. Say exactly that, so the name does
+			// not read as reserved.
+			if c.isFrontmatterGlobal(id.Name) {
+				ref := "@globals." + id.Name
+				c.addDiagnostic(Diagnostic{
+					Severity: Error,
+					Code:     DiagUndefinedVariable,
+					Message:  `undefined variable "` + id.Name + `" — did you mean "` + ref + `"?`,
+					Detailed: `"` + id.Name + `" is a frontmatter global. Globals are referenced with the @globals. prefix: ` + ref,
+					Range:    id.Range,
+				})
+				return
+			}
+
 			// Build helpful error message
 			msg := `undefined variable "` + id.Name + `"`
 
@@ -349,6 +364,11 @@ func (c *Checker) checkIdentifier(id *ast.Identifier) {
 			})
 		}
 	}
+}
+
+// isFrontmatterGlobal reports whether name is a key in the frontmatter globals.
+func (c *Checker) isFrontmatterGlobal(name string) bool {
+	return c.frontmatter != nil && c.frontmatter.HasGlobals() && c.frontmatter.HasGlobal(name)
 }
 
 // checkFunctionCall validates function calls.

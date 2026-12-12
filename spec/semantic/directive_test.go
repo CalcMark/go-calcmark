@@ -145,3 +145,75 @@ func TestCheckDirectiveRef_InvalidDirective(t *testing.T) {
 		})
 	}
 }
+
+// A bare identifier that matches a frontmatter global is almost always a
+// user who forgot the @globals. prefix. The diagnostic must name the exact
+// fix rather than a bare "undefined variable", so it does not read like the
+// name is reserved.
+func TestCheckIdentifier_BareGlobalNameSuggestsDirective(t *testing.T) {
+	c := NewChecker()
+	c.SetFrontmatter(&mockFrontmatter{
+		hasGlobals: true,
+		globals:    map[string]bool{"goal": true},
+		globalKeys: []string{"goal"},
+	})
+
+	nodes := []ast.Node{
+		&ast.Assignment{Name: "b", Value: &ast.Identifier{Name: "goal"}},
+	}
+	diags := c.Check(nodes)
+	if len(diags) != 1 {
+		t.Fatalf("expected 1 diagnostic, got %d: %v", len(diags), diags)
+	}
+	d := diags[0]
+	if d.Code != DiagUndefinedVariable {
+		t.Errorf("code = %q, want %q", d.Code, DiagUndefinedVariable)
+	}
+	wantMsg := `undefined variable "goal" — did you mean "@globals.goal"?`
+	if d.Message != wantMsg {
+		t.Errorf("message = %q, want %q", d.Message, wantMsg)
+	}
+	if !strings.Contains(d.Detailed, "@globals.goal") {
+		t.Errorf("detailed should explain the @globals prefix, got %q", d.Detailed)
+	}
+}
+
+// A local variable with the same name as a global is a normal variable and
+// must not trigger the hint.
+func TestCheckIdentifier_LocalShadowsGlobalNoHint(t *testing.T) {
+	c := NewChecker()
+	c.SetFrontmatter(&mockFrontmatter{
+		hasGlobals: true,
+		globals:    map[string]bool{"goal": true},
+		globalKeys: []string{"goal"},
+	})
+
+	nodes := []ast.Node{
+		&ast.Assignment{Name: "goal", Value: &ast.NumberLiteral{Value: "1"}},
+		&ast.Assignment{Name: "b", Value: &ast.Identifier{Name: "goal"}},
+	}
+	if diags := c.Check(nodes); len(diags) != 0 {
+		t.Errorf("expected no diagnostics, got %v", diags)
+	}
+}
+
+// An undefined name that is not a global keeps the ordinary message.
+func TestCheckIdentifier_UnrelatedNameNoGlobalHint(t *testing.T) {
+	c := NewChecker()
+	c.SetFrontmatter(&mockFrontmatter{
+		hasGlobals: true,
+		globals:    map[string]bool{"goal": true},
+		globalKeys: []string{"goal"},
+	})
+
+	nodes := []ast.Node{
+		&ast.Assignment{Name: "b", Value: &ast.Identifier{Name: "budget"}},
+	}
+	diags := c.Check(nodes)
+	if len(diags) != 1 {
+		t.Fatalf("expected 1 diagnostic, got %d: %v", len(diags), diags)
+	}
+	if strings.Contains(diags[0].Message, "@globals") {
+		t.Errorf("unrelated name should not suggest a global, got %q", diags[0].Message)
+	}
+}
