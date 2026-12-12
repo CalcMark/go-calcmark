@@ -41,6 +41,10 @@ type DocumentSnapshot struct {
 	Evaluator   *implDoc.Evaluator
 	Diagnostics []specDoc.Diagnostic
 	HTML        string
+	// Version is the client's document version this snapshot was built
+	// from (textDocument version). Echoed on every push so a client can
+	// drop answers about text it has already replaced.
+	Version protocol.Integer
 }
 
 // documentState holds the mutable state for a single open document.

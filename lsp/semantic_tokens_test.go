@@ -297,3 +297,78 @@ func TestSemanticTokensLegend(t *testing.T) {
 		t.Errorf("first modifier = %q, want 'declaration'", legend.TokenModifiers[0])
 	}
 }
+
+// --- One verdict: highlighting follows the document's block kinds ---
+
+// lineTokenTypes decodes semantic token data into the token types found
+// on each 0-based line.
+func lineTokenTypes(data []uint32) map[int][]uint32 {
+	out := map[int][]uint32{}
+	line := 0
+	for i := 0; i+4 < len(data); i += 5 {
+		line += int(data[i])
+		out[line] = append(out[line], data[i+3])
+	}
+	return out
+}
+
+// Highlighting, completion and the rendered preview used to disagree
+// about the same line: the highlighter only knew `#`, `>`, `- ` and `* `
+// prefixes, so prose got variable colouring while the preview rendered it
+// as a paragraph. Lines now take the kind of the block they sit in.
+func TestEncodeSemanticTokens_ProseLineFollowsTextBlock(t *testing.T) {
+	s := NewServer()
+	snap := s.evaluate("price = 100\n\nThis is some prose about the price.\n")
+	types := lineTokenTypes(encodeSemanticTokens(snap))
+	if got := types[2]; len(got) != 1 || got[0] != uint32(semComment) {
+		t.Errorf("prose line tokens = %v, want one semComment", got)
+	}
+	if got := types[0]; len(got) == 0 || got[0] != uint32(semVariable) {
+		t.Errorf("calc line tokens = %v, want lexer tokens starting with semVariable", got)
+	}
+}
+
+// A half-typed assignment stays in its calc block (detector viable-prefix
+// rule), so it keeps calc highlighting while the user finishes it.
+func TestEncodeSemanticTokens_HalfTypedAssignmentStaysCalc(t *testing.T) {
+	s := NewServer()
+	snap := s.evaluate("distance = 100 km\nspeed = 5 miles\ntime = number(distance / speed\n")
+	types := lineTokenTypes(encodeSemanticTokens(snap))
+	for _, tt := range types[2] {
+		if tt == uint32(semComment) {
+			t.Fatalf("half-typed assignment highlighted as prose: %v", types[2])
+		}
+	}
+	if len(types[2]) == 0 {
+		t.Fatal("half-typed assignment has no tokens")
+	}
+}
+
+// Assignment-shaped prose is a text block, so it is highlighted as prose.
+func TestEncodeSemanticTokens_AssignmentShapedProseIsComment(t *testing.T) {
+	s := NewServer()
+	snap := s.evaluate("x = the thing we want\n")
+	types := lineTokenTypes(encodeSemanticTokens(snap))
+	if got := types[0]; len(got) != 1 || got[0] != uint32(semComment) {
+		t.Errorf("tokens = %v, want one semComment", got)
+	}
+}
+
+// Line mapping holds across leading blanks, blank runs and frontmatter.
+func TestEncodeSemanticTokens_LineMappingSurvivesBlanksAndFrontmatter(t *testing.T) {
+	s := NewServer()
+	src := "---\nscale: 1\n---\n\n# Costs\n\n\nprice = 100\n\n\nSome prose here.\ntotal = price * 2\n"
+	types := lineTokenTypes(encodeSemanticTokens(s.evaluate(src)))
+	wantProse := map[int]bool{4: true, 10: true}
+	wantCalc := []int{7, 11}
+	for line := range wantProse {
+		if got := types[line]; len(got) != 1 || got[0] != uint32(semComment) {
+			t.Errorf("line %d tokens = %v, want one semComment", line, got)
+		}
+	}
+	for _, line := range wantCalc {
+		if got := types[line]; len(got) == 0 || got[0] != uint32(semVariable) {
+			t.Errorf("line %d tokens = %v, want calc tokens", line, got)
+		}
+	}
+}

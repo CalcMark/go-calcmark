@@ -3,6 +3,7 @@ package lsp
 import (
 	"strings"
 
+	specDoc "github.com/CalcMark/go-calcmark/v2/spec/document"
 	"github.com/CalcMark/go-calcmark/v2/spec/lexer"
 	"github.com/tliron/glsp"
 	protocol "github.com/tliron/glsp/protocol_3_16"
@@ -77,17 +78,42 @@ func (s *Server) textDocumentSemanticTokensFull(_ *glsp.Context, params *protoco
 	}, nil
 }
 
+// lineIsProse returns, per 0-based source line, whether the snapshot's
+// document put that line in a text block. Lines outside every block
+// (frontmatter, or no document) are absent and fall back to the prefix
+// heuristic. Flat-mode blocks are contiguous after the frontmatter, the
+// same arithmetic the evaluator's blockLineOffset uses.
+func lineIsProse(snap *DocumentSnapshot) map[int]bool {
+	out := map[int]bool{}
+	if snap.Document == nil {
+		return out
+	}
+	line := 0
+	if fm := snap.Document.GetFrontmatter(); fm != nil {
+		line = fm.LineCount()
+	}
+	for _, node := range snap.Document.GetBlocks() {
+		_, isText := node.Block.(*specDoc.TextBlock)
+		for range node.Block.Source() {
+			out[line] = isText
+			line++
+		}
+	}
+	return out
+}
+
 // encodeSemanticTokens produces the LSP-encoded semantic token data from a snapshot.
-// Classifies each line independently using the same heuristic as completions:
-// markdown-prefixed lines → comment tokens, everything else → lexer tokens.
-// This avoids relying on block structure, which doesn't account for inter-block
-// blank separator lines and causes line classification to shift.
+// Each line takes the kind of the document block it sits in, so highlighting
+// agrees with the rendered preview and the evaluator: text-block lines →
+// one comment token, calc-block lines → lexer tokens. Lines outside any
+// block fall back to the markdown-prefix heuristic.
 func encodeSemanticTokens(snap *DocumentSnapshot) []protocol.UInteger {
 	if snap.Source == "" {
 		return nil
 	}
 
 	lines := strings.Split(snap.Source, "\n")
+	prose := lineIsProse(snap)
 
 	var data []protocol.UInteger
 	prevLine := 0
@@ -98,7 +124,11 @@ func encodeSemanticTokens(snap *DocumentSnapshot) []protocol.UInteger {
 			continue
 		}
 
-		if isMarkdownLine(lineText) {
+		isProse, known := prose[lineIdx]
+		if !known {
+			isProse = isMarkdownLine(lineText)
+		}
+		if isProse {
 			// Markdown line → single comment token spanning the line
 			runeLen := len([]rune(lineText))
 			deltaLine := lineIdx - prevLine

@@ -15,6 +15,29 @@ import (
 type DocumentRenderedParams struct {
 	URI  string `json:"uri"`
 	HTML string `json:"html"`
+	// Version is the document version the HTML was rendered from.
+	// Omitted (0) only when the client never sent one.
+	Version protocol.Integer `json:"version,omitempty"`
+}
+
+// renderedParams builds the calcmark/documentRendered payload for a snapshot.
+func renderedParams(uri string, snap *DocumentSnapshot) DocumentRenderedParams {
+	return DocumentRenderedParams{URI: uri, HTML: snap.HTML, Version: snap.Version}
+}
+
+// diagnosticsParams builds the publishDiagnostics payload for a snapshot,
+// tagged with the document version it describes.
+func diagnosticsParams(uri string, snap *DocumentSnapshot) protocol.PublishDiagnosticsParams {
+	diags := make([]protocol.Diagnostic, 0, len(snap.Diagnostics))
+	for _, d := range snap.Diagnostics {
+		diags = append(diags, toLSPDiagnostic(d))
+	}
+	params := protocol.PublishDiagnosticsParams{URI: uri, Diagnostics: diags}
+	if snap.Version != 0 {
+		version := protocol.UInteger(snap.Version)
+		params.Version = &version
+	}
+	return params
 }
 
 func debugLog(format string, args ...any) {
@@ -39,6 +62,7 @@ func (s *Server) textDocumentDidOpen(ctx *glsp.Context, params *protocol.DidOpen
 	}
 
 	snap := s.evaluate(source)
+	snap.Version = params.TextDocument.Version
 	debugLog("didOpen: evaluated, diagnostics=%d", len(snap.Diagnostics))
 
 	ds := &documentState{}
@@ -51,10 +75,7 @@ func (s *Server) textDocumentDidOpen(ctx *glsp.Context, params *protocol.DidOpen
 
 	s.publishDiagnostics(ctx, uri, snap)
 	snap.HTML = s.renderHTML(snap)
-	ctx.Notify("calcmark/documentRendered", DocumentRenderedParams{
-		URI:  uri,
-		HTML: snap.HTML,
-	})
+	ctx.Notify("calcmark/documentRendered", renderedParams(uri, snap))
 	debugLog("didOpen: published diagnostics")
 	return nil
 }
@@ -95,15 +116,14 @@ func (s *Server) textDocumentDidChange(ctx *glsp.Context, params *protocol.DidCh
 	}
 
 	notifyCtx := ctx
+	version := params.TextDocument.Version
 	ds.timer = time.AfterFunc(debounceDelay, func() {
 		snap := s.evaluate(source)
+		snap.Version = version
 		snap.HTML = s.renderHTML(snap)
 		ds.setSnapshot(snap)
 		s.publishDiagnostics(notifyCtx, uri, snap)
-		notifyCtx.Notify("calcmark/documentRendered", DocumentRenderedParams{
-			URI:  uri,
-			HTML: snap.HTML,
-		})
+		notifyCtx.Notify("calcmark/documentRendered", renderedParams(uri, snap))
 	})
 	ds.mu.Unlock()
 
@@ -131,16 +151,7 @@ func (s *Server) textDocumentDidClose(_ *glsp.Context, params *protocol.DidClose
 
 // publishDiagnostics sends diagnostics to the client for the given document.
 func (s *Server) publishDiagnostics(ctx *glsp.Context, uri string, snap *DocumentSnapshot) {
-	diags := make([]protocol.Diagnostic, 0, len(snap.Diagnostics))
-
-	for _, d := range snap.Diagnostics {
-		diags = append(diags, toLSPDiagnostic(d))
-	}
-
-	ctx.Notify(protocol.ServerTextDocumentPublishDiagnostics, protocol.PublishDiagnosticsParams{
-		URI:         uri,
-		Diagnostics: diags,
-	})
+	ctx.Notify(protocol.ServerTextDocumentPublishDiagnostics, diagnosticsParams(uri, snap))
 }
 
 // publishSingleDiagnostic is a convenience to publish a single diagnostic without a full snapshot.
