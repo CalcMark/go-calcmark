@@ -28,15 +28,30 @@ func (da *DependencyAnalyzer) AnalyzeBlock(block *CalcBlock) error {
 	// Join source lines for parsing
 	source := strings.Join(block.source, "\n") + "\n"
 
-	// Parse the source
-	nodes, err := parser.Parse(source)
+	// Parse with per-line recovery so a line that does not parse yet
+	// (`100 /` mid-typing) still leaves the block's other definitions
+	// and references visible to the rest of the document.
+	stmts, err := parser.ParseStatements(source)
 	if err != nil {
 		block.SetError(err)
 		return err
 	}
+	var parseErr error
+	nodes := make([]ast.Node, 0, len(stmts))
+	aligned := make([]ast.Node, len(stmts)) // nil where a line did not parse
+	for i, s := range stmts {
+		if s.Err != nil {
+			if parseErr == nil {
+				parseErr = s.Err
+			}
+			continue
+		}
+		nodes = append(nodes, s.Node)
+		aligned[i] = s.Node
+	}
 
 	// Store parsed statements
-	block.SetStatements(nodes)
+	block.SetStatements(aligned)
 
 	// Extract defined and referenced variables.
 	// Use a map to track defined variables (deduplicates reassignments).
@@ -68,6 +83,10 @@ func (da *DependencyAnalyzer) AnalyzeBlock(block *CalcBlock) error {
 	block.SetVariables(definedOrder)
 	block.SetDependencies(dependencies)
 
+	if parseErr != nil {
+		block.SetError(parseErr)
+		return parseErr
+	}
 	return nil
 }
 
