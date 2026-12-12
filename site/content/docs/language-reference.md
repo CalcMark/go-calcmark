@@ -406,6 +406,7 @@ z = unknown * 2     -> MARKDOWN (unknown is undefined)
 | `![alt](img.png)` | MARKDOWN | Image syntax |
 | `[ref]: https://…` | MARKDOWN | Link definition |
 | `x *` | MARKDOWN | Incomplete expression |
+| `price = 100` on the line right after prose | CALCULATION | Calc lines never merge into the paragraph above or below; no blank line is needed |
 | `average` | MARKDOWN | Not reserved, not in context |
 | `avg` | MARKDOWN | Reserved keyword alone (not a valid expression) |
 
@@ -1093,10 +1094,23 @@ See the [User Guide: Growth Functions](/docs/user-guide/functions/#growth-functi
 | **Warning** | Line evaluates but issue is noted |
 | **Hint** | Suggestion or style recommendation |
 
+### One bad line {#one-bad-line}
+
+An error on one line of a calc block costs only that line. If a calculation line fails to parse, for example `100 /` while you are still typing, it gets a `parse_error` diagnostic and no value. The other lines in the block keep their values, later blocks can still use the variables they define, and `scale` and `convert_to` still apply to them.
+
+```text
+100 /        -> parse_error, no value
+a = 22       -> 22
+f = a * 2    -> 44
+```
+
+An incomplete line that does not look like a calculation at all, such as `x *`, is classified as Markdown instead (see [Edge Cases](#edge-cases)).
+
 ### Diagnostic Codes
 
 | Code | Severity | Description |
 |------|----------|-------------|
+| `parse_error` | Error | Line inside a calc block does not parse; only that line loses its value |
 | `type_mismatch` | Error | Incompatible types in operation |
 | `division_by_zero` | Error | Division or modulus by zero |
 | `invalid_currency_code` | Error | Unsupported currency symbol |

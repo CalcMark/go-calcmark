@@ -30,6 +30,8 @@ project_end = @globals.base_date + @globals.sprint_length * 6
 monthly_transfer = @globals.bandwidth over 30 days
 ```
 
+The prefix is required. A bare `tax_rate` is an ordinary variable name, so it is undefined unless the document assigns it. In the CalcMark web editor, the Globals section of the frontmatter panel shows the `@globals.` form, and hovering a global's name shows how to reference it.
+
 Globals support all CalcMark literal types:
 
 - **Numbers**: `42`, `3.14`, `1.5K`, `25%`
