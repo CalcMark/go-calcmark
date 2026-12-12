@@ -40,3 +40,14 @@ jobs:
           repository: CalcMark/calcmark-lark
           event-type: go-calcmark-release
           client-payload: '{"tag": "${{ github.ref_name }}"}'
+      # Ship the release to calcmark.app: cmw's "Bump go-calcmark"
+      # workflow opens a PR pinning this tag, merges it once CI is green,
+      # and cmw's deploy workflow ships the merge to Fly.io.
+      - name: Notify cmw
+        if: "!contains(github.ref_name, '-')"
+        uses: peter-evans/repository-dispatch@v3
+        with:
+          token: ${{ secrets.CMW_DISPATCH_TOKEN }}
+          repository: CalcMark/cmw
+          event-type: go-calcmark-release
+          client-payload: '{"tag": "${{ github.ref_name }}"}'
