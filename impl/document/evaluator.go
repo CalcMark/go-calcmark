@@ -256,28 +256,16 @@ func (e *Evaluator) EvaluateBlock(doc *document.Document, blockID string) error 
 			if !strings.HasSuffix(source, "\n") {
 				source += "\n"
 			}
-			nodes, parseErr := parser.Parse(source)
-			if parseErr != nil {
-				cb.SetError(parseErr)
-				// Add diagnostic but continue to next block
-				if pe, ok := parseErr.(*parser.ParseError); ok && pe.Line > 0 {
-					var lineOff int
-					if doc != nil {
-						lineOff = blockLineOffset(doc, node.ID)
-					}
-					cb.AddDiagnostic(document.Diagnostic{
-						Severity: "error",
-						Code:     "parse_error",
-						Message:  pe.Message,
-						Line:     pe.Line,
-						Column:   pe.Column,
-						DocLine:  pe.Line + lineOff,
-					})
-				}
+			// Per-line parse errors are recoverable: the block's clean
+			// statements still evaluate (and are reported) in both passes.
+			stmts, fatalErr := parser.ParseStatements(source)
+			if fatalErr != nil {
+				cb.SetError(fatalErr)
 				hasErrors = true
 				nonRecoverableBlocks[node.ID] = true
 				continue
 			}
+			nodes := parsedNodes(stmts)
 
 			// Extract variables that THIS execution will define
 			currentlyDefining := make([]string, 0)
@@ -466,25 +454,21 @@ func (e *Evaluator) evaluateCalcBlockSelective(blockID string, block *document.C
 		source += "\n"
 	}
 
-	nodes, err := parser.Parse(source)
+	// Parse with per-line recovery: a line that does not parse (say
+	// `100 /` while the user is still typing) gets a parse_error and no
+	// value, and every other statement in the block still evaluates.
+	stmts, err := parser.ParseStatements(source)
 	if err != nil {
+		// Only whole-source failures (security limits) land here.
 		block.SetError(err)
-		// Convert ParseError to Diagnostic for position info
-		if pe, ok := err.(*parser.ParseError); ok && pe.Line > 0 {
-			block.AddDiagnostic(document.Diagnostic{
-				Severity: "error",
-				Code:     "parse_error",
-				Message:  pe.Message,
-				Line:     pe.Line,
-				Column:   pe.Column,
-				DocLine:  pe.Line + lineOff,
-			})
-		}
 		return err
 	}
+	nodes := parsedNodes(stmts)
+	parseErr := recordParseErrors(block, stmts, lineOff)
 
-	// Store parsed AST
-	block.SetStatements(nodes)
+	// Store parsed AST, one entry per statement (nil where a line did
+	// not parse) so it stays index-aligned with Results().
+	block.SetStatements(statementNodes(stmts))
 
 	// 2. Semantic check with the provided environment
 	checker := semantic.NewChecker()
@@ -549,11 +533,17 @@ func (e *Evaluator) evaluateCalcBlockSelective(blockID string, block *document.C
 			)
 		}
 	}
-	results := make([]types.Type, 0, len(nodes))
+	results := make([]types.Type, 0, len(stmts))
 	var firstErr error
-	hadErrors := false
+	hadErrors := parseErr != nil
 
-	for _, node := range nodes {
+	for _, stmt := range stmts {
+		// Lines that did not parse keep their slot with no value.
+		if stmt.Err != nil {
+			results = append(results, nil)
+			continue
+		}
+		node := stmt.Node
 		// Statements the checker rejected are skipped, not run
 		// (go-calcmark#113): their variable is marked errored so later
 		// references cascade, and the clean statements around them still
@@ -634,10 +624,7 @@ func (e *Evaluator) evaluateCalcBlockSelective(blockID string, block *document.C
 		// The semantic error, when there is one, names the block: it is
 		// what the user must fix first and what the block reported before
 		// clean statements were allowed to run alongside it.
-		blockErr := semErrs.first
-		if blockErr == nil {
-			blockErr = firstErr
-		}
+		blockErr := firstNonNil(parseErr, semErrs.first, firstErr)
 		if blockErr != nil {
 			block.SetError(blockErr)
 		}
@@ -806,25 +793,21 @@ func (e *Evaluator) evaluateCalcBlockWithDoc(blockID string, block *document.Cal
 		source += "\n"
 	}
 
-	nodes, err := parser.Parse(source)
+	// Parse with per-line recovery: a line that does not parse (say
+	// `100 /` while the user is still typing) gets a parse_error and no
+	// value, and every other statement in the block still evaluates.
+	stmts, err := parser.ParseStatements(source)
 	if err != nil {
+		// Only whole-source failures (security limits) land here.
 		block.SetError(err)
-		// Convert ParseError to Diagnostic for position info
-		if pe, ok := err.(*parser.ParseError); ok && pe.Line > 0 {
-			block.AddDiagnostic(document.Diagnostic{
-				Severity: "error",
-				Code:     "parse_error",
-				Message:  pe.Message,
-				Line:     pe.Line,
-				Column:   pe.Column,
-				DocLine:  pe.Line + lineOff,
-			})
-		}
 		return err
 	}
+	nodes := parsedNodes(stmts)
+	parseErr := recordParseErrors(block, stmts, lineOff)
 
-	// Store parsed AST
-	block.SetStatements(nodes)
+	// Store parsed AST, one entry per statement (nil where a line did
+	// not parse) so it stays index-aligned with Results().
+	block.SetStatements(statementNodes(stmts))
 
 	// 2. Semantic check with current environment
 	checker := semantic.NewChecker()
@@ -894,11 +877,17 @@ func (e *Evaluator) evaluateCalcBlockWithDoc(blockID string, block *document.Cal
 			)
 		}
 	}
-	results := make([]types.Type, 0, len(nodes))
+	results := make([]types.Type, 0, len(stmts))
 	var firstErr error
-	hadErrors := false
+	hadErrors := parseErr != nil
 
-	for _, node := range nodes {
+	for _, stmt := range stmts {
+		// Lines that did not parse keep their slot with no value.
+		if stmt.Err != nil {
+			results = append(results, nil)
+			continue
+		}
+		node := stmt.Node
 		// See the block-with-env path: checker-rejected statements are
 		// skipped and their variable marked errored (go-calcmark#113).
 		if semErrs.skips(node) {
@@ -967,10 +956,7 @@ func (e *Evaluator) evaluateCalcBlockWithDoc(blockID string, block *document.Cal
 	if hadErrors {
 		// The semantic error, when there is one, names the block (see
 		// the block-with-env path).
-		blockErr := semErrs.first
-		if blockErr == nil {
-			blockErr = firstErr
-		}
+		blockErr := firstNonNil(parseErr, semErrs.first, firstErr)
 		if blockErr != nil {
 			block.SetError(blockErr)
 		}
@@ -1047,8 +1033,11 @@ func applyTransforms(doc *document.Document, onlyIDs []string) {
 // Statements that explicitly reference @scale are exempt from scaling
 // to prevent double-scaling (e.g., "per_loaf = cost / @scale").
 func applyBlockTransform(node *document.BlockNode, fm *document.Frontmatter) {
+	// Blocks with errors still transform: their clean statements carry
+	// values that must match the rest of the document (an errored line
+	// is a nil result, which transform.Apply passes through).
 	cb, ok := node.Block.(*document.CalcBlock)
-	if !ok || cb.Error() != nil {
+	if !ok {
 		return
 	}
 
@@ -1098,8 +1087,11 @@ func applyBlockTransform(node *document.BlockNode, fm *document.Frontmatter) {
 
 	cb.SetResults(transformed)
 
-	if len(transformed) > 0 {
-		cb.SetLastValue(transformed[len(transformed)-1])
+	for _, t := range slices.Backward(transformed) {
+		if t != nil {
+			cb.SetLastValue(t)
+			break
+		}
 	}
 }
 

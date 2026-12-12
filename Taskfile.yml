@@ -139,7 +139,7 @@ tasks:
   modernize:
     internal: true
     cmds:
-      - go run golang.org/x/tools/gopls/internal/analysis/modernize/cmd/modernize@latest ./...
+      - go run golang.org/x/tools/go/analysis/passes/modernize/cmd/modernize@v0.49.0 ./...
       - echo '✓ Modernize check passed'
 
   staticcheck:

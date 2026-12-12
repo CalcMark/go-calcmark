@@ -65,6 +65,16 @@ track every release going forward.
 
 ### Fixed
 
+- **A line that does not parse no longer blanks its whole block.** A
+  half-typed line such as `100 /` used to fail the parse of the entire
+  calc block, so every other line lost its value until the line was
+  finished. The parser now recovers at the end of the failing line
+  (`parser.ParseStatements`), the line gets a `parse_error` diagnostic
+  and a nil result, and the rest of the block evaluates as usual,
+  including `scale:` / `convert_to:` transforms. `Results()` and
+  `Statements()` keep one slot per non-blank line. `parser.Parse` keeps
+  its strict all-or-nothing contract.
+
 - **Blocks with semantic errors still evaluate their clean statements**
   (#113). The evaluator used to stop at the first checker error, so a
   block containing one redefinition showed no values at all and never
