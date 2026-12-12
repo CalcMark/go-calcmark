@@ -814,6 +814,8 @@ ratio = number(operating_income) / number(total_revenue)
 
 **Don't over-wrap.** If a value is already a plain number (from a previous `number()` call, or because it was never typed), wrapping it again is harmless but noisy. Only wrap typed values (currency, quantity) that need their type stripped.
 
+**Wrapping in the web editor.** In the CalcMark web editor at [calcmark.app](https://calcmark.app), put the cursor just before an existing value and type `number(`, or pick `number` from the suggestions. The editor wraps the value that follows, so `time = distance / speed` becomes `time = number(distance) / speed`. Only the next value is wrapped, together with its unit (`number(100 km)`), never the rest of the expression. Press Esc straight away to get the `number(10 kg)` placeholder instead. Other functions that take a single value, such as `sqrt`, work the same way.
+
 The same rule applies to fractions with units:
 
 | Expression | Result | Why |
