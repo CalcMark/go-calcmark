@@ -63,7 +63,7 @@ func requireAdditiveValue(funcName, paramName string, val types.Type) (decimal.D
 	case *types.Rate:
 		return decZero, fmt.Errorf("%s: %s must be a number, quantity, or currency — got rate", funcName, paramName)
 	default:
-		return decZero, fmt.Errorf("%s: invalid %s: cannot extract numeric value from %T", funcName, paramName, val)
+		return decZero, fmt.Errorf("%s: invalid %s: cannot extract numeric value from %s", funcName, paramName, describeValue(val))
 	}
 }
 
@@ -88,7 +88,7 @@ func requirePeriodsCount(funcName string, val types.Type) (decimal.Decimal, erro
 	case *types.Currency:
 		return decZero, fmt.Errorf("%s: periods must be a plain number (iteration count) — got currency", funcName)
 	default:
-		return decZero, fmt.Errorf("%s: cannot extract period count from %T", funcName, val)
+		return decZero, fmt.Errorf("%s: cannot extract period count from %s", funcName, describeValue(val))
 	}
 }
 
@@ -111,7 +111,7 @@ func requirePercentageRate(funcName string, val types.Type) (decimal.Decimal, er
 	case *types.Duration:
 		return decZero, fmt.Errorf("%s: rate must be a percentage — got duration", funcName)
 	default:
-		return decZero, fmt.Errorf("%s: cannot extract rate from %T", funcName, val)
+		return decZero, fmt.Errorf("%s: cannot extract rate from %s", funcName, describeValue(val))
 	}
 }
 
@@ -126,7 +126,7 @@ func extractPeriodsFromDuration(val types.Type) (decimal.Decimal, string, error)
 	case *types.Quantity:
 		return v.Value, v.Unit, nil
 	default:
-		return decZero, "", fmt.Errorf("cannot extract period count from %T", val)
+		return decZero, "", fmt.Errorf("cannot extract period count from %s", describeValue(val))
 	}
 }
 

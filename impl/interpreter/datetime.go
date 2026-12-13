@@ -547,7 +547,7 @@ func (interp *Interpreter) evalEndOfExpr(e *ast.EndOfExpr) (types.Type, error) {
 	}
 	p, err := asPeriod(inner)
 	if err != nil {
-		return nil, fmt.Errorf("end of: inner expression must be a period; got %T", inner)
+		return nil, fmt.Errorf("end of: inner expression must be a period; got %s", describeValue(inner))
 	}
 	return p.End, nil
 }
@@ -564,7 +564,7 @@ func (interp *Interpreter) evalStartOfExpr(s *ast.StartOfExpr) (types.Type, erro
 	}
 	p, err := asPeriod(inner)
 	if err != nil {
-		return nil, fmt.Errorf("start of: inner expression must be a period; got %T", inner)
+		return nil, fmt.Errorf("start of: inner expression must be a period; got %s", describeValue(inner))
 	}
 	return p.Start, nil
 }

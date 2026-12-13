@@ -115,7 +115,7 @@ func (interp *Interpreter) evalUnitConversion(u *ast.UnitConversion) (types.Type
 		if _, isDate := result.(*types.Date); isDate {
 			return nil, fmt.Errorf("'in' conversion requires a period (got Date — use a period like 'this month', 'Q1', or 'FQ1')")
 		}
-		return nil, fmt.Errorf("'in' conversion requires a quantity or duration, got %T", result)
+		return nil, fmt.Errorf("'in' conversion requires a quantity or duration, got %s", describeValue(result))
 	}
 
 	// Use existing unit conversion logic
@@ -175,7 +175,7 @@ func (interp *Interpreter) evalCurrencyConversion(currency *types.Currency, targ
 func (interp *Interpreter) evalRateUnitConversion(result types.Type, targetUnit, targetTimeUnit string) (types.Type, error) {
 	rate, ok := result.(*types.Rate)
 	if !ok {
-		return nil, fmt.Errorf("rate unit conversion (e.g., 'm/s in inch/s') requires a rate, got %T", result)
+		return nil, fmt.Errorf("rate unit conversion (e.g., 'm/s in inch/s') requires a rate, got %s", describeValue(result))
 	}
 
 	// Convert the quantity part (e.g., meters to inches)

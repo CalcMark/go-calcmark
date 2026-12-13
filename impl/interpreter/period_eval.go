@@ -35,7 +35,7 @@ func asDate(t types.Type) (*types.Date, error) {
 	case *types.Period:
 		return v.Start, nil
 	default:
-		return nil, fmt.Errorf("expected Date or Period; got %T", t)
+		return nil, fmt.Errorf("expected Date or Period; got %s", describeValue(t))
 	}
 }
 
@@ -47,7 +47,7 @@ func asPeriod(t types.Type) (*types.Period, error) {
 	if p, ok := t.(*types.Period); ok {
 		return p, nil
 	}
-	return nil, fmt.Errorf("expected Period; got %T", t)
+	return nil, fmt.Errorf("expected Period; got %s", describeValue(t))
 }
 
 // relativeWeekPeriod constructs the Period for `this/next/last
@@ -266,7 +266,7 @@ func (interp *Interpreter) evalLengthOfExpr(l *ast.LengthOfExpr) (types.Type, er
 		if l.AsNumber {
 			op = "days in"
 		}
-		return nil, fmt.Errorf("%s requires a period; got %T", op, innerVal)
+		return nil, fmt.Errorf("%s requires a period; got %s", op, describeValue(innerVal))
 	}
 
 	// Closed interval, day precision: end - start + 1 day.

@@ -81,7 +81,7 @@ func (interp *Interpreter) evalNapkinConversion(n *ast.NapkinConversion) (types.
 		return v, nil
 
 	default:
-		return nil, fmt.Errorf("napkin conversion requires a numeric value, got %T", value)
+		return nil, fmt.Errorf("napkin conversion requires a numeric value, got %s", describeValue(value))
 	}
 }
 
