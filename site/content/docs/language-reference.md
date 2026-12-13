@@ -451,8 +451,7 @@ Multiplicative  ::= Exponent (("*"|"/"|"%") Exponent)*
                      ("per" TimeUnit)?
                      ("over" Expression)?
                      ("at" Expression "per" Expression ("with" Expression)?)?
-Exponent        ::= Unary ("^" Unary)*
-Unary           ::= ("not" | "-" | "+")* Postfix
+Exponent        ::= ("not" | "-" | "+") Exponent | Postfix ("^" Exponent)?
 Postfix         ::= Primary ("%" ("of" Expression)?)?
 Primary         ::= Number | Currency | Quantity | Percentage
                    | Boolean | Date | Duration | Rate
@@ -475,6 +474,8 @@ From **highest** to **lowest**:
 7. Comparison `>`, `<`, `>=`, `<=`, `==`, `!=`
 8. Logical AND `and` (left-associative)
 9. Logical OR `or` (left-associative)
+
+Because `^` binds tighter than a leading minus, `-3^2` is `-(3^2)` = `-9`, as in math notation. Write `(-3)^2` for `9`. The exponent can carry its own sign: `2^-1` is `0.5`.
 
 ---
 

@@ -11,9 +11,17 @@ import (
 	"github.com/CalcMark/go-calcmark/v2/spec/units"
 )
 
-// parseExponent parses exponentiation (right-associative).
-// Exponent → Unary ('^' Exponent)?
+// parseExponent parses powers and prefix operators.
+// Exponent → ('+'|'-'|'not') Exponent | Postfix ('^' Exponent)?
+//
+// A prefix minus applies after the power, as in math notation:
+// -3^2 = -(3^2) = -9. The exponent itself may carry a sign (2^-1), and
+// powers are right-associative (2^3^2 = 2^9).
 func (p *RecursiveDescentParser) parseExponent() (ast.Node, error) {
+	if p.match(lexer.PLUS, lexer.MINUS, lexer.NOT) {
+		return p.parsePrefix(p.previous())
+	}
+
 	left, err := p.parseUnary()
 	if err != nil {
 		return nil, err
@@ -37,48 +45,33 @@ func (p *RecursiveDescentParser) parseExponent() (ast.Node, error) {
 	return left, nil
 }
 
-// parseUnary parses unary operators.
-// Unary → ('+'|'-'|'not') Unary | Primary
+// parsePrefix builds a prefix operator around the power that follows it.
+func (p *RecursiveDescentParser) parsePrefix(op lexer.Token) (ast.Node, error) {
+	// Security: track depth for recursive prefixes (e.g., ---5)
+	if err := p.enterDepth(); err != nil {
+		return nil, err
+	}
+	defer p.exitDepth()
+
+	operand, err := p.parseExponent()
+	if err != nil {
+		return nil, err
+	}
+	operator := string(op.Value)
+	if op.Type == lexer.NOT {
+		operator = "not"
+	}
+	return &ast.UnaryOp{
+		Operator: operator,
+		Operand:  operand,
+		Range:    operand.GetRange(),
+	}, nil
+}
+
+// parseUnary parses a primary with its postfix forms ("as napkin",
+// "as <unit>"). Prefix operators are handled by parseExponent so that
+// they apply after a power.
 func (p *RecursiveDescentParser) parseUnary() (ast.Node, error) {
-	// Security: track depth for recursive unary (e.g., ---5)
-	if p.match(lexer.PLUS, lexer.MINUS) {
-		if err := p.enterDepth(); err != nil {
-			return nil, err
-		}
-		defer p.exitDepth()
-
-		op := p.previous()
-		operand, err := p.parseUnary()
-		if err != nil {
-			return nil, err
-		}
-
-		return &ast.UnaryOp{
-			Operator: string(op.Value),
-			Operand:  operand,
-			Range:    operand.GetRange(),
-		}, nil
-	}
-
-	// Handle NOT operator
-	if p.match(lexer.NOT) {
-		if err := p.enterDepth(); err != nil {
-			return nil, err
-		}
-		defer p.exitDepth()
-
-		operand, err := p.parseUnary()
-		if err != nil {
-			return nil, err
-		}
-
-		return &ast.UnaryOp{
-			Operator: "not",
-			Operand:  operand,
-			Range:    operand.GetRange(),
-		}, nil
-	}
-
 	result, err := p.parsePrimary()
 	if err != nil {
 		return nil, err
