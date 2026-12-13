@@ -794,3 +794,51 @@ func TestJSONFormatter_ArrayResult(t *testing.T) {
 		t.Errorf("elements = %+v", r.Elements)
 	}
 }
+
+// A line that looks like a calculation but falls back to prose must be
+// visible in JSON output. Agents read JSON; without this warning a typo or
+// an inline "# comment" silently produces no result and exit status 0.
+func TestJSONFormatterTextBlockLikelyCalculationWarning(t *testing.T) {
+	tests := []struct {
+		name   string
+		source string
+		code   string
+	}{
+		{"inline hash comment", "x = 20 # note\n", "LIKELY_CALCULATION"},
+		{"hyphenated name", "monthly-cost = $10\n", ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			result := formatJSON(t, tt.source, Options{})
+			var found []JSONDiagnostic
+			for _, b := range result.Blocks {
+				if b.Type == "text" {
+					found = append(found, b.Diagnostics...)
+				}
+			}
+			if len(found) == 0 {
+				t.Fatalf("expected a warning on the text block, got none: %+v", result.Blocks)
+			}
+			d := found[0]
+			if d.Severity != "warning" {
+				t.Errorf("severity = %q, want warning", d.Severity)
+			}
+			if tt.code != "" && d.Code != tt.code {
+				t.Errorf("code = %q, want %q", d.Code, tt.code)
+			}
+			if d.Line != 1 {
+				t.Errorf("line = %d, want 1", d.Line)
+			}
+		})
+	}
+}
+
+// Ordinary prose gets no diagnostics.
+func TestJSONFormatterPlainProseHasNoDiagnostics(t *testing.T) {
+	result := formatJSON(t, "# Budget\n\nThis is a plain sentence.\n", Options{})
+	for _, b := range result.Blocks {
+		if len(b.Diagnostics) != 0 {
+			t.Errorf("unexpected diagnostics on %s block: %+v", b.Type, b.Diagnostics)
+		}
+	}
+}

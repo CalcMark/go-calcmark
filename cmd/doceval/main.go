@@ -28,6 +28,7 @@ import (
 	"github.com/CalcMark/go-calcmark/v2/format"
 	"github.com/CalcMark/go-calcmark/v2/format/display"
 	implDoc "github.com/CalcMark/go-calcmark/v2/impl/document"
+	"github.com/CalcMark/go-calcmark/v2/impl/embedded"
 	"github.com/CalcMark/go-calcmark/v2/spec/document"
 )
 
@@ -177,7 +178,7 @@ func generateFullDoc(parentMD, cmSource, parentTitle string) error {
 		return fmt.Errorf("read %s: %w", cmSource, err)
 	}
 
-	doc, err := document.NewDocument(string(data))
+	doc, err := newDocForSource(cmSource, string(data))
 	if err != nil {
 		return fmt.Errorf("parse %s: %w", cmSource, err)
 	}
@@ -218,6 +219,15 @@ func generateFullDoc(parentMD, cmSource, parentTitle string) error {
 	}
 
 	return os.WriteFile(outPath, page.Bytes(), 0o644)
+}
+
+// newDocForSource parses a calcmark_source file. A .md file is Embedded
+// mode (markdown with ```cm fences); anything else is a flat .cm document.
+func newDocForSource(path, source string) (*document.Document, error) {
+	if strings.HasSuffix(path, ".md") {
+		return embedded.BuildDocument(source)
+	}
+	return document.NewDocument(source)
 }
 
 // calcmarkBuildMode reads the Hugo frontmatter and returns the value of
@@ -414,7 +424,7 @@ func evalBlockIndependent(source string, df display.Formatter) BlockResult {
 }
 
 // extractCMFrontmatter scans for ```yaml blocks containing CalcMark
-// frontmatter (exchange rates, globals, scale, convert_to) and returns
+// frontmatter (any key in document.Registry) and returns
 // them as a combined CalcMark frontmatter string prefixed to the document.
 func extractCMFrontmatter(markdown string) string {
 	lines := strings.Split(markdown, "\n")
@@ -433,8 +443,7 @@ func extractCMFrontmatter(markdown string) string {
 		} else if trimmed == "```" {
 			inYaml = false
 			block := strings.Join(current, "\n")
-			if strings.Contains(block, "exchange:") || strings.Contains(block, "globals:") ||
-				strings.Contains(block, "scale:") || strings.Contains(block, "convert_to:") {
+			if hasCalcMarkFrontmatterKey(block) {
 				block = strings.TrimSpace(block)
 				block = strings.TrimPrefix(block, "---")
 				block = strings.TrimSuffix(block, "---")
@@ -453,6 +462,17 @@ func extractCMFrontmatter(markdown string) string {
 		return ""
 	}
 	return "---\n" + strings.Join(yamlBlocks, "\n") + "\n---\n"
+}
+
+// hasCalcMarkFrontmatterKey reports whether a yaml block sets any key from
+// the CalcMark frontmatter registry (exchange, globals, fiscal_year_starts, ...).
+func hasCalcMarkFrontmatterKey(yamlBlock string) bool {
+	for _, key := range document.Registry {
+		if strings.Contains(yamlBlock, key.Name+":") {
+			return true
+		}
+	}
+	return false
 }
 
 // extractCMBlocks pulls all ```calcmark fenced code block contents from markdown.

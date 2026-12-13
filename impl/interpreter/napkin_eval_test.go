@@ -353,7 +353,7 @@ func TestNapkinQuantityIsNapkinFlag(t *testing.T) {
 		{
 			name:        "data accumulation shows tilde",
 			input:       "x = accumulate(5 MB/s, 1 day) as napkin\n",
-			wantDisplay: "~420 GB", // 5 MB/s * 86400s = 432000 MB ≈ 421.875 GB → ~420 GB
+			wantDisplay: "~430 GB", // 5 MB/s * 86400s = 432000 MB = 432 GB (decimal) → ~430 GB
 		},
 		{
 			name:        "simple quantity shows tilde",

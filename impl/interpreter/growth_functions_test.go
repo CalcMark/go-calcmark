@@ -516,3 +516,27 @@ func TestCompoundNLParity(t *testing.T) {
 		t.Errorf("NL %q != functional %q", nlResult, funcResult)
 	}
 }
+
+// The NL salvage clause works with a plain period count, matching the
+// functional form. Before, "over 5 to $5000" read "to" as a unit of 5.
+func TestDepreciateNLSalvageWithPlainPeriodCount(t *testing.T) {
+	tests := []struct {
+		nl, functional string
+	}{
+		{"depreciate $50000 by 15% over 5 to $5000", "depreciate($50000, 15%, 5, $5000)"},
+		{"depreciate $50000 by 15% over 20 to $5000", "depreciate($50000, 15%, 20, $5000)"},
+		{"depreciate 80000 by 25% over 10 to 2000", "depreciate(80000, 25%, 10, 2000)"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.nl, func(t *testing.T) {
+			got := evalGrowthLine(t, tt.nl)
+			want := evalGrowthLine(t, tt.functional)
+			if got != want {
+				t.Errorf("NL = %q, functional = %q", got, want)
+			}
+		})
+	}
+	if got := evalGrowthLine(t, "depreciate $50000 by 15% over 20 to $5000"); got != "$5000.00" && got != "$5,000.00" {
+		t.Errorf("salvage floor not applied: got %q", got)
+	}
+}

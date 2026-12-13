@@ -35,8 +35,6 @@ The budget is heavily weighted toward electrical and mechanical systems,
 not the building shell:
 
 ```calcmark
-capex = $875000
-
 elec = 42.5% of capex
 hvac = 17.5% of capex
 fitout = 22.5% of capex
@@ -124,9 +122,6 @@ colo_3yr = $2794/month over 3 years
 Compare 3-year total cost of ownership:
 
 ```calcmark
-capex = $875000
-opex = $75000
-
 build_tco = capex + (opex * 3)
 colo_3yr = $2794/month over 3 years
 savings = colo_3yr - build_tco
@@ -145,7 +140,6 @@ grow $150000 by $150000 over 4
 Modular builds typically save 20–30% on upfront capital:
 
 ```cm
-capex = $875000
 modular_savings = 25% of capex
 ```
 

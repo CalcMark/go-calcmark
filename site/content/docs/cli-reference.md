@@ -33,6 +33,7 @@ cm completion [shell] # Generate shell completions
 | `--locale` | `en-US`, `de-DE`, `fr-FR` | Display locale for number formatting |
 | `--format` | `text`, `json`, `html`, `md`, `cm` | Output format when stdin is piped (default: `text`) |
 | `--verbose` / `-v` | | Show all intermediate values when stdin is piped |
+| `--strict` | | Exit non-zero when a line looks like a calculation but was treated as prose (stdin piped) |
 
 The `--color-mode` flag is available on all commands. Use `light` or `dark` to match your terminal background. The value `auto` is accepted but deprecated and treated as `dark`.
 
@@ -52,6 +53,7 @@ When stdin is piped, `cm` automatically evaluates the input and prints results t
 |------|-------|-------------|
 | `--format` | | Output format: `text` (default), `json`, `html`, `md`, `cm` |
 | `--verbose` | `-v` | Show all intermediate values, not just the final result |
+| `--strict` | | Exit non-zero when a line looks like a calculation but was treated as prose |
 
 ### Examples
 
@@ -79,6 +81,7 @@ Evaluate a CalcMark file or stdin and print results.
 | Flag | Short | Description |
 |------|-------|-------------|
 | `--verbose` | `-v` | Show all intermediate values, not just the final result |
+| `--strict` | | Exit non-zero when a line looks like a calculation but was treated as prose |
 | `--format` | | Output format: `text` (default), `json`, `html`, `md`, `cm` |
 
 ### Examples

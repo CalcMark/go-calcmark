@@ -292,7 +292,7 @@ The same pattern works for things losing value. Your car:
 {{< tabs group="output" >}}
 {{< tab name="CalcMark" >}}
 ```text
-depreciate $35000 by 15% over 5 years
+depreciate $35000 by 15% over 5
 ```
 {{< /tab >}}
 {{< tab name="Editor" >}}
@@ -303,7 +303,7 @@ depreciate $35000 by 15% over ...    $15.53K
 {{< tab name="JSON" >}}
 ```json
 {
-  "source": "depreciate $35000 by 15% over 5 years",
+  "source": "depreciate $35000 by 15% over 5",
   "value": "$15.53K",
   "type": "currency",
   "numeric_value": 15529.69,

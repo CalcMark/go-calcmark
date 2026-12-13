@@ -77,10 +77,10 @@ func TestFormatQuantity(t *testing.T) {
 		expected string
 	}{
 		{"100K users", "100000", "users", "100,000 users"},                // arbitrary unit: in full below a million
-		{"1.5M bytes normalized", "1500000", "bytes", "1.43 MB"},          // known unit: uses unit normalization
+		{"1.5M bytes normalized", "1500000", "bytes", "1.5 MB"},           // known unit: uses unit normalization
 		{"small quantity", "42", "items", "42 items"},                     // arbitrary unit: stays as-is
 		{"decimal quantity normalized", "3.14", "meters", "3.14 m"},       // known unit: uses canonical symbol
-		{"large GB normalized", "23400000", "GB", "22.3 PB"},              // the original problem case!
+		{"large GB normalized", "23400000", "GB", "23.4 PB"},              // the original problem case!
 		{"1000 meters to km", "1000", "m", "1 km"},                        // meters → kilometers
 		{"5280 feet to miles", "5280", "feet", "1 mi"},                    // feet → miles
 		{"fractional lb rounded", "1.1941138678655463", "lb", "1.194 lb"}, // unit conversion result: four significant figures
@@ -106,10 +106,10 @@ func TestFormatRate(t *testing.T) {
 		perUnit  string
 		expected string
 	}{
-		{"100K users/day", "100000", "users", "day", "100,000 users/day"},      // arbitrary unit
-		{"1.5M bytes/s normalized", "1500000", "bytes", "second", "1.43 MB/s"}, // known unit: normalized
-		{"small rate", "100", "requests", "minute", "100 requests/min"},        // arbitrary unit
-		{"1000 meters/hour", "1000", "m", "hour", "1 km/h"},                    // meters → km
+		{"100K users/day", "100000", "users", "day", "100,000 users/day"},     // arbitrary unit
+		{"1.5M bytes/s normalized", "1500000", "bytes", "second", "1.5 MB/s"}, // known unit: normalized
+		{"small rate", "100", "requests", "minute", "100 requests/min"},       // arbitrary unit
+		{"1000 meters/hour", "1000", "m", "hour", "1 km/h"},                   // meters → km
 		// Currency-symbol rates: prefix symbol, no space
 		{"dollar rate", "363.46", "$", "day", "$363.46/day"},
 		{"euro rate", "50", "€", "hour", "€50.00/h"},

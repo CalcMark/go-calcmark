@@ -1017,8 +1017,8 @@ func isNaturalSyntaxKeyword(ident string) bool {
 		return true // NL function triggers: "read 100 MB from ssd", etc.
 	case "compound", "grow", "depreciate":
 		return true // Growth function NL triggers
-	case "by", "compounded":
-		return true // Contextual keywords used in growth NL syntax
+	case "by", "compounded", "to":
+		return true // Contextual keywords used in growth NL syntax ("over 5 to $5000"); mirrors lexer.ContextualKeywords
 	case "daily", "weekly", "monthly", "quarterly", "yearly":
 		return true // Frequency adverbs used in compound() NL syntax
 	default:

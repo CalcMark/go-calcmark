@@ -364,6 +364,18 @@ func (f *JSONFormatter) Format(w io.Writer, doc *document.Document, opts Options
 				}
 			}
 			jb.HTML = block.Render()
+			// Warnings for prose lines that look like failed calculations
+			// (LIKELY_CALCULATION, hyphenated names). Without these, a
+			// line that silently falls back to prose is invisible to tools.
+			for _, diag := range block.Diagnostics() {
+				jb.Diagnostics = append(jb.Diagnostics, JSONDiagnostic{
+					Severity: diag.Severity,
+					Code:     diag.Code,
+					Message:  diag.Message,
+					Line:     diag.Line,
+					Column:   diag.Column,
+				})
+			}
 		}
 
 		result.Blocks = append(result.Blocks, jb)

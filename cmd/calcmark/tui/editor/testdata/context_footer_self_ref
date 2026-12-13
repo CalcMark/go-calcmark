@@ -26,4 +26,4 @@ run observe=footer
 key down
 ----
 -- footer:
-hundred_gig = 12.2 GB/s │ speed = 125 MB/s
+hundred_gig = 12.5 GB/s │ speed = 125 MB/s

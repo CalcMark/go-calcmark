@@ -69,6 +69,9 @@ func (f Formatter) Format(t types.Type) string {
 
 	switch v := t.(type) {
 	case *types.Number:
+		if v.IsPrecise {
+			return f.formatExplicitNumber(v.Value)
+		}
 		if v.IsNapkin {
 			// A napkin estimate asks for a rough figure: keep the compact,
 			// rounded form.
