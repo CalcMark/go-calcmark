@@ -53,6 +53,14 @@ track every release going forward.
 
 ### Changed
 
+- **Unit spellings people type.** `s` and `h` are seconds and hours
+  (`90 s in minutes` is 1.5). A conversion target of `m` is metres after a
+  length and minutes after a duration, so `5 km in m` is 5,000 m instead of
+  an error. `sqft`, `sqm` and the other `sq` forms without a space are
+  area units. Durations display in the plural unless the number is one:
+  `2 hours`, not `2 hour`. A time unit that is also a defined variable
+  (`h = 2` then `3 h`) is now the same ambiguity error as `3x`.
+
 - **KB, MB, GB and TB are decimal; KiB, MiB, GiB and TiB are binary.**
   `1 GB in MB` is now 1000 (was 1024), so `1 GB in GiB` is 0.93 instead
   of a no-op. A lowercase `b` after a capital prefix means bits (`Mb`,

@@ -552,43 +552,43 @@ func addAreaConversions(r map[string]ConversionInfo) {
 	registerUnit(r, ConversionInfo{cat,
 		func(v float64) float64 { return v },
 		func(v float64) float64 { return v },
-	}, "m\u00b2", "m2", "sq m", "square meter", "square meters", "square metre", "square metres")
+	}, "m\u00b2", "m2", "sq m", "sqm", "square meter", "square meters", "square metre", "square metres")
 
 	// Square kilometer
 	registerUnit(r, ConversionInfo{cat,
 		func(v float64) float64 { return v * 1_000_000 },
 		func(v float64) float64 { return v / 1_000_000 },
-	}, "km\u00b2", "km2", "sq km", "square kilometer", "square kilometers", "square kilometre", "square kilometres")
+	}, "km\u00b2", "km2", "sq km", "sqkm", "square kilometer", "square kilometers", "square kilometre", "square kilometres")
 
 	// Square centimeter
 	registerUnit(r, ConversionInfo{cat,
 		func(v float64) float64 { return v * 0.0001 },
 		func(v float64) float64 { return v / 0.0001 },
-	}, "cm\u00b2", "cm2", "sq cm")
+	}, "cm\u00b2", "cm2", "sq cm", "sqcm")
 
 	// Square foot
 	registerUnit(r, ConversionInfo{cat,
 		func(v float64) float64 { return v * 0.09290304 },
 		func(v float64) float64 { return v / 0.09290304 },
-	}, "ft\u00b2", "ft2", "sq ft", "square foot", "square feet")
+	}, "ft\u00b2", "ft2", "sq ft", "sqft", "square foot", "square feet")
 
 	// Square inch
 	registerUnit(r, ConversionInfo{cat,
 		func(v float64) float64 { return v * 0.00064516 },
 		func(v float64) float64 { return v / 0.00064516 },
-	}, "in\u00b2", "in2", "sq in")
+	}, "in\u00b2", "in2", "sq in", "sqin")
 
 	// Square yard
 	registerUnit(r, ConversionInfo{cat,
 		func(v float64) float64 { return v * 0.83612736 },
 		func(v float64) float64 { return v / 0.83612736 },
-	}, "yd\u00b2", "yd2", "sq yd")
+	}, "yd\u00b2", "yd2", "sq yd", "sqyd")
 
 	// Square mile
 	registerUnit(r, ConversionInfo{cat,
 		func(v float64) float64 { return v * 2_589_988.110336 },
 		func(v float64) float64 { return v / 2_589_988.110336 },
-	}, "mi\u00b2", "mi2", "sq mi")
+	}, "mi\u00b2", "mi2", "sq mi", "sqmi")
 
 	// Acre
 	registerUnit(r, ConversionInfo{cat,

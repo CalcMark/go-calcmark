@@ -185,6 +185,10 @@ func extractUnitNames(node ast.Node, names map[string]bool) {
 			if v.Expr == nil {
 				names[v.Unit] = true
 			}
+		case *ast.DurationLiteral:
+			if word := v.UnitWord(); word != "" {
+				names[word] = true
+			}
 		}
 	})
 }

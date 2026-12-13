@@ -10,7 +10,7 @@ CalcMark has built-in support for physical units, data sizes, and unit conversio
 CalcMark supports units across 14 categories:
 
 - **Acceleration**: standard-gravity, m/s^2, cm/s^2, ft/s^2
-- **Area**: cm², m², km², ha, in², ft², yd², mi², acre
+- **Area**: cm², m², km², ha, in², ft², yd², mi², acre (also `sqft`, `sq ft`, `ft2`, `sqm`)
 - **DataSize**: bit, byte, KB, MB, GB, TB, PB (decimal), KiB, MiB, GiB, TiB (binary), and Kb, Mb, Gb, Tb (bits)
 - **Energy**: J, kJ, cal, kcal, kWh
 - **Force**: newton, kilonewton, dyne, kilogram-force, pound-force, poundal

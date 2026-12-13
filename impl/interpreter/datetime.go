@@ -70,6 +70,10 @@ func (interp *Interpreter) evalTimeLiteral(t *ast.TimeLiteral) (types.Type, erro
 }
 
 func (interp *Interpreter) evalDurationLiteral(d *ast.DurationLiteral) (types.Type, error) {
+	// Variables beat units: with h defined, "3 h" is as ambiguous as "3x".
+	if word := d.UnitWord(); word != "" && interp.env.Has(word) {
+		return nil, numberThenVariableError(d.Value, word)
+	}
 	return types.NewDurationFromString(d.Value, d.Unit)
 }
 

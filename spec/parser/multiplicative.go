@@ -5,7 +5,6 @@ import (
 
 	"github.com/CalcMark/go-calcmark/v2/spec/ast"
 	"github.com/CalcMark/go-calcmark/v2/spec/lexer"
-	"github.com/CalcMark/go-calcmark/v2/spec/types"
 	"github.com/CalcMark/go-calcmark/v2/spec/units"
 )
 
@@ -328,9 +327,7 @@ func (p *RecursiveDescentParser) parseMultiplicative() (ast.Node, error) {
 		// Only normalize when there's no rate time unit (targetTimeUnit == ""),
 		// to avoid converting quantity units like "m" (meters) to "minute".
 		if targetTimeUnit == "" {
-			if normalized := types.NormalizeTimeUnit(targetUnitName); types.IsValidDurationUnit(normalized) && !types.IsValidDurationUnit(targetUnitName) {
-				targetUnitName = normalized
-			}
+			targetUnitName = resolveConversionTarget(targetUnitName)
 		}
 
 		return &ast.UnitConversion{
