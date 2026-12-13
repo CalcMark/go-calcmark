@@ -120,7 +120,15 @@ func TestParseRecovery_FrontmatterScaleStillAppliesToCleanLines(t *testing.T) {
 // parse_error on its own line; the lines above keep their values and no
 // "looks like a calculation" warning is needed because it is not text.
 func TestParseRecovery_HalfTypedAssignmentStaysInBlock(t *testing.T) {
-	cb := evaluateSingleBlock(t, "distance = 100 km\nspeed = 5 miles\ntime = number(distance / speed\n")
+	doc, err := document.NewDocumentEditing("distance = 100 km\nspeed = 5 miles\ntime = number(distance / speed\n", 2)
+	if err != nil {
+		t.Fatalf("NewDocumentEditing: %v", err)
+	}
+	_ = NewEvaluator().Evaluate(doc)
+	if len(doc.GetBlocks()) != 1 {
+		t.Fatalf("want one block while editing, got %d", len(doc.GetBlocks()))
+	}
+	cb := doc.GetBlocks()[0].Block.(*document.CalcBlock)
 	results := cb.Results()
 	if len(results) != 3 {
 		t.Fatalf("len(Results()) = %d, want 3: %v", len(results), results)

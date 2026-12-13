@@ -15,9 +15,12 @@ import "testing"
 // calc block in two, and the editor re-spaced and re-styled the line on
 // almost every keystroke.
 //
-// The rule: an `IDENT =` line whose parse error sits at end of line is
-// a viable prefix of a calculation, so it stays calc. Prose shaped like
-// an assignment (`x = the thing we want`) fails mid-line and stays text.
+// The rule: while the caret is on it (the editing line), an `IDENT =`
+// line whose parse error sits at end of line is a viable prefix of a
+// calculation, so it stays calc. Once the caret leaves, a line that still
+// does not parse is text again (Dylan, 2026-12-12: "at that point it's
+// just text"). Prose shaped like an assignment (`x = the thing we want`)
+// fails mid-line and stays text even while being edited.
 
 const calcTypingPreamble = "distance = 100 km\nspeed = 5 miles\n"
 
@@ -71,9 +74,10 @@ func TestWrapEditStatesEndAtTargetLine(t *testing.T) {
 	}
 }
 
-// Every intermediate state keeps the three lines in one calc block.
+// Every intermediate state keeps the three lines in one calc block while
+// the caret is on line 3 (0-based line 2).
 func TestEditingAssignmentNeverFlipsBlockKind(t *testing.T) {
-	d := NewDetector()
+	d := NewDetector().WithEditingLine(2)
 	for _, state := range wrapEditStates() {
 		t.Run(state, func(t *testing.T) {
 			blocks, err := d.DetectBlocks(calcTypingPreamble + state)
@@ -90,9 +94,8 @@ func TestEditingAssignmentNeverFlipsBlockKind(t *testing.T) {
 	}
 }
 
-// Half-typed assignments at end of line stay calc on their own too.
-func TestHalfTypedAssignmentIsCalculation(t *testing.T) {
-	d := NewDetector()
+// Half-typed assignments at end of line stay calc while being edited.
+func TestHalfTypedAssignmentIsCalculationWhileEditing(t *testing.T) {
 	for _, line := range []string{
 		"time =",
 		"time = number(",
@@ -102,12 +105,12 @@ func TestHalfTypedAssignmentIsCalculation(t *testing.T) {
 		"price = $100 *",
 	} {
 		t.Run(line, func(t *testing.T) {
-			isCalc, err := d.IsCalculation(line)
+			blocks, err := NewDetector().WithEditingLine(0).DetectBlocks(line)
 			if err != nil {
-				t.Fatalf("IsCalculation error = %v", err)
+				t.Fatalf("DetectBlocks error = %v", err)
 			}
-			if !isCalc {
-				t.Errorf("IsCalculation(%q) = false, want true", line)
+			if len(blocks) != 1 || blocks[0].Type() != BlockCalculation {
+				t.Errorf("%q while editing: want one calc block", line)
 			}
 		})
 	}
@@ -116,7 +119,7 @@ func TestHalfTypedAssignmentIsCalculation(t *testing.T) {
 // A half-typed assignment still defines its name, so the line below it
 // that reads the name does not cascade into text.
 func TestHalfTypedAssignmentRegistersName(t *testing.T) {
-	d := NewDetector()
+	d := NewDetector().WithEditingLine(2)
 	source := calcTypingPreamble + "time = number(distance\ntime * 2"
 	blocks, err := d.DetectBlocks(source)
 	if err != nil {
@@ -128,9 +131,9 @@ func TestHalfTypedAssignmentRegistersName(t *testing.T) {
 }
 
 // Prose that happens to contain ` = ` fails to parse mid-line and must
-// stay text: the end-of-line rule must not over-admit.
+// stay text even while it is the editing line: the end-of-line rule must
+// not over-admit.
 func TestAssignmentShapedProseStaysText(t *testing.T) {
-	d := NewDetector()
 	for _, line := range []string{
 		"x = the thing we want",
 		"note = this is prose",
@@ -139,13 +142,56 @@ func TestAssignmentShapedProseStaysText(t *testing.T) {
 		"also *this* is a test",
 	} {
 		t.Run(line, func(t *testing.T) {
-			isCalc, err := d.IsCalculation(line)
+			blocks, err := NewDetector().WithEditingLine(0).DetectBlocks(line)
 			if err != nil {
-				t.Fatalf("IsCalculation error = %v", err)
+				t.Fatalf("DetectBlocks error = %v", err)
 			}
-			if isCalc {
-				t.Errorf("IsCalculation(%q) = true, want false", line)
+			if len(blocks) != 1 || blocks[0].Type() != BlockText {
+				t.Errorf("%q while editing: want one text block", line)
 			}
 		})
+	}
+}
+
+// Once the caret leaves, a line that still does not parse is text: the
+// hold is for the line being edited, never a permanent classification.
+func TestUnfinishedAssignmentIsTextAfterCaretLeaves(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		editing int
+	}{
+		{"no editing line", -1},
+		{"caret on another line", 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			source := calcTypingPreamble + "total = see below /"
+			blocks, err := NewDetector().WithEditingLine(tc.editing).DetectBlocks(source)
+			if err != nil {
+				t.Fatalf("DetectBlocks error = %v", err)
+			}
+			if len(blocks) != 2 || blocks[1].Type() != BlockText {
+				t.Fatalf("want calc + text blocks, got %d blocks", len(blocks))
+			}
+		})
+	}
+}
+
+// NewDocumentEditing takes a document line (frontmatter included) and
+// holds that line only.
+func TestNewDocumentEditingCountsFrontmatterLines(t *testing.T) {
+	source := "---\nscale: 1\n---\n" + calcTypingPreamble + "time = number(distance / speed"
+	held, err := NewDocumentEditing(source, 5)
+	if err != nil {
+		t.Fatalf("NewDocumentEditing: %v", err)
+	}
+	if n := len(held.GetBlocks()); n != 1 {
+		t.Errorf("caret on the line: %d blocks, want 1 calc block", n)
+	}
+	left, err := NewDocumentEditing(source, 3)
+	if err != nil {
+		t.Fatalf("NewDocumentEditing: %v", err)
+	}
+	if n := len(left.GetBlocks()); n != 2 {
+		t.Errorf("caret elsewhere: %d blocks, want calc + text", n)
 	}
 }

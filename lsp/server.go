@@ -54,6 +54,34 @@ type documentState struct {
 	source   string             // latest source text (updated immediately, not debounced)
 	cancel   context.CancelFunc // cancel in-flight evaluation
 	timer    *time.Timer        // debounce timer
+	version  protocol.Integer   // latest client document version
+
+	// caretLine is the 0-based document line holding the caret, as last
+	// reported by calcmark/activeLine; caretKnown is false until then.
+	caretLine  int
+	caretKnown bool
+}
+
+// editingLine returns the caret's 0-based line, or -1 if unknown.
+func (ds *documentState) editingLine() int {
+	ds.mu.RLock()
+	defer ds.mu.RUnlock()
+	if !ds.caretKnown {
+		return -1
+	}
+	return ds.caretLine
+}
+
+// setCaretLine records the caret line and returns the previous one (-1 if unknown).
+func (ds *documentState) setCaretLine(line int) int {
+	ds.mu.Lock()
+	defer ds.mu.Unlock()
+	prev := -1
+	if ds.caretKnown {
+		prev = ds.caretLine
+	}
+	ds.caretLine, ds.caretKnown = line, true
+	return prev
 }
 
 func (ds *documentState) getSnapshot() *DocumentSnapshot {
@@ -224,6 +252,13 @@ func (s *Server) getDocument(uri string) *documentState {
 // evaluate parses and evaluates a document, producing an immutable snapshot.
 // It wraps evaluation in a recover() to ensure the LSP server never crashes.
 func (s *Server) evaluate(source string) *DocumentSnapshot {
+	return s.evaluateEditing(source, -1)
+}
+
+// evaluateEditing is evaluate with the caret on editingLine (0-based
+// document line, -1 for none): an unfinished assignment on that line
+// stays in its calc block (specDoc.NewDocumentEditing).
+func (s *Server) evaluateEditing(source string, editingLine int) *DocumentSnapshot {
 	snap := &DocumentSnapshot{Source: source}
 
 	defer func() {
@@ -242,7 +277,7 @@ func (s *Server) evaluate(source string) *DocumentSnapshot {
 	ctx, cancel := context.WithTimeout(context.Background(), evalTimeout)
 	defer cancel()
 
-	doc, err := specDoc.NewDocument(source)
+	doc, err := specDoc.NewDocumentEditing(source, editingLine)
 	if err != nil {
 		snap.Diagnostics = append(snap.Diagnostics, specDoc.Diagnostic{
 			Severity: "Error",
