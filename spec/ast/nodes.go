@@ -146,6 +146,27 @@ func (p *PercentageOf) GetRange() *Range {
 	return p.Range
 }
 
+// PercentOff represents "N% off X": X after an N% discount.
+// Base is nil for the trailing form ("price * 10% off"), which only has a
+// meaning as the right operand of * or -; the interpreter supplies the
+// left operand as the base.
+type PercentOff struct {
+	Percentage Node // The discount (a percentage literal or a name holding one)
+	Base       Node // The value being discounted; nil for the trailing form
+	Range      *Range
+}
+
+func (p *PercentOff) String() string {
+	if p.Base == nil {
+		return fmt.Sprintf("PercentOff(%s off)", p.Percentage.String())
+	}
+	return fmt.Sprintf("PercentOff(%s off %s)", p.Percentage.String(), p.Base.String())
+}
+
+func (p *PercentOff) GetRange() *Range {
+	return p.Range
+}
+
 // AsPercentOf represents "X as % of Y" — computes the ratio X/Y as a Percentage.
 // This is the inverse of PercentageOf: "20% of 500" = 100, "100 as % of 500" = 20%.
 type AsPercentOf struct {

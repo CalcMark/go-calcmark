@@ -171,6 +171,21 @@ func containsDirective(tokens []lexer.Token) bool {
 	return false
 }
 
+// containsOffWord reports whether the word "off" (any case) follows a
+// percentage or a name, the shape of "10% off price".
+func containsOffWord(tokens []lexer.Token) bool {
+	for i := 1; i < len(tokens); i++ {
+		t := tokens[i]
+		if (t.Type == lexer.IDENTIFIER || t.Type == lexer.CURRENCY_CODE) && strings.EqualFold(t.Value, "off") {
+			prev := tokens[i-1].Type
+			if prev == lexer.NUMBER_PERCENT || prev == lexer.IDENTIFIER {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 // containsAssignment checks if token list contains an assignment operator
 func containsAssignment(tokens []lexer.Token) bool {
 	for _, token := range tokens {
@@ -204,6 +219,12 @@ func allIdentifiersDefined(node ast.Node, env IdentifierResolver) bool {
 		// `table.column` is defined when the table is (go-calcmark#118);
 		// column existence is the evaluator's job.
 		return allIdentifiersDefined(n.Object, env)
+
+	case *ast.PercentOff:
+		if n.Base != nil && !allIdentifiersDefined(n.Base, env) {
+			return false
+		}
+		return allIdentifiersDefined(n.Percentage, env)
 
 	case *ast.DirectiveRef:
 		// Directives are always "defined" from the classifier's perspective.
@@ -363,6 +384,19 @@ func ClassifyLine(line string, env IdentifierResolver) (LineType, error) {
 		if len(nodes) == 1 {
 			return Calculation, nil
 		}
+	}
+
+	// 5e. "10% off price": a discount, when every name in it is defined.
+	// Prose with "off" in it ("lights off") stays prose.
+	if containsOffWord(contentTokens) {
+		nodes, err := parser.Parse(line)
+		if err != nil || len(nodes) != 1 {
+			return Markdown, nil
+		}
+		if allIdentifiersDefined(nodes[0], env) {
+			return Calculation, nil
+		}
+		return Markdown, nil
 	}
 
 	// 6. Check for operators

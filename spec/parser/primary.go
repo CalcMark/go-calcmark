@@ -153,8 +153,57 @@ func (p *RecursiveDescentParser) parsePrimary() (ast.Node, error) {
 	if err != nil || node == nil {
 		return node, err
 	}
+	// "discount off $100": a name holding a percentage.
+	if _, isIdent := node.(*ast.Identifier); isIdent && p.checkOffWord() {
+		ast.SetRangeIfMissing(node, p.spanFrom(start))
+		node, err = p.parsePercentOff(node)
+		if err != nil {
+			return nil, err
+		}
+	}
 	ast.SetRangeIfMissing(node, p.spanFrom(start))
 	return node, nil
+}
+
+// checkOffWord reports whether the next token is the word "off" in any
+// case. Uppercase "OFF" lexes as a currency code, so both token types count.
+func (p *RecursiveDescentParser) checkOffWord() bool {
+	tok := p.peek()
+	if tok.Type != lexer.IDENTIFIER && tok.Type != lexer.CURRENCY_CODE {
+		return false
+	}
+	return strings.EqualFold(string(tok.Value), "off")
+}
+
+// parsePercentOff parses what follows a percentage and "off": an optional
+// "of", then the base (the rest of the expression, like "10% of"). With no
+// base ("price * 10% off"), Base stays nil.
+func (p *RecursiveDescentParser) parsePercentOff(pct ast.Node) (ast.Node, error) {
+	p.advance() // consume "off"
+	p.match(lexer.OF)
+	node := &ast.PercentOff{Percentage: pct}
+	if !p.startsOperand() {
+		return node, nil
+	}
+	base, err := p.parseExpression()
+	if err != nil {
+		return nil, err
+	}
+	node.Base = base
+	return node, nil
+}
+
+// startsOperand reports whether the next token can begin a value, as
+// opposed to ending the expression (newline, ")", ",", an operator).
+func (p *RecursiveDescentParser) startsOperand() bool {
+	switch p.peek().Type {
+	case lexer.NUMBER, lexer.NUMBER_K, lexer.NUMBER_M, lexer.NUMBER_B, lexer.NUMBER_T,
+		lexer.NUMBER_PERCENT, lexer.NUMBER_SCI, lexer.FRACTION, lexer.QUANTITY, lexer.CURRENCY,
+		lexer.CURRENCY_SYM, lexer.CURRENCY_CODE, lexer.IDENTIFIER,
+		lexer.LPAREN, lexer.AT_SIGN:
+		return true
+	}
+	return false
 }
 
 func (p *RecursiveDescentParser) parsePrimaryNode() (ast.Node, error) {
@@ -182,6 +231,15 @@ func (p *RecursiveDescentParser) parsePrimaryNode() (ast.Node, error) {
 				},
 				Value: value,
 			}, nil
+		}
+
+		// "10% off $200": the price after the discount, not a unit named "off".
+		if tok.Type == lexer.NUMBER_PERCENT && p.checkOffWord() {
+			return p.parsePercentOff(&ast.NumberLiteral{
+				Value:      string(tok.Value),
+				SourceText: string(tok.OriginalText),
+				Range:      tokenRange(tok),
+			})
 		}
 
 		// Check if followed by a unit identifier: "10 meters", "50% coverage", etc.

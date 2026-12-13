@@ -158,6 +158,9 @@ func walkExpr(node ast.Node, visit func(ast.Node)) {
 	case *ast.PercentageOf:
 		walkExpr(n.Percentage, visit)
 		walkExpr(n.Value, visit)
+	case *ast.PercentOff:
+		walkExpr(n.Percentage, visit)
+		walkExpr(n.Base, visit)
 	case *ast.AsPercentOf:
 		walkExpr(n.Numerator, visit)
 		walkExpr(n.Denominator, visit)

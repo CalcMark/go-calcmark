@@ -15,6 +15,11 @@ import (
 // Binary and unary operators.
 
 func (interp *Interpreter) evalBinaryOp(b *ast.BinaryOp) (types.Type, error) {
+	// "price * 10% off" and "price - 10% off" both mean the discounted price.
+	if off, ok := b.Right.(*ast.PercentOff); ok && off.Base == nil {
+		return interp.evalTrailingPercentOff(b.Operator, b.Left, off)
+	}
+
 	left, err := interp.evalNode(b.Left)
 	if err != nil {
 		return nil, err
