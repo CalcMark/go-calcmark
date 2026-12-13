@@ -821,11 +821,16 @@ meaningful type.
 | `$100 * 5` | `$500` | Scaling a price by a number |
 | `$100 / 5` | `$20` | Splitting a price evenly |
 | `$100 * $50` | **error** | "Square dollars" isn't a real unit |
-| `$100 / $50` | **error** | Dollars divided by dollars isn't dollars |
+| `$100 / $50` | `2` | Same currency divides to a plain ratio |
 | `10 kg + 5 kg` | `15 kg` | Adding quantities is natural |
 | `10 kg * 3` | `30 kg` | Scaling a quantity by a number |
 | `10 kg * 5 kg` | **error** | "Square kilograms" isn't a real unit |
-| `10 kg / 5 kg` | **error** | kg divided by kg isn't kg |
+| `10 kg / 5 kg` | `2` | Same kind divides to a plain ratio |
+| `1 km / 250 m` | `4` | Units are converted first |
+| `2 hours / 30 minutes` | `4` | Durations too |
+| `10 km / 5 kg` | **error** | Different kinds have no ratio |
+| `1 km > 500 m` | `true` | Same-kind amounts compare after converting |
+| `max(2 hours, 90 minutes)` | `2 hours` | `min` and `max` compare the same way |
 
 **To get a percentage**, use `as % of`:
 
@@ -836,10 +841,10 @@ profit_margin = operating_income as % of total_revenue
 This returns a `Percentage` type (e.g., `41.01%`). Both values must be
 the same type — you can't compute `$100 as % of 50 kg`.
 
-For a raw number ratio, use `number()` to strip the type from both sides:
+For a raw number ratio, divide the two amounts: `operating_income / total_revenue` is a plain number when both are in the same currency. `number()` strips the type from one value when you need to mix kinds:
 
 ```
-ratio = number(operating_income) / number(total_revenue)
+ratio = operating_income / total_revenue
 ```
 
 **Which side you wrap matters.** `number()` strips the unit or currency, returning a plain number. The arithmetic rules then determine the result type:
@@ -861,6 +866,7 @@ The same rule applies to fractions with units:
 | `2/3 cup + 1/4 cup` | `11/12 cup` | Adding quantities |
 | `2/3 cup * 3` | `2 cup` | Scaling by a number |
 | `2/3 cup * 1/3 cup` | **error** | Square cups isn't real |
+| `2/3 cup / 1/3 cup` | `2` | Same unit divides to a ratio |
 | `1/3 * $200` | `$66.67` | Dimensionless fraction scales currency |
 
 #### Fractions vs Division

@@ -17,8 +17,13 @@ func evalQuantityOperation(left, right *types.Quantity, operator string) (types.
 			return nil, fmt.Errorf("cannot multiply quantity by quantity — the result would be \"square %s\" which isn't a real unit. Use number() to get the raw values: number(%s) * number(%s)",
 				left.Unit, left.String(), right.String())
 		case "/":
-			return nil, fmt.Errorf("cannot divide quantity by quantity — dividing %s by %s doesn't produce %s. Use number() to get a ratio: number(%s) / number(%s)",
-				left.Unit, right.Unit, left.Unit, left.String(), right.String())
+			// Same-kind amounts divide to a plain ratio: 1 km / 250 m = 4.
+			converted, err := convertQuantity(right, left.Unit)
+			if err != nil {
+				return nil, fmt.Errorf("can't divide %s by %s: they measure different things, so there is no ratio",
+					left.String(), right.String())
+			}
+			return evalNumberOperation(&types.Number{Value: left.Value}, &types.Number{Value: converted.Value}, "/")
 		default:
 			return nil, fmt.Errorf("unsupported quantity operation: %s", operator)
 		}

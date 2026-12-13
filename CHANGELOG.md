@@ -53,6 +53,13 @@ track every release going forward.
 
 ### Changed
 
+- **Same-kind amounts compare and divide.** `1 km > 500 m`,
+  `5 kg == 5000 g` and `2 hours > 90 minutes` convert to one unit and
+  compare, so `min` and `max` work on quantities and durations. Dividing
+  two amounts of the same kind gives a plain ratio: `1 km / 250 m` is 4,
+  `$100 / $20` is 5, `2 hours / 30 minutes` is 4. These used to be errors
+  pointing at `number()`. Different kinds (`10 km / 5 kg`) still refuse.
+
 - **Unit spellings people type.** `s` and `h` are seconds and hours
   (`90 s in minutes` is 1.5). A conversion target of `m` is metres after a
   length and minutes after a duration, so `5 km in m` is 5,000 m instead of

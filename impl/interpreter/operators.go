@@ -375,8 +375,12 @@ func evalBinaryOperation(left, right types.Type, operator string) (types.Type, e
 				return nil, fmt.Errorf("cannot multiply currency by currency — the result would be \"square dollars\" which isn't a real unit. Use number() to get the raw values: number(%s) * number(%s)",
 					leftCur.String(), rightCur.String())
 			case "/":
-				return nil, fmt.Errorf("cannot divide currency by currency — dividing %s by %s doesn't produce a dollar amount. Use number() to get a ratio: number(%s) / number(%s)",
-					leftCur.String(), rightCur.String(), leftCur.String(), rightCur.String())
+				// Money over money in one currency is a plain ratio.
+				return evalNumberOperation(
+					&types.Number{Value: leftCur.Value},
+					&types.Number{Value: rightCur.Value},
+					"/",
+				)
 			}
 			result, err := evalNumberOperation(
 				&types.Number{Value: leftCur.Value},
@@ -828,6 +832,9 @@ func evalDurationOperation(left, right *types.Duration, operator string) (types.
 		resultSec = leftSec.Add(rightSec)
 	case "-":
 		resultSec = leftSec.Sub(rightSec)
+	case "/":
+		// A duration over a duration is a plain ratio: 1 week / 1 day = 7.
+		return evalNumberOperation(&types.Number{Value: leftSec}, &types.Number{Value: rightSec}, "/")
 	default:
 		return nil, fmt.Errorf("unsupported duration operation: %s", operator)
 	}
@@ -1020,7 +1027,36 @@ func evalComparison(left, right types.Type, operator string) (types.Type, error)
 		}
 	}
 
+	// Same-kind amounts compare after converting to one unit:
+	// 1 km > 500 m, 5 kg == 5000 g, 2 hours > 90 minutes.
+	if leftQty, ok := left.(*types.Quantity); ok {
+		if rightQty, ok := right.(*types.Quantity); ok {
+			if converted, err := convertQuantity(rightQty, leftQty.Unit); err == nil {
+				return compareNumbers(leftQty.Value, snapToEqual(leftQty.Value, converted.Value), operator), nil
+			}
+		}
+	}
+	if leftDur, ok := left.(*types.Duration); ok {
+		if rightDur, ok := right.(*types.Duration); ok {
+			return compareNumbers(leftDur.ToSeconds(), rightDur.ToSeconds(), operator), nil
+		}
+	}
+
 	return nil, comparisonError(left, right, operator)
+}
+
+// conversionTolerance is the relative error a float unit conversion can
+// leave: 12 inches converts to 0.99999999999999 ft, which is 1 ft.
+var conversionTolerance = decimal.New(1, -12)
+
+// snapToEqual returns a when b differs from it only by conversion error,
+// so "12 inches == 1 ft" holds. Otherwise it returns b unchanged.
+func snapToEqual(a, b decimal.Decimal) decimal.Decimal {
+	scale := decimal.Max(a.Abs(), b.Abs())
+	if a.Sub(b).Abs().LessThanOrEqual(scale.Mul(conversionTolerance)) {
+		return a
+	}
+	return b
 }
 
 // compareNumbers is a helper for numeric comparisons.

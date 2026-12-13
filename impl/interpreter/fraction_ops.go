@@ -26,6 +26,10 @@ func numberToFraction(n *types.Number) *types.Fraction {
 func evalFractionOperation(left, right *types.Fraction, operator string) (types.Type, error) {
 	// Same-type * and / on fractions with units is nonsensical (e.g., cup * cup = square cups).
 	// Only bare (dimensionless) fractions can multiply/divide freely.
+	// Same-unit division is an exact ratio: 2/3 cup / 1/3 cup = 2.
+	if operator == "/" && left.Unit != "" && left.Unit == right.Unit {
+		return evalFractionOperation(types.NewFractionFromRat(left.Value), types.NewFractionFromRat(right.Value), "/")
+	}
 	if (operator == "*" || operator == "/") && left.Unit != "" && right.Unit != "" {
 		if operator == "*" {
 			return nil, fmt.Errorf("cannot multiply quantity by quantity — the result would be \"square %s\" which isn't a real unit. Use number() to get the raw values: number(%s) * number(%s)",
