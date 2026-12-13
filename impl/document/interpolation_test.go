@@ -395,7 +395,7 @@ func TestInterpolateLineDirectiveNotScaled(t *testing.T) {
 
 	got := interpolateLine("Factor: {{ @scale }}", env, df, fm, nil, false)
 	// Should be 1000 (displayed as 1K), NOT 1000*1000=1000000 (1M)
-	want := "Factor: 1K"
+	want := "Factor: 1,000"
 	if got != want {
 		t.Errorf("interpolateLine(@scale, should not double-scale) = %q, want %q", got, want)
 	}

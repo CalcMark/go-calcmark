@@ -22,11 +22,11 @@ func TestFormatNumber(t *testing.T) {
 		{"sub-thousandth", "999", "999"},
 
 		// Thousands (K)
-		{"exactly 1K", "1000", "1K"},
-		{"1.5K", "1500", "1.5K"},
-		{"10K", "10000", "10K"},
-		{"100K", "100000", "100K"},
-		{"999K", "999000", "999K"},
+		{"exactly 1K", "1000", "1,000"}, // below a million: shown in full
+		{"1.5K", "1500", "1,500"},
+		{"10K", "10000", "10,000"},
+		{"100K", "100000", "100,000"},
+		{"999K", "999000", "999,000"},
 
 		// Millions (M)
 		{"exactly 1M", "1000000", "1M"},
@@ -44,16 +44,16 @@ func TestFormatNumber(t *testing.T) {
 		{"1.2T", "1200000000000", "1.2T"},
 
 		// Negative large numbers
-		{"negative 100K", "-100000", "-100K"},
+		{"negative 100K", "-100000", "-100,000"},
 		{"negative 1.5M", "-1500000", "-1.5M"},
 
 		// Computed results: roundForDisplay should clean up long decimals
 		// >= 100: no decimals
-		{"pi*36 rounds to integer", "113.09733552923255", "113"},
+		{"pi*36 keeps four significant figures", "113.09733552923255", "113.1"},
 		// >= 10: 1 decimal
-		{"computed mid-range", "19.209372712298546", "19.2"},
+		{"computed mid-range", "19.209372712298546", "19.21"},
 		// >= 1: 2 decimals
-		{"computed small", "3.141592653589793", "3.14"},
+		{"computed small", "3.141592653589793", "3.142"},
 		// < 1: 4 decimals
 		{"computed tiny", "0.314159265358979", "0.3142"},
 	}
@@ -76,14 +76,14 @@ func TestFormatQuantity(t *testing.T) {
 		unit     string
 		expected string
 	}{
-		{"100K users", "100000", "users", "100K users"},                  // arbitrary unit: uses K/M/B/T
-		{"1.5M bytes normalized", "1500000", "bytes", "1.43 MB"},         // known unit: uses unit normalization
-		{"small quantity", "42", "items", "42 items"},                    // arbitrary unit: stays as-is
-		{"decimal quantity normalized", "3.14", "meters", "3.14 m"},      // known unit: uses canonical symbol
-		{"large GB normalized", "23400000", "GB", "22.3 PB"},             // the original problem case!
-		{"1000 meters to km", "1000", "m", "1 km"},                       // meters → kilometers
-		{"5280 feet to miles", "5280", "feet", "1 mi"},                   // feet → miles
-		{"fractional lb rounded", "1.1941138678655463", "lb", "1.19 lb"}, // unit conversion result: round to 2dp
+		{"100K users", "100000", "users", "100,000 users"},                // arbitrary unit: in full below a million
+		{"1.5M bytes normalized", "1500000", "bytes", "1.43 MB"},          // known unit: uses unit normalization
+		{"small quantity", "42", "items", "42 items"},                     // arbitrary unit: stays as-is
+		{"decimal quantity normalized", "3.14", "meters", "3.14 m"},       // known unit: uses canonical symbol
+		{"large GB normalized", "23400000", "GB", "22.3 PB"},              // the original problem case!
+		{"1000 meters to km", "1000", "m", "1 km"},                        // meters → kilometers
+		{"5280 feet to miles", "5280", "feet", "1 mi"},                    // feet → miles
+		{"fractional lb rounded", "1.1941138678655463", "lb", "1.194 lb"}, // unit conversion result: four significant figures
 	}
 
 	for _, tt := range tests {
@@ -106,7 +106,7 @@ func TestFormatRate(t *testing.T) {
 		perUnit  string
 		expected string
 	}{
-		{"100K users/day", "100000", "users", "day", "100K users/day"},         // arbitrary unit
+		{"100K users/day", "100000", "users", "day", "100,000 users/day"},      // arbitrary unit
 		{"1.5M bytes/s normalized", "1500000", "bytes", "second", "1.43 MB/s"}, // known unit: normalized
 		{"small rate", "100", "requests", "minute", "100 requests/min"},        // arbitrary unit
 		{"1000 meters/hour", "1000", "m", "hour", "1 km/h"},                    // meters → km
@@ -346,14 +346,14 @@ func TestFormatPercentage(t *testing.T) {
 		{"exact 0%", "0", "0%"},
 
 		// Computed percentages — should round for readability
-		// Display value 62.166… (>= 10) → 1 decimal → 62.2%
-		{"computed gross margin", "0.6216655172413793", "62.2%"},
-		// Display value 56.161… (>= 10) → 1 decimal → 56.2%
-		{"computed challenged margin", "0.561619089900111", "56.2%"},
+		// Display value 62.166… → two decimals → 62.17%
+		{"computed gross margin", "0.6216655172413793", "62.17%"},
+		// Display value 56.161… → two decimals → 56.16%
+		{"computed challenged margin", "0.561619089900111", "56.16%"},
 		// Display value 7.345… (>= 1) → 2 decimals → 7.35%
 		{"computed small pct", "0.07345678", "7.35%"},
-		// Display value 0.1234… (< 1) → 4 decimals → 0.1235%
-		{"computed tiny pct", "0.00123456", "0.1235%"},
+		// Display value 0.1234… (< 1%) → three significant figures → 0.123%
+		{"computed tiny pct", "0.00123456", "0.123%"},
 	}
 
 	for _, tt := range tests {
@@ -377,7 +377,7 @@ func TestFormat(t *testing.T) {
 		{
 			name:     "number",
 			value:    types.NewNumber(decimal.NewFromInt(100000)),
-			expected: "100K",
+			expected: "100,000",
 		},
 		{
 			name:     "quantity",

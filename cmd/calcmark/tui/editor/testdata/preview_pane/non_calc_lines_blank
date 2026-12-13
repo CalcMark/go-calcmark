@@ -11,12 +11,12 @@ Line 0 (# Budget Calculator): value=, error=""
 Line 1 (): value=, error=""
 Line 2 (This is some explanatory text.): value=, error=""
 Line 3 (): value=, error=""
-Line 4 (income = 5000): value=5K, error=""
-Line 5 (expenses = 3000): value=3K, error=""
+Line 4 (income = 5000): value=5,000, error=""
+Line 5 (expenses = 3000): value=3,000, error=""
 Line 6 (): value=, error=""
 Line 7 (## Summary): value=, error=""
 Line 8 (): value=, error=""
-Line 9 (savings = income - expenses): value=2K, error=""
+Line 9 (savings = income - expenses): value=2,000, error=""
 
 # Verify alignment - non-calc lines have empty preview (except headings)
 run observe=alignment

@@ -109,30 +109,30 @@ func TestFormatterLocaleNumbers(t *testing.T) {
 		// en-US
 		{"en-US small int", "en-US", "42", "42"},
 		{"en-US small decimal", "en-US", "3.14", "3.14"},
-		{"en-US 1K", "en-US", "1000", "1K"},
-		{"en-US 1.5K", "en-US", "1500", "1.5K"},
+		{"en-US 1K", "en-US", "1000", "1,000"},
+		{"en-US 1.5K", "en-US", "1500", "1,500"},
 		{"en-US 1M", "en-US", "1000000", "1M"},
 		{"en-US 1.5M", "en-US", "1500000", "1.5M"},
-		{"en-US negative", "en-US", "-5000", "-5K"},
+		{"en-US negative", "en-US", "-5000", "-5,000"},
 		{"en-US zero", "en-US", "0", "0"},
 
 		// de-DE: comma as decimal, dot as thousand
 		{"de-DE small int", "de-DE", "42", "42"},
 		{"de-DE small decimal", "de-DE", "3.14", "3,14"},
-		{"de-DE 1K", "de-DE", "1000", "1K"},
-		{"de-DE 1.5K", "de-DE", "1500", "1,5K"},
+		{"de-DE 1K", "de-DE", "1000", "1.000"},
+		{"de-DE 1.5K", "de-DE", "1500", "1.500"},
 		{"de-DE 1M", "de-DE", "1000000", "1M"},
 		{"de-DE 1.5M", "de-DE", "1500000", "1,5M"},
-		{"de-DE negative", "de-DE", "-5000", "-5K"},
+		{"de-DE negative", "de-DE", "-5000", "-5.000"},
 		{"de-DE zero", "de-DE", "0", "0"},
 
 		// fr-FR: comma as decimal, NBSP as thousand
 		{"fr-FR small int", "fr-FR", "42", "42"},
 		{"fr-FR small decimal", "fr-FR", "3.14", "3,14"},
-		{"fr-FR 1K", "fr-FR", "1000", "1K"},
-		{"fr-FR 1.5K", "fr-FR", "1500", "1,5K"},
+		{"fr-FR 1K", "fr-FR", "1000", "1\u00a0000"},
+		{"fr-FR 1.5K", "fr-FR", "1500", "1\u00a0500"},
 		{"fr-FR 1M", "fr-FR", "1000000", "1M"},
-		{"fr-FR negative", "fr-FR", "-5000", "-5K"},
+		{"fr-FR negative", "fr-FR", "-5000", "-5\u00a0000"},
 		{"fr-FR zero", "fr-FR", "0", "0"},
 	}
 
@@ -241,8 +241,8 @@ func TestFormatterLocaleQuantity(t *testing.T) {
 		{"fr-FR 50.5 kg", "fr-FR", "50.5", "kg", "50,5 kg"},
 
 		// Arbitrary units: K/M/B/T
-		{"en-US 100K users", "en-US", "100000", "users", "100K users"},
-		{"de-DE 100K users", "de-DE", "100000", "users", "100K users"},
+		{"en-US 100K users", "en-US", "100000", "users", "100,000 users"},
+		{"de-DE 100K users", "de-DE", "100000", "users", "100.000 users"},
 
 		// Napkin estimates: locale decimal in small values
 		{"en-US ~400 GB", "en-US", "400", "GB", "400 GB"},
@@ -277,7 +277,7 @@ func TestFormatterLocaleRate(t *testing.T) {
 	}{
 		{"en-US 1 km/h", "en-US", "1000", "m", "hour", "1 km/h"},
 		{"de-DE 1 km/h", "de-DE", "1000", "m", "hour", "1 km/h"},
-		{"en-US 100K users/day", "en-US", "100000", "users", "day", "100K users/day"},
+		{"en-US 100K users/day", "en-US", "100000", "users", "day", "100,000 users/day"},
 	}
 
 	for _, tt := range tests {
