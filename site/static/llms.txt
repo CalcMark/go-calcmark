@@ -6,9 +6,9 @@ Rules an agent must follow, because breaking them gives a missing or wrong resul
 
 - A line that does not parse as a calculation silently becomes Markdown prose. There is no comment syntax: `x = 20 # note` is prose.
 - Evaluate with `cm --format json --strict`. `--strict` exits non-zero when a line looks like a calculation but became prose. Check every intended line appears in a `results` array.
-- Names are one word (`monthly_cost`, not `monthly cost` or `monthly-cost`). Variables cannot be reassigned. Multiply with `*` only.
-- Read numbers from `numeric_value` and `unit`. The display `value` is rounded and may rescale units (`5024.97` shows `5.03K`; add `as precise` for the full value).
-- Data sizes are binary (`1 GB in MB` is `1,024 MB`). A cup is 240 mL. A rate times a number stays a rate (`$389/month * 12` is `$4,668.00/month`; use `$389/month over 1 year` for a total).
+- Names are one word (`monthly_cost`, not `monthly cost` or `monthly-cost`). Variables cannot be reassigned. Multiply with `*` (`3 x 4` also works, but never `2(3)` or `3x` for a variable `x`). `-3^2` is `-9`.
+- Read numbers from `numeric_value` and `unit`. The display `value` is rounded and may rescale units (`1234567.891` shows `1.235M`; add `as precise` for the full value).
+- Data sizes are decimal (`1 GB in MB` is `1,000 MB`); `GiB`/`MiB` are binary, and `Mb`/`Gb` are bits. A cup is 240 mL. A rate times a number stays a rate (`$389/month * 12` is `$4,668.00/month`; use `$389/month over 1 year` for a total).
 - Growth functions take a period count, not a duration: `compound $1000 by 5% over 10`.
 - Adding two different currencies is an error; convert one side with `in` using an `exchange` rate in frontmatter.
 

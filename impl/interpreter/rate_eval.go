@@ -10,6 +10,17 @@ import (
 // evalRateLiteral evaluates a rate literal and returns a Rate type.
 // Examples: "100 MB/s", "5 GB per day", "$0.10 per hour"
 func (interp *Interpreter) evalRateLiteral(node *ast.RateLiteral) (types.Type, error) {
+	// A name the reader defined beats a unit symbol: with `s = 10.28`,
+	// `(95 - average) / s` divides by s. "per" stays explicit rate wording.
+	if !node.ViaPer && interp.env.Has(node.PerUnit) {
+		return interp.evalBinaryOp(&ast.BinaryOp{
+			Operator: "/",
+			Left:     node.Amount,
+			Right:    &ast.Identifier{Name: node.PerUnit, Range: node.Range},
+			Range:    node.Range,
+		})
+	}
+
 	// Evaluate the amount (numerator)
 	amountVal, err := interp.evalNode(node.Amount)
 	if err != nil {
@@ -46,7 +57,7 @@ func (interp *Interpreter) evalRateLiteral(node *ast.RateLiteral) (types.Type, e
 			Unit:  v.Unit,
 		}
 	default:
-		return nil, fmt.Errorf("rate amount must be a number, quantity, currency, or duration, got %T", amountVal)
+		return nil, fmt.Errorf("rate amount must be a number, quantity, currency, or duration, got %s", describeValue(amountVal))
 	}
 
 	// Create the Rate

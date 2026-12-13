@@ -80,16 +80,15 @@ Each of these produces a wrong or missing result without an obvious error. They 
 |------|---------|--------------|
 | No comments | `x = 20 # note` | Whole line becomes prose |
 | No trailing words | `$100 budget` | Error, not a currency |
-| Names are one word | `monthly cost = 4`, `monthly-cost = 4` | Prose. The hyphenated form gets a warning; the spaced form currently does not. Use `monthly_cost` |
-| No implicit or `x` multiplication | `3 x 4`, `2(3)` | Parse error or prose. Use `*` |
+| Names are one word | `monthly cost = 4`, `monthly-cost = 4` | Prose with a warning (`LIKELY_CALCULATION` or `hyphenated_name`). Use `monthly_cost` |
+| No implicit multiplication | `2(3)`, `3x` when `x` is a variable | Parse error. Use `*`; `3 x 4`, `3 × 4` and `12 ÷ 4` do work |
 | Variables are immutable | `x = 1` then `x = 2` | Error: cannot reassign |
 | Whitespace around `/` matters | `1/3` vs `1 / 3` | Exact fraction vs decimal `0.3333` |
-| Unary minus applies before `^` | `-3^2` | `9` today, not `-9`. Write `-(3^2)` for `-9` |
-| Data sizes are binary | `1 GB in MB` | `1,024 MB` |
+| `^` binds tighter than a leading minus | `-3^2` | `-9`, as in math. Write `(-3)^2` for `9` |
+| Data sizes are decimal unless you write `i` | `1 GB in MB`, `1 GiB in MiB` | `1,000 MB`, `1,024 MiB`. `Mb`/`Gb` are bits, `MB`/`GB` bytes |
 | Cups are 240 mL | `1 cup in mL` | `240 mL` |
 | A rate times a number is still a rate | `$389/month * 12` | `$4,668.00/month`. Use `$389/month over 1 year` for a total |
-| Like divided by like is an error | `$300 / $100` | Error. Use `number($300) / number($100)` |
-| Display values are rounded and rescaled | `5024.97` shows `5.03K`; `2 cups` scaled by 2 shows `1 qt` | Read `numeric_value`, or add `as precise` |
+| Display values are rounded and rescaled | `1234567.891` shows `1.235M`; `2 cups * 2` shows `1 qt` | Read `numeric_value`, or add `as precise` |
 | Growth-function periods are counts | `compound $1000 by 5% over 10 years` | Error. Write `over 10` |
 
 ## Essential Syntax
@@ -207,7 +206,7 @@ total = sum(line_costs)
 
 ```calcmark
 1234567 as napkin
-5024.97 as precise
+1234567.891 as precise
 ```
 
 ### Multiplier Suffixes
@@ -269,7 +268,7 @@ revenue = price * monthly_users
 
 `revenue` is `$122,500.00`: currency times a custom-unit quantity gives currency.
 
-Use `number()` when you need a dimensionless ratio of two values of the same kind, such as `number(ltv) / number(cac)`. Only do this when both sides are in the same unit; `number()` drops the unit without converting it.
+Dividing two amounts of the same kind gives a plain ratio (`ltv / cac`). Use `number()` only to strip the unit from a single value.
 
 ## Frontmatter
 

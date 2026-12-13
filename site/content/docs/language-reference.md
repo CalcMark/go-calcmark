@@ -454,8 +454,7 @@ Multiplicative  ::= Exponent (("*"|"/"|"%") Exponent)*
                      ("per" TimeUnit)?
                      ("over" Expression)?
                      ("at" Expression "per" Expression ("with" Expression)?)?
-Exponent        ::= Unary ("^" Unary)*
-Unary           ::= ("not" | "-" | "+")* Postfix
+Exponent        ::= ("not" | "-" | "+") Exponent | Postfix ("^" Exponent)?
 Postfix         ::= Primary ("%" ("of" Expression)?)?
 Primary         ::= Number | Currency | Quantity | Percentage
                    | Boolean | Date | Duration | Rate
@@ -479,7 +478,7 @@ From **highest** to **lowest**:
 8. Logical AND `and` (left-associative)
 9. Logical OR `or` (left-associative)
 
-> **Known gap:** the interpreter currently evaluates `-3^2` as `9`, applying the minus before `^`. Until that is fixed to match this table, write `-(3^2)` when you mean `-9`.
+Because `^` binds tighter than a leading minus, `-3^2` is `-(3^2)` = `-9`, as in math notation. Write `(-3)^2` for `9`. The exponent can carry its own sign: `2^-1` is `0.5`.
 
 ---
 
@@ -624,7 +623,10 @@ Percentages are their own type, stored as a decimal fraction internally:
 50%
 8.25%
 15% of 200
+10% off $200
 ```
+
+`N% off` is the value after taking the discount, the same as `price - N%`. It works before the value (`10% off price`, `discount off price`) or after it with `*` or `-` (`price * 10% off`). On its own, or after `+` or `/`, it is an error that shows how to write it.
 
 See [Type Compatibility](#type-compatibility) for percentage widening rules.
 
@@ -670,6 +672,25 @@ Mismatched custom units produce an error:
 ```calcmark {expect="error"}
 5 apples + 3 oranges
 ```
+
+#### Variables Beat Units {#variables-beat-units}
+
+A name you defined is never read as a unit. After a slash, it divides; written straight after a number, it is an error that shows the multiplication you probably meant:
+
+```calcmark
+s = 10.28
+average = 82
+(95 - average) / s
+```
+
+The last line divides by `s` (1.26), not "per second". Writing a defined name straight after a number is an error:
+
+```calcmark {expect="error"}
+x = 5
+3x + 5
+```
+
+The word `per` always makes a rate (`100 MB per s`), and a conversion target (`in meters`) is always a unit. A variable defined further down does not change lines above it.
 
 #### Rates
 
@@ -748,6 +769,7 @@ area = PI * radius ^ 2
 | `+` | Add | `5 + 3` | `8` | Left |
 | `-` | Subtract | `5 - 3` | `2` | Left |
 
+`×` and a lone `x` between two values also multiply (`$35 x 18`, `3 × 4`), and `÷` divides (`12 ÷ 4`). An `x` that is not between two values stays a name or a unit. If you also have a variable called `x`, `3 x 4` still multiplies and a note on the line points out that `*` is clearer.
 
 ### Comparison
 
@@ -785,10 +807,11 @@ Case-insensitive: `AND`, `and`, `And` all work.
 | `in` | Unit conversion | `10 meters in feet` | `32.81 feet` |
 | `as` | Unit conversion or display modifier | `1 mile as km`, `1234567 as napkin` | `1.61 km`, `~1.2M` |
 | `per` | Rate denominator | `100 MB per day` | `100 MB/day` |
-| `over` | Accumulation | `100 MB/s over 1 day` | `8.24 TB` (data units are binary: 1 TB = 1024 GB) |
+| `over` | Accumulation | `100 MB/s over 1 day` | `8.64 TB` (data units are decimal: 1 TB = 1000 GB) |
 | `at...per` | Capacity | `10 TB at 2 TB per disk` | `5 disk` |
 | `% of` | Percentage of | `15% of 200` | `30` |
 | `as % of` | Ratio as percentage | `$100 as % of $500` | `20%` |
+| `% off` | Price after a discount | `10% off $200` | `$180` |
 | `from` | Date offset | `2 days from today` | *(date)* |
 
 ### Assignment
@@ -810,11 +833,16 @@ meaningful type.
 | `$100 * 5` | `$500` | Scaling a price by a number |
 | `$100 / 5` | `$20` | Splitting a price evenly |
 | `$100 * $50` | **error** | "Square dollars" isn't a real unit |
-| `$100 / $50` | **error** | Dollars divided by dollars isn't dollars |
+| `$100 / $50` | `2` | Same currency divides to a plain ratio |
 | `10 kg + 5 kg` | `15 kg` | Adding quantities is natural |
 | `10 kg * 3` | `30 kg` | Scaling a quantity by a number |
 | `10 kg * 5 kg` | **error** | "Square kilograms" isn't a real unit |
-| `10 kg / 5 kg` | **error** | kg divided by kg isn't kg |
+| `10 kg / 5 kg` | `2` | Same kind divides to a plain ratio |
+| `1 km / 250 m` | `4` | Units are converted first |
+| `2 hours / 30 minutes` | `4` | Durations too |
+| `10 km / 5 kg` | **error** | Different kinds have no ratio |
+| `1 km > 500 m` | `true` | Same-kind amounts compare after converting |
+| `max(2 hours, 90 minutes)` | `2 hours` | `min` and `max` compare the same way |
 
 **To get a percentage**, use `as % of`:
 
@@ -825,10 +853,10 @@ profit_margin = operating_income as % of total_revenue
 This returns a `Percentage` type (e.g., `41.01%`). Both values must be
 the same type — you can't compute `$100 as % of 50 kg`.
 
-For a raw number ratio, use `number()` to strip the type from both sides:
+For a raw number ratio, divide the two amounts: `operating_income / total_revenue` is a plain number when both are in the same currency. `number()` strips the type from one value when you need to mix kinds:
 
 ```
-ratio = number(operating_income) / number(total_revenue)
+ratio = operating_income / total_revenue
 ```
 
 **Which side you wrap matters.** `number()` strips the unit or currency, returning a plain number. The arithmetic rules then determine the result type:
@@ -850,6 +878,7 @@ The same rule applies to fractions with units:
 | `2/3 cup + 1/4 cup` | `11/12 cup` | Adding quantities |
 | `2/3 cup * 3` | `2 cup` | Scaling by a number |
 | `2/3 cup * 1/3 cup` | **error** | Square cups isn't real |
+| `2/3 cup / 1/3 cup` | `2` | Same unit divides to a ratio |
 | `1/3 * $200` | `$66.67` | Dimensionless fraction scales currency |
 
 #### Fractions vs Division
@@ -890,9 +919,9 @@ let, const
 All built-in function names are reserved:
 
 ```
-avg, sum, sqrt, number, accumulate, convert_rate, capacity,
-downtime, rtt, throughput, transfer_time,
-read, seek, compress, compound, grow, depreciate
+avg, sum, min, max, count, sqrt, number, round, ceil, floor, abs,
+accumulate, convert_rate, capacity, downtime, rtt, throughput,
+transfer_time, read, seek, compress, compound, grow, depreciate
 ```
 
 ### Language Keywords

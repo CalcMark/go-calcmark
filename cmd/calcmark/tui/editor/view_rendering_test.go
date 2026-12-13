@@ -499,15 +499,15 @@ zstd_compressed = compress(500 MB, zstd)`
 	}
 
 	// Also verify all three computed results are visible
-	// gzip: compress(1 GB, gzip) = 1000 MB * 0.341 = 341 MB
-	if !strings.Contains(view, "341 MB") {
+	// gzip: compress(1 GB, gzip) = 1000 MB / 3 ≈ 333 MB (decimal GB)
+	if !strings.Contains(view, "333 MB") {
 		t.Logf("VIEW:\n%s", view)
-		t.Error("Preview should show computed result '341 MB' for gzip_compressed")
+		t.Error("Preview should show computed result '333 MB' for gzip_compressed")
 	}
-	// zstd: compress(500 MB, zstd) = 500 * 0.285714 ≈ 143 MB (rounded for display)
-	if !strings.Contains(view, "143 MB") {
+	// zstd: compress(500 MB, zstd) = 500 * 0.285714 ≈ 142.86 MB (two decimals)
+	if !strings.Contains(view, "142.86 MB") {
 		t.Logf("VIEW:\n%s", view)
-		t.Error("Preview should show computed result containing '143 MB' for zstd_compressed")
+		t.Error("Preview should show computed result containing '142.86 MB' for zstd_compressed")
 	}
 }
 
@@ -585,9 +585,9 @@ lz4_compressed = compress(100 MB, lz4)`
 	}
 
 	// Should show the computed results
-	if !strings.Contains(view, "341 MB") {
+	if !strings.Contains(view, "333 MB") {
 		t.Logf("VIEW:\n%s", view)
-		t.Error("View should show gzip result '341 MB'")
+		t.Error("View should show gzip result '333 MB'")
 	}
 
 	// View should have reasonable number of lines (not collapsed)

@@ -47,7 +47,7 @@ func capacityAtWithBuffer(demand, capacity types.Type, unit string, bufferPercen
 		case *types.Rate:
 			capacityValue = c.Amount.Value
 		default:
-			return nil, fmt.Errorf("capacity() capacity must be a number, quantity, or rate, got %T", capacity)
+			return nil, fmt.Errorf("capacity() capacity must be a number, quantity, or rate, got %s", describeValue(capacity))
 		}
 	case *types.Quantity:
 		// For quantities, convert to capacity's unit if capacity is also a quantity
@@ -71,7 +71,7 @@ func capacityAtWithBuffer(demand, capacity types.Type, unit string, bufferPercen
 			demandValue = d.Value
 			capacityValue = c.Amount.Value
 		default:
-			return nil, fmt.Errorf("capacity() capacity must be a number, quantity, or rate, got %T", capacity)
+			return nil, fmt.Errorf("capacity() capacity must be a number, quantity, or rate, got %s", describeValue(capacity))
 		}
 	case *types.Rate:
 		// For rates, normalize both amount units and time units
@@ -100,10 +100,10 @@ func capacityAtWithBuffer(demand, capacity types.Type, unit string, bufferPercen
 			// Both are rates - need to normalize units
 			demandValue, capacityValue = normalizeRateValues(d, c)
 		default:
-			return nil, fmt.Errorf("capacity() capacity must be a number, quantity, or rate, got %T", capacity)
+			return nil, fmt.Errorf("capacity() capacity must be a number, quantity, or rate, got %s", describeValue(capacity))
 		}
 	default:
-		return nil, fmt.Errorf("capacity() demand must be a number, quantity, or rate, got %T", demand)
+		return nil, fmt.Errorf("capacity() demand must be a number, quantity, or rate, got %s", describeValue(demand))
 	}
 
 	// Validate capacity is not zero

@@ -50,6 +50,10 @@ var BuiltinFunctions = []FunctionDef{
 	{Name: "compound"},
 	{Name: "grow"},
 	{Name: "depreciate"},
+	{Name: "round"},
+	{Name: "ceil"},
+	{Name: "floor"},
+	{Name: "abs"},
 }
 
 // functionEvalMap maps function names to their Eval implementations.
@@ -74,6 +78,10 @@ var functionEvalMap = map[string]func(interp *Interpreter, f *ast.FunctionCall) 
 	"compound":      evalCompoundFunc,
 	"grow":          evalGrowFunc,
 	"depreciate":    evalDepreciateFunc,
+	"round":         evalRoundFunc,
+	"ceil":          evalCeilFunc,
+	"floor":         evalFloorFunc,
+	"abs":           evalAbsFunc,
 }
 
 func init() {
@@ -182,7 +190,7 @@ func ExtractNumber(val types.Type) (*types.Number, error) {
 	case *types.Rate:
 		return types.NewNumber(v.Amount.Value), nil
 	default:
-		return nil, fmt.Errorf("number() cannot extract numeric value from %T", val)
+		return nil, fmt.Errorf("number() cannot extract numeric value from %s", describeValue(val))
 	}
 }
 
@@ -214,7 +222,7 @@ func evalConvertRateFunc(interp *Interpreter, f *ast.FunctionCall) (types.Type, 
 
 	rate, ok := rateVal.(*types.Rate)
 	if !ok {
-		return nil, fmt.Errorf("convert_rate() first argument must be a rate, got %T", rateVal)
+		return nil, fmt.Errorf("convert_rate() first argument must be a rate, got %s", describeValue(rateVal))
 	}
 
 	// Fast path: target is passed as a bare identifier whose name is
@@ -268,7 +276,7 @@ func extractTimeUnit(v types.Type) (string, error) {
 		}
 		return "", fmt.Errorf("`per <period>` requires a duration (e.g. `1 day`) or a time-unit name; got a quantity in %q", t.Unit)
 	default:
-		return "", fmt.Errorf("`per <period>` requires a time-unit name (day, week, month, quarter, year, …) or a duration value; got %T", v)
+		return "", fmt.Errorf("`per <period>` requires a time-unit name (day, week, month, quarter, year, …) or a duration value; got %s", describeValue(v))
 	}
 }
 
@@ -336,7 +344,7 @@ func evalTransferTimeFunc(interp *Interpreter, f *ast.FunctionCall) (types.Type,
 	}
 	sizeQty, ok := size.(*types.Quantity)
 	if !ok {
-		return nil, fmt.Errorf("transfer_time() size must be a quantity, got %T", size)
+		return nil, fmt.Errorf("transfer_time() size must be a quantity, got %s", describeValue(size))
 	}
 	// Extract scope and network type as identifiers
 	scopeIdent, ok := f.Arguments[1].(*ast.Identifier)
@@ -362,7 +370,7 @@ func evalReadFunc(interp *Interpreter, f *ast.FunctionCall) (types.Type, error) 
 	}
 	sizeQty, ok := size.(*types.Quantity)
 	if !ok {
-		return nil, fmt.Errorf("read() size must be a quantity, got %T", size)
+		return nil, fmt.Errorf("read() size must be a quantity, got %s", describeValue(size))
 	}
 	// Extract storage type as identifier
 	storageIdent, ok := f.Arguments[1].(*ast.Identifier)
@@ -396,7 +404,7 @@ func evalCompressFunc(interp *Interpreter, f *ast.FunctionCall) (types.Type, err
 	}
 	sizeQty, ok := size.(*types.Quantity)
 	if !ok {
-		return nil, fmt.Errorf("compress() size must be a quantity, got %T", size)
+		return nil, fmt.Errorf("compress() size must be a quantity, got %s", describeValue(size))
 	}
 	// Extract compression type as identifier
 	compressionIdent, ok := f.Arguments[1].(*ast.Identifier)
@@ -445,7 +453,7 @@ func evalCapacityFunc(interp *Interpreter, f *ast.FunctionCall) (types.Type, err
 		case *types.Number:
 			bufferPercent = buf.Value
 		default:
-			return nil, withPosition(f.Arguments[3], fmt.Errorf("capacity() buffer must be a percentage number, got %T", bufferVal))
+			return nil, withPosition(f.Arguments[3], fmt.Errorf("capacity() buffer must be a percentage number, got %s", describeValue(bufferVal)))
 		}
 		return capacityAtWithBuffer(demand, capacityVal, unitName, bufferPercent)
 	}
@@ -507,7 +515,7 @@ func evalAccumulate(args []types.Type) (types.Type, error) {
 		periodValue = period.Value
 		periodUnit = "second"
 	default:
-		return nil, fmt.Errorf("accumulate() second argument must be a duration or time quantity, got %T", args[1])
+		return nil, fmt.Errorf("accumulate() second argument must be a duration or time quantity, got %s", describeValue(args[1]))
 	}
 
 	return accumulateRate(rate, periodValue, periodUnit)
@@ -538,7 +546,7 @@ func evalAverage(args []types.Type) (types.Type, error) {
 		case *types.Percentage:
 			return types.NewPercentage(v.Value.Div(count)), nil
 		default:
-			return nil, fmt.Errorf("avg(): unexpected aggregate result type %T", result)
+			return nil, fmt.Errorf("avg(): unexpected aggregate result type %s", describeValue(result))
 		}
 	}
 
@@ -585,7 +593,7 @@ func aggregateValues(funcName string, args []types.Type) (types.Type, error) {
 		for _, arg := range args[1:] {
 			n, ok := arg.(*types.Number)
 			if !ok {
-				return nil, fmt.Errorf("%s(): expected number, got %s", funcName, formatTypeForError(arg))
+				return nil, fmt.Errorf("%s(): expected number, got %s", funcName, describeValue(arg))
 			}
 			sum = sum.Add(n.Value)
 		}
@@ -596,7 +604,7 @@ func aggregateValues(funcName string, args []types.Type) (types.Type, error) {
 		for _, arg := range args[1:] {
 			c, ok := arg.(*types.Currency)
 			if !ok {
-				return nil, fmt.Errorf("%s(): expected currency, got %s", funcName, formatTypeForError(arg))
+				return nil, fmt.Errorf("%s(): expected currency, got %s", funcName, describeValue(arg))
 			}
 			if c.Code != f.Code {
 				return nil, fmt.Errorf("%s(): cannot mix currencies %s and %s; convert explicitly first", funcName, f.Code, c.Code)
@@ -610,7 +618,7 @@ func aggregateValues(funcName string, args []types.Type) (types.Type, error) {
 		for _, arg := range args[1:] {
 			q, ok := arg.(*types.Quantity)
 			if !ok {
-				return nil, fmt.Errorf("%s(): expected quantity, got %s", funcName, formatTypeForError(arg))
+				return nil, fmt.Errorf("%s(): expected quantity, got %s", funcName, describeValue(arg))
 			}
 			converted, err := convertQuantity(q, f.Unit)
 			if err != nil {
@@ -625,7 +633,7 @@ func aggregateValues(funcName string, args []types.Type) (types.Type, error) {
 		for _, arg := range args[1:] {
 			d, ok := arg.(*types.Duration)
 			if !ok {
-				return nil, fmt.Errorf("%s(): expected duration, got %s", funcName, formatTypeForError(arg))
+				return nil, fmt.Errorf("%s(): expected duration, got %s", funcName, describeValue(arg))
 			}
 			converted, err := d.Convert(f.Unit)
 			if err != nil {
@@ -640,7 +648,7 @@ func aggregateValues(funcName string, args []types.Type) (types.Type, error) {
 		for _, arg := range args[1:] {
 			fr, ok := arg.(*types.Fraction)
 			if !ok {
-				return nil, fmt.Errorf("%s(): expected fraction, got %s", funcName, formatTypeForError(arg))
+				return nil, fmt.Errorf("%s(): expected fraction, got %s", funcName, describeValue(arg))
 			}
 			sum.Add(sum, fr.Value)
 		}
@@ -656,14 +664,14 @@ func aggregateValues(funcName string, args []types.Type) (types.Type, error) {
 		for _, arg := range args[1:] {
 			p, ok := arg.(*types.Percentage)
 			if !ok {
-				return nil, fmt.Errorf("%s(): expected percentage, got %s", funcName, formatTypeForError(arg))
+				return nil, fmt.Errorf("%s(): expected percentage, got %s", funcName, describeValue(arg))
 			}
 			sum = sum.Add(p.Value)
 		}
 		return types.NewPercentage(sum), nil
 
 	default:
-		return nil, fmt.Errorf("%s(): unsupported type %s", funcName, formatTypeForError(first))
+		return nil, fmt.Errorf("%s(): unsupported type %s", funcName, describeValue(first))
 	}
 }
 
@@ -740,7 +748,7 @@ func extractNumbers(args []types.Type) ([]decimal.Decimal, error) {
 		case *types.Currency:
 			numbers = append(numbers, v.Value)
 		default:
-			return nil, fmt.Errorf("argument must be a number or currency, got %T", arg)
+			return nil, fmt.Errorf("argument must be a number or currency, got %s", describeValue(arg))
 		}
 	}
 
@@ -751,7 +759,7 @@ func extractNumbers(args []types.Type) ([]decimal.Decimal, error) {
 // not a rate, and shows the `per` form that turns it into one. Kept to
 // a single line — the TUI truncates errors to the pane width.
 func notARateError(args []types.Type) error {
-	what := formatTypeForError(args[0])
+	what := describeValue(args[0])
 	period := "the period"
 	if len(args) > 1 {
 		if d, ok := args[1].(*types.Duration); ok {

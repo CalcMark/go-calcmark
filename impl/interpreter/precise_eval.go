@@ -46,6 +46,6 @@ func (interp *Interpreter) evalPreciseConversion(n *ast.PreciseConversion) (type
 		return v, nil
 
 	default:
-		return nil, fmt.Errorf("precise conversion requires a numeric value, got %T", value)
+		return nil, fmt.Errorf("precise conversion requires a numeric value, got %s", describeValue(value))
 	}
 }

@@ -21,7 +21,7 @@ func TestPreciseNumberShowsFullValue(t *testing.T) {
 		{"42 as precise\n", "42"},
 		{"-5024.97 as precise\n", "-5,024.97"},
 		// Without `as precise` the compact display is unchanged.
-		{"5024.97\n", "5.03K"},
+		{"1234567.891\n", "1.235M"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.input, func(t *testing.T) {

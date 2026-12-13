@@ -32,7 +32,7 @@ func (interp *Interpreter) evalPercentageOf(n *ast.PercentageOf) (types.Type, er
 	case *types.Number:
 		percentDecimal = p.Value
 	default:
-		return nil, fmt.Errorf("percentage must be a number, got %T", percentResult)
+		return nil, fmt.Errorf("percentage must be a number, got %s", describeValue(percentResult))
 	}
 
 	// Apply percentage to the value based on its type
@@ -50,7 +50,7 @@ func (interp *Interpreter) evalPercentageOf(n *ast.PercentageOf) (types.Type, er
 		return types.NewCurrency(result, v.Symbol), nil
 
 	default:
-		return nil, fmt.Errorf("cannot take percentage of %T", valueResult)
+		return nil, fmt.Errorf("cannot take percentage of %s", describeValue(valueResult))
 	}
 }
 
@@ -71,18 +71,18 @@ func (interp *Interpreter) evalAsPercentOf(n *ast.AsPercentOf) (types.Type, erro
 
 	numVal, numDesc, err := extractDecimalForRatio(numerator)
 	if err != nil {
-		return nil, fmt.Errorf("cannot use %s in 'as %% of': %w", formatTypeForError(numerator), err)
+		return nil, fmt.Errorf("cannot use %s in 'as %% of': %w", describeValue(numerator), err)
 	}
 	denVal, denDesc, err := extractDecimalForRatio(denominator)
 	if err != nil {
-		return nil, fmt.Errorf("cannot use %s in 'as %% of': %w", formatTypeForError(denominator), err)
+		return nil, fmt.Errorf("cannot use %s in 'as %% of': %w", describeValue(denominator), err)
 	}
 
 	// Type compatibility check
 	if numDesc != denDesc {
 		return nil, fmt.Errorf("cannot compute %s as %% of %s — both values must be the same type. "+
 			"Got %s and %s",
-			formatTypeForError(numerator), formatTypeForError(denominator),
+			describeValue(numerator), describeValue(denominator),
 			numDesc, denDesc)
 	}
 
@@ -116,6 +116,6 @@ func extractDecimalForRatio(t types.Type) (decimal.Decimal, string, error) {
 		}
 		return dec, "number", nil
 	default:
-		return decimal.Zero, "", fmt.Errorf("type %s cannot be expressed as a percentage", formatTypeForError(t))
+		return decimal.Zero, "", fmt.Errorf("type %s cannot be expressed as a percentage", describeValue(t))
 	}
 }

@@ -77,6 +77,38 @@ var calculationIndicators = []CalculationIndicator{
 			return lexer.IsReservedKeywordToken(tokens[0].Type) && tokens[1].Type == lexer.ASSIGN
 		},
 	},
+	{
+		Name:        "multi_word_assignment",
+		Description: "Words then = (e.g., 'under budget = 4680 < 5000')",
+		Check: func(tokens []lexer.Token) bool {
+			i := 0
+			for i < len(tokens) && tokens[i].Type == lexer.IDENTIFIER {
+				i++
+			}
+			if i < 2 || i >= len(tokens) || tokens[i].Type != lexer.ASSIGN {
+				return false
+			}
+			return tokensHaveCalculation(tokens[i+1:])
+		},
+	},
+	{
+		Name:        "list_item_assignment",
+		Description: "A list marker before an assignment (e.g., '- rent = $1800')",
+		Check: func(tokens []lexer.Token) bool {
+			if len(tokens) < 3 {
+				return false
+			}
+			marker := tokens[0].Type == lexer.MINUS || tokens[0].Type == lexer.MULTIPLY || tokens[0].Type == lexer.PLUS
+			return marker && tokens[1].Type == lexer.IDENTIFIER && tokens[2].Type == lexer.ASSIGN
+		},
+	},
+	{
+		Name:        "digit_led_name",
+		Description: "A name starting with a digit before = (e.g., '2nd_quote = 500')",
+		Check: func(tokens []lexer.Token) bool {
+			return len(tokens) >= 2 && tokens[0].Type == lexer.QUANTITY && tokens[1].Type == lexer.ASSIGN
+		},
+	},
 	// Future indicators can be added here:
 	// - "starts_with_number": Line starts with a number (e.g., "100 meters +")
 	// - "has_currency": Line contains currency symbol at start (e.g., "$100 +")
@@ -216,4 +248,18 @@ func filterMeaningful(tokens []lexer.Token) []lexer.Token {
 		}
 	}
 	return result
+}
+
+// tokensHaveCalculation reports whether tokens hold a number, money amount
+// or operator, which plain prose after "=" rarely does.
+func tokensHaveCalculation(tokens []lexer.Token) bool {
+	for _, t := range tokens {
+		switch t.Type {
+		case lexer.NUMBER, lexer.QUANTITY, lexer.CURRENCY_SYM, lexer.NUMBER_PERCENT,
+			lexer.NUMBER_K, lexer.NUMBER_M, lexer.NUMBER_B, lexer.NUMBER_T, lexer.NUMBER_SCI,
+			lexer.PLUS, lexer.MINUS, lexer.MULTIPLY, lexer.DIVIDE:
+			return true
+		}
+	}
+	return false
 }

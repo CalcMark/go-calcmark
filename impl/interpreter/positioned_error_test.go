@@ -90,8 +90,8 @@ func TestPositionedError_CapacityBufferRejection_PointsAtArgument(t *testing.T) 
 }
 
 func TestPositionedError_OperatorError_PointsAtOperation(t *testing.T) {
-	node := parseOne(t, "x = 1 + $5 / $2\n")
-	// The failing sub-expression is `$5 / $2`, the right operand of `+`.
+	node := parseOne(t, "x = 1 + $5 * $2\n")
+	// The failing sub-expression is `$5 * $2`, the right operand of `+`.
 	outer := node.(*ast.Assignment).Value.(*ast.BinaryOp)
 	want := outer.Right.GetRange()
 

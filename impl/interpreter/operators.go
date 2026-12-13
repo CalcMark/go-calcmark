@@ -15,6 +15,11 @@ import (
 // Binary and unary operators.
 
 func (interp *Interpreter) evalBinaryOp(b *ast.BinaryOp) (types.Type, error) {
+	// "price * 10% off" and "price - 10% off" both mean the discounted price.
+	if off, ok := b.Right.(*ast.PercentOff); ok && off.Base == nil {
+		return interp.evalTrailingPercentOff(b.Operator, b.Left, off)
+	}
+
 	left, err := interp.evalNode(b.Left)
 	if err != nil {
 		return nil, err
@@ -42,6 +47,12 @@ func (interp *Interpreter) evalBinaryOp(b *ast.BinaryOp) (types.Type, error) {
 	result, err := evalBinaryOperation(left, right, b.Operator)
 	if err != nil {
 		return nil, err
+	}
+	if (b.Spelled == "x" || b.Spelled == "X") && interp.env.Has(b.Spelled) {
+		interp.addNote(Note{
+			Code:    NoteLetterXMultiply,
+			Message: fmt.Sprintf("%s is a variable, but between two values it means multiply here; write * to make that clear", b.Spelled),
+		})
 	}
 	if note, ok := conversionNote(left, right, b.Operator); ok {
 		interp.addNote(note)
@@ -241,7 +252,7 @@ func evalBinaryOperation(left, right types.Type, operator string) (types.Type, e
 		if _, leftIsPct := left.(*types.Percentage); leftIsPct {
 			if _, rightIsPct := right.(*types.Percentage); !rightIsPct {
 				return nil, fmt.Errorf("cannot add percentage to %s; percentage must appear on the right (e.g., value %s %s)",
-					formatTypeForError(right), operator, left.(*types.Percentage).String())
+					describeValue(right), operator, left.(*types.Percentage).String())
 			}
 		}
 	}
@@ -279,7 +290,7 @@ func evalBinaryOperation(left, right types.Type, operator string) (types.Type, e
 		}
 		// AND/OR with non-boolean right operand
 		if operator == "and" || operator == "or" {
-			return nil, fmt.Errorf("'%s' operator requires boolean operands, got %T and %T", operator, left, right)
+			return nil, fmt.Errorf("'%s' needs true/false on both sides, got %s and %s", operator, describeValue(left), describeValue(right))
 		}
 	}
 
@@ -364,8 +375,12 @@ func evalBinaryOperation(left, right types.Type, operator string) (types.Type, e
 				return nil, fmt.Errorf("cannot multiply currency by currency — the result would be \"square dollars\" which isn't a real unit. Use number() to get the raw values: number(%s) * number(%s)",
 					leftCur.String(), rightCur.String())
 			case "/":
-				return nil, fmt.Errorf("cannot divide currency by currency — dividing %s by %s doesn't produce a dollar amount. Use number() to get a ratio: number(%s) / number(%s)",
-					leftCur.String(), rightCur.String(), leftCur.String(), rightCur.String())
+				// Money over money in one currency is a plain ratio.
+				return evalNumberOperation(
+					&types.Number{Value: leftCur.Value},
+					&types.Number{Value: rightCur.Value},
+					"/",
+				)
 			}
 			result, err := evalNumberOperation(
 				&types.Number{Value: leftCur.Value},
@@ -672,7 +687,7 @@ func evalPercentageWidening(left types.Type, pct *types.Percentage, operator str
 			PerUnit: v.PerUnit,
 		}, nil
 	default:
-		return nil, fmt.Errorf("cannot apply percentage to %s", formatTypeForError(left))
+		return nil, fmt.Errorf("cannot apply percentage to %s", describeValue(left))
 	}
 }
 
@@ -817,6 +832,9 @@ func evalDurationOperation(left, right *types.Duration, operator string) (types.
 		resultSec = leftSec.Add(rightSec)
 	case "-":
 		resultSec = leftSec.Sub(rightSec)
+	case "/":
+		// A duration over a duration is a plain ratio: 1 week / 1 day = 7.
+		return evalNumberOperation(&types.Number{Value: leftSec}, &types.Number{Value: rightSec}, "/")
 	default:
 		return nil, fmt.Errorf("unsupported duration operation: %s", operator)
 	}
@@ -857,7 +875,7 @@ func evalUnaryOperation(operand types.Type, operator string) (types.Type, error)
 		if b, ok := operand.(*types.Boolean); ok {
 			return types.NewBoolean(!b.Value), nil
 		}
-		return nil, fmt.Errorf("'not' operator requires boolean, got %T", operand)
+		return nil, fmt.Errorf("'not' needs a true/false value, got %s", describeValue(operand))
 	}
 
 	if frac, ok := operand.(*types.Fraction); ok {
@@ -929,7 +947,7 @@ func evalUnaryOperation(operand types.Type, operator string) (types.Type, error)
 		}
 	}
 
-	return nil, fmt.Errorf("unsupported unary operation on %T", operand)
+	return nil, fmt.Errorf("can't negate %s", describeValue(operand))
 }
 
 // evalComparison performs comparison operations.
@@ -1009,7 +1027,36 @@ func evalComparison(left, right types.Type, operator string) (types.Type, error)
 		}
 	}
 
-	return nil, fmt.Errorf("unsupported comparison: %T %s %T", left, operator, right)
+	// Same-kind amounts compare after converting to one unit:
+	// 1 km > 500 m, 5 kg == 5000 g, 2 hours > 90 minutes.
+	if leftQty, ok := left.(*types.Quantity); ok {
+		if rightQty, ok := right.(*types.Quantity); ok {
+			if converted, err := convertQuantity(rightQty, leftQty.Unit); err == nil {
+				return compareNumbers(leftQty.Value, snapToEqual(leftQty.Value, converted.Value), operator), nil
+			}
+		}
+	}
+	if leftDur, ok := left.(*types.Duration); ok {
+		if rightDur, ok := right.(*types.Duration); ok {
+			return compareNumbers(leftDur.ToSeconds(), rightDur.ToSeconds(), operator), nil
+		}
+	}
+
+	return nil, comparisonError(left, right, operator)
+}
+
+// conversionTolerance is the relative error a float unit conversion can
+// leave: 12 inches converts to 0.99999999999999 ft, which is 1 ft.
+var conversionTolerance = decimal.New(1, -12)
+
+// snapToEqual returns a when b differs from it only by conversion error,
+// so "12 inches == 1 ft" holds. Otherwise it returns b unchanged.
+func snapToEqual(a, b decimal.Decimal) decimal.Decimal {
+	scale := decimal.Max(a.Abs(), b.Abs())
+	if a.Sub(b).Abs().LessThanOrEqual(scale.Mul(conversionTolerance)) {
+		return a
+	}
+	return b
 }
 
 // compareNumbers is a helper for numeric comparisons.
@@ -1077,13 +1124,14 @@ func getDurationFactorDecimal(unit string) decimal.Decimal {
 
 // unsupportedOperationError provides helpful error messages for common type mismatches.
 func unsupportedOperationError(left, right types.Type, operator string) error {
-	// Quantity * Duration or Duration * Quantity → suggest rate syntax
+	// Quantity * Duration or Duration * Quantity → suggest rate syntax.
+	// Other operators get the generic message with their own verb.
 	_, leftIsQty := left.(*types.Quantity)
 	_, rightIsQty := right.(*types.Quantity)
 	_, leftIsDur := left.(*types.Duration)
 	_, rightIsDur := right.(*types.Duration)
 
-	if (leftIsQty && rightIsDur) || (leftIsDur && rightIsQty) {
+	if operator == "*" && ((leftIsQty && rightIsDur) || (leftIsDur && rightIsQty)) {
 		var qty *types.Quantity
 		var dur *types.Duration
 		if leftIsQty {
@@ -1098,38 +1146,14 @@ func unsupportedOperationError(left, right types.Type, operator string) error {
 		return fmt.Errorf("cannot multiply %s by %s directly\n"+
 			"  Hint: To create a rate, use: %v %s/%s\n"+
 			"  Hint: To accumulate a rate over time, use: RATE over %s",
-			formatTypeForError(left), formatTypeForError(right),
+			describeValue(left), describeValue(right),
 			qty.Value, qty.Unit, dur.Unit,
 			dur.String())
 	}
 
 	// Generic fallback
 	return fmt.Errorf("cannot %s %s and %s",
-		operatorVerb(operator), formatTypeForError(left), formatTypeForError(right))
-}
-
-// formatTypeForError returns a user-friendly description of a type.
-func formatTypeForError(t types.Type) string {
-	switch v := t.(type) {
-	case *types.Number:
-		return fmt.Sprintf("number (%s)", v.String())
-	case *types.Quantity:
-		return fmt.Sprintf("quantity (%s)", v.String())
-	case *types.Duration:
-		return fmt.Sprintf("duration (%s)", v.String())
-	case *types.Rate:
-		return fmt.Sprintf("rate (%s)", v.String())
-	case *types.Currency:
-		return fmt.Sprintf("currency (%s)", v.String())
-	case *types.Date:
-		return fmt.Sprintf("date (%s)", v.String())
-	case *types.Boolean:
-		return fmt.Sprintf("boolean (%s)", v.String())
-	case *types.Percentage:
-		return fmt.Sprintf("percentage (%s)", v.String())
-	default:
-		return fmt.Sprintf("%T", t)
-	}
+		operatorVerb(operator), describeValue(left), describeValue(right))
 }
 
 // operatorVerb returns a verb for the operator.

@@ -6,6 +6,7 @@ import (
 
 	"github.com/CalcMark/go-calcmark/v2/spec/identifiers"
 	"github.com/CalcMark/go-calcmark/v2/spec/types"
+	"github.com/CalcMark/go-calcmark/v2/spec/units"
 	"github.com/shopspring/decimal"
 )
 
@@ -138,29 +139,17 @@ func calculateTransferTime(size *types.Quantity, scope string, networkType strin
 	return duration.Convert("minute")
 }
 
-// convertToMegabytes converts byte-based quantities to megabytes.
-// The main unit library doesn't include byte units, so we handle them specially here.
-// Time Complexity: O(1) - direct conversion factors
+// bitsPerMegabyte is one decimal megabyte (10^6 bytes) in bits.
+const bitsPerMegabyte = 8e6
+
+// convertToMegabytes converts a data-size quantity to decimal megabytes
+// through the unit registry, so read() and transfer_time() agree with
+// conversions: GB is 1000 MB, GiB is 1024 MiB, and Gb is gigabits.
+// Time Complexity: O(1) - one registry lookup
 func convertToMegabytes(q *types.Quantity) (float64, error) {
-	unitLower := strings.ToLower(q.Unit)
-
-	// Conversion: unit → bytes → megabytes
-	var bytesPerUnit float64
-	switch unitLower {
-	case "byte", "bytes", "b":
-		bytesPerUnit = 1
-	case "kilobyte", "kilobytes", "kb":
-		bytesPerUnit = 1024
-	case "megabyte", "megabytes", "mb":
-		bytesPerUnit = 1024 * 1024
-	case "gigabyte", "gigabytes", "gb":
-		bytesPerUnit = 1024 * 1024 * 1024
-	case "terabyte", "terabytes", "tb":
-		bytesPerUnit = 1024 * 1024 * 1024 * 1024
-	default:
-		return 0, fmt.Errorf("not a byte-based unit: %s", q.Unit)
+	info, ok := units.GetUnitInfo(q.Unit)
+	if !ok || info.Category != units.CategoryDataSize {
+		return 0, fmt.Errorf("not a data size: %s", q.Unit)
 	}
-
-	bytes := q.Value.InexactFloat64() * bytesPerUnit
-	return bytes / (1024 * 1024), nil
+	return info.ToBaseUnit(q.Value.InexactFloat64()) / bitsPerMegabyte, nil
 }

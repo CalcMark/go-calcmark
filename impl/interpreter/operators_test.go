@@ -31,14 +31,13 @@ func TestSameTypeMulDivErrors(t *testing.T) {
 			wantErr:     true,
 			errContains: "number()",
 		},
-		// Currency / Currency → error
+		// Currency / Currency in one currency → plain ratio (usability study)
 		{
-			name:        "Currency / Currency errors",
-			left:        cur(500, "$"),
-			right:       cur(1000, "$"),
-			operator:    "/",
-			wantErr:     true,
-			errContains: "number()",
+			name:     "Currency / Currency is a ratio",
+			left:     cur(500, "$"),
+			right:    cur(1000, "$"),
+			operator: "/",
+			wantErr:  false,
 		},
 		// Quantity * Quantity → error with number() hint
 		{
@@ -49,14 +48,22 @@ func TestSameTypeMulDivErrors(t *testing.T) {
 			wantErr:     true,
 			errContains: "number()",
 		},
-		// Quantity / Quantity → error with number() hint
+		// Quantity / Quantity of one kind → plain ratio (usability study)
 		{
-			name:        "Quantity / Quantity errors with number() hint",
-			left:        qty(10, "dogs"),
-			right:       qty(5, "dogs"),
+			name:     "Quantity / Quantity of one kind is a ratio",
+			left:     qty(10, "dogs"),
+			right:    qty(5, "dogs"),
+			operator: "/",
+			wantErr:  false,
+		},
+		// Quantity / Quantity of different kinds → error
+		{
+			name:        "Quantity / Quantity of different kinds errors",
+			left:        qty(10, "km"),
+			right:       qty(5, "kg"),
 			operator:    "/",
 			wantErr:     true,
-			errContains: "number()",
+			errContains: "measure different things",
 		},
 		// Fraction-with-unit * Fraction-with-unit → error
 		{
@@ -67,14 +74,13 @@ func TestSameTypeMulDivErrors(t *testing.T) {
 			wantErr:     true,
 			errContains: "number()",
 		},
-		// Fraction-with-unit / Fraction-with-unit → error
+		// Fraction-with-unit / same unit → exact ratio
 		{
-			name:        "Fraction-with-unit / Fraction-with-unit errors",
-			left:        fracUnit(2, 3, "cup"),
-			right:       fracUnit(1, 3, "cup"),
-			operator:    "/",
-			wantErr:     true,
-			errContains: "number()",
+			name:     "Fraction-with-unit / same unit is a ratio",
+			left:     fracUnit(2, 3, "cup"),
+			right:    fracUnit(1, 3, "cup"),
+			operator: "/",
+			wantErr:  false,
 		},
 		// --- Currency synonym: $ and USD are the same currency ---
 		// Currency + Currency (mixed symbol/code) → ok

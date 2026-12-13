@@ -5,7 +5,6 @@ import (
 
 	"github.com/CalcMark/go-calcmark/v2/spec/ast"
 	"github.com/CalcMark/go-calcmark/v2/spec/lexer"
-	"github.com/CalcMark/go-calcmark/v2/spec/types"
 	"github.com/CalcMark/go-calcmark/v2/spec/units"
 )
 
@@ -47,6 +46,7 @@ func (p *RecursiveDescentParser) parseMultiplicative() (ast.Node, error) {
 
 		left = &ast.BinaryOp{
 			Operator: string(op.Value),
+			Spelled:  spelledOperator(op),
 			Left:     left,
 			Right:    right,
 			Range:    ast.SpanNodes(left, right),
@@ -121,6 +121,7 @@ func (p *RecursiveDescentParser) parseMultiplicative() (ast.Node, error) {
 			left = &ast.RateLiteral{
 				Amount:     left,
 				PerUnit:    timeUnit,
+				ViaPer:     true,
 				SourceText: "",
 				Range:      p.spanFromNode(left),
 			}
@@ -326,9 +327,7 @@ func (p *RecursiveDescentParser) parseMultiplicative() (ast.Node, error) {
 		// Only normalize when there's no rate time unit (targetTimeUnit == ""),
 		// to avoid converting quantity units like "m" (meters) to "minute".
 		if targetTimeUnit == "" {
-			if normalized := types.NormalizeTimeUnit(targetUnitName); types.IsValidDurationUnit(normalized) && !types.IsValidDurationUnit(targetUnitName) {
-				targetUnitName = normalized
-			}
+			targetUnitName = resolveConversionTarget(targetUnitName)
 		}
 
 		return &ast.UnitConversion{
@@ -378,4 +377,13 @@ func (p *RecursiveDescentParser) parsePerRHS(fallbackRange *ast.Range) (ast.Node
 // parser package stays free of an interpreter-layer dependency.
 func joinedTimeUnits() string {
 	return "second, minute, hour, day, week, month, quarter, year"
+}
+
+// spelledOperator returns the sign the reader typed when it differs from
+// the operator's canonical form ("x" or "×" for "*", "÷" for "/").
+func spelledOperator(op lexer.Token) string {
+	if op.OriginalText != "" && op.OriginalText != op.Value {
+		return op.OriginalText
+	}
+	return ""
 }

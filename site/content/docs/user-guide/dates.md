@@ -81,7 +81,9 @@ project_length = Jun 30 2026 - Jan 1 2026
 
 ### Duration Units {#durations}
 
-Supported duration units: `years` (`year`, `yr`, `yrs`), `months` (`month`), `weeks` (`week`), `days` (`day`), `hours` (`hour`, `hr`), `minutes` (`minute`, `min`), `seconds` (`second`, `sec`), `milliseconds` (`millisecond`, `ms`).
+Supported duration units: `years` (`year`, `yr`, `yrs`), `months` (`month`), `weeks` (`week`), `days` (`day`), `hours` (`hour`, `hr`, `h`), `minutes` (`minute`, `min`), `seconds` (`second`, `sec`, `s`), `milliseconds` (`millisecond`, `ms`).
+
+As a conversion target, `m` means minutes after a duration (`1 hour in m` is 60 minutes) and metres after a length (`5 km in m` is 5,000 m). If a variable has the same name as a time unit, a number written against it is ambiguous: with `h = 2`, `3 h` asks you to write `3 * h`.
 
 Sub-day durations (hours, minutes, seconds) add time precision to dates:
 

@@ -32,12 +32,11 @@ func init() {
 // Convert converts a value from one unit to another.
 // Returns an error if units are unknown or incompatible.
 func Convert(value decimal.Decimal, fromUnit, toUnit string) (decimal.Decimal, error) {
-	if strings.EqualFold(fromUnit, toUnit) {
+	sourceNorm := registryKey(fromUnit)
+	targetNorm := registryKey(toUnit)
+	if sourceNorm == targetNorm {
 		return value, nil
 	}
-
-	sourceNorm := strings.ToLower(fromUnit)
-	targetNorm := strings.ToLower(toUnit)
 
 	sourceInfo, sourceOk := conversionRegistry[sourceNorm]
 	targetInfo, targetOk := conversionRegistry[targetNorm]
@@ -66,7 +65,7 @@ func Convert(value decimal.Decimal, fromUnit, toUnit string) (decimal.Decimal, e
 // CategoryForUnit returns the canonical category name for a unit.
 // Returns CategoryCustom for units not in the standard library.
 func CategoryForUnit(unitName string) string {
-	info, ok := conversionRegistry[strings.ToLower(unitName)]
+	info, ok := conversionRegistry[registryKey(unitName)]
 	if !ok {
 		return CategoryCustom
 	}
@@ -164,7 +163,7 @@ var defaultTargetUnits = map[string]string{
 // GetUnitInfo returns conversion info for a unit name (case-insensitive).
 // This is the primary lookup for raw conversion functions (ToBaseUnit/FromBaseUnit).
 func GetUnitInfo(unitName string) (ConversionInfo, bool) {
-	info, ok := conversionRegistry[strings.ToLower(unitName)]
+	info, ok := conversionRegistry[registryKey(unitName)]
 	return info, ok
 }
 
@@ -553,43 +552,43 @@ func addAreaConversions(r map[string]ConversionInfo) {
 	registerUnit(r, ConversionInfo{cat,
 		func(v float64) float64 { return v },
 		func(v float64) float64 { return v },
-	}, "m\u00b2", "m2", "sq m", "square meter", "square meters", "square metre", "square metres")
+	}, "m\u00b2", "m2", "sq m", "sqm", "square meter", "square meters", "square metre", "square metres")
 
 	// Square kilometer
 	registerUnit(r, ConversionInfo{cat,
 		func(v float64) float64 { return v * 1_000_000 },
 		func(v float64) float64 { return v / 1_000_000 },
-	}, "km\u00b2", "km2", "sq km", "square kilometer", "square kilometers", "square kilometre", "square kilometres")
+	}, "km\u00b2", "km2", "sq km", "sqkm", "square kilometer", "square kilometers", "square kilometre", "square kilometres")
 
 	// Square centimeter
 	registerUnit(r, ConversionInfo{cat,
 		func(v float64) float64 { return v * 0.0001 },
 		func(v float64) float64 { return v / 0.0001 },
-	}, "cm\u00b2", "cm2", "sq cm")
+	}, "cm\u00b2", "cm2", "sq cm", "sqcm")
 
 	// Square foot
 	registerUnit(r, ConversionInfo{cat,
 		func(v float64) float64 { return v * 0.09290304 },
 		func(v float64) float64 { return v / 0.09290304 },
-	}, "ft\u00b2", "ft2", "sq ft", "square foot", "square feet")
+	}, "ft\u00b2", "ft2", "sq ft", "sqft", "square foot", "square feet")
 
 	// Square inch
 	registerUnit(r, ConversionInfo{cat,
 		func(v float64) float64 { return v * 0.00064516 },
 		func(v float64) float64 { return v / 0.00064516 },
-	}, "in\u00b2", "in2", "sq in")
+	}, "in\u00b2", "in2", "sq in", "sqin")
 
 	// Square yard
 	registerUnit(r, ConversionInfo{cat,
 		func(v float64) float64 { return v * 0.83612736 },
 		func(v float64) float64 { return v / 0.83612736 },
-	}, "yd\u00b2", "yd2", "sq yd")
+	}, "yd\u00b2", "yd2", "sq yd", "sqyd")
 
 	// Square mile
 	registerUnit(r, ConversionInfo{cat,
 		func(v float64) float64 { return v * 2_589_988.110336 },
 		func(v float64) float64 { return v / 2_589_988.110336 },
-	}, "mi\u00b2", "mi2", "sq mi")
+	}, "mi\u00b2", "mi2", "sq mi", "sqmi")
 
 	// Acre
 	registerUnit(r, ConversionInfo{cat,
@@ -613,56 +612,32 @@ func addDataSizeConversions(r map[string]ConversionInfo) {
 		func(v float64) float64 { return martinlindhe.Datasize(v).Bits() },
 	}, "bit", "bits")
 
-	// Byte (8 bits)
+	// Byte (8 bits). A lone lowercase "b" is a bit (see caseSensitiveUnits).
 	byteInfo := ConversionInfo{cat,
 		func(v float64) float64 { return float64(martinlindhe.Datasize(v) * martinlindhe.Byte) },
 		func(v float64) float64 { return martinlindhe.Datasize(v).Bytes() },
 	}
-	registerUnit(r, byteInfo, "byte", "bytes", "b")
+	registerUnit(r, byteInfo, "byte", "bytes")
+
+	// ========== DECIMAL PREFIXES (SI) - 1000-based ==========
+	// KB, MB, GB... are powers of 1000, as storage and network vendors use
+	// them. The binary sizes are spelled KiB, MiB, GiB...
+
+	registerUnit(r, dataSizeInfo(martinlindhe.Kilobyte), "kilobyte", "kilobytes", "kb")
+	registerUnit(r, dataSizeInfo(martinlindhe.Megabyte), "megabyte", "megabytes", "mb")
+	registerUnit(r, dataSizeInfo(martinlindhe.Gigabyte), "gigabyte", "gigabytes", "gb")
+	registerUnit(r, dataSizeInfo(martinlindhe.Terabyte), "terabyte", "terabytes", "tb")
+	registerUnit(r, dataSizeInfo(martinlindhe.Petabyte), "petabyte", "petabytes", "pb")
+	registerUnit(r, dataSizeInfo(martinlindhe.Exabyte), "exabyte", "exabytes", "eb")
 
 	// ========== BINARY PREFIXES (IEC) - 1024-based ==========
 
-	kibInfo := ConversionInfo{cat,
-		func(v float64) float64 { return float64(martinlindhe.Datasize(v) * martinlindhe.Kibibyte) },
-		func(v float64) float64 { return martinlindhe.Datasize(v).Kibibytes() },
-	}
-	registerUnit(r, kibInfo, "kib", "kibibyte", "kibibytes",
-		"kb", "kilobyte", "kilobytes") // KB aliases to binary
-
-	mibInfo := ConversionInfo{cat,
-		func(v float64) float64 { return float64(martinlindhe.Datasize(v) * martinlindhe.Mebibyte) },
-		func(v float64) float64 { return martinlindhe.Datasize(v).Mebibytes() },
-	}
-	registerUnit(r, mibInfo, "mib", "mebibyte", "mebibytes",
-		"mb", "megabyte", "megabytes") // MB aliases to binary
-
-	gibInfo := ConversionInfo{cat,
-		func(v float64) float64 { return float64(martinlindhe.Datasize(v) * martinlindhe.Gibibyte) },
-		func(v float64) float64 { return martinlindhe.Datasize(v).Gibibytes() },
-	}
-	registerUnit(r, gibInfo, "gib", "gibibyte", "gibibytes",
-		"gb", "gigabyte", "gigabytes") // GB aliases to binary
-
-	tibInfo := ConversionInfo{cat,
-		func(v float64) float64 { return float64(martinlindhe.Datasize(v) * martinlindhe.Tebibyte) },
-		func(v float64) float64 { return martinlindhe.Datasize(v).Tebibytes() },
-	}
-	registerUnit(r, tibInfo, "tib", "tebibyte", "tebibytes",
-		"tb", "terabyte", "terabytes") // TB aliases to binary
-
-	pibInfo := ConversionInfo{cat,
-		func(v float64) float64 { return float64(martinlindhe.Datasize(v) * martinlindhe.Pebibyte) },
-		func(v float64) float64 { return martinlindhe.Datasize(v).Pebibytes() },
-	}
-	registerUnit(r, pibInfo, "pib", "pebibyte", "pebibytes",
-		"pb", "petabyte", "petabytes") // PB aliases to binary
-
-	eibInfo := ConversionInfo{cat,
-		func(v float64) float64 { return float64(martinlindhe.Datasize(v) * martinlindhe.Exbibyte) },
-		func(v float64) float64 { return martinlindhe.Datasize(v).Exbibytes() },
-	}
-	registerUnit(r, eibInfo, "eib", "exbibyte", "exbibytes",
-		"eb", "exabyte", "exabytes") // EB aliases to binary
+	registerUnit(r, dataSizeInfo(martinlindhe.Kibibyte), "kib", "kibibyte", "kibibytes")
+	registerUnit(r, dataSizeInfo(martinlindhe.Mebibyte), "mib", "mebibyte", "mebibytes")
+	registerUnit(r, dataSizeInfo(martinlindhe.Gibibyte), "gib", "gibibyte", "gibibytes")
+	registerUnit(r, dataSizeInfo(martinlindhe.Tebibyte), "tib", "tebibyte", "tebibytes")
+	registerUnit(r, dataSizeInfo(martinlindhe.Pebibyte), "pib", "pebibyte", "pebibytes")
+	registerUnit(r, dataSizeInfo(martinlindhe.Exbibyte), "eib", "exbibyte", "exbibytes")
 
 	// ========== BIT UNITS (NETWORK) - 1000-based ==========
 
@@ -965,4 +940,35 @@ func addFrequencyConversions(r map[string]ConversionInfo) {
 			return (martinlindhe.Frequency(v) * martinlindhe.Hertz).Terahertz()
 		},
 	}, "terahertz", "thz")
+}
+
+// dataSizeInfo converts between a data size unit and bits, the category's
+// base unit.
+func dataSizeInfo(size martinlindhe.Datasize) ConversionInfo {
+	return ConversionInfo{CategoryDataSize,
+		func(v float64) float64 { return v * float64(size) },
+		func(v float64) float64 { return v / float64(size) },
+	}
+}
+
+// caseSensitiveUnits are spellings whose case changes the unit, so they are
+// matched exactly before the case-insensitive registry. A lowercase b after
+// a capital prefix is bits (Mb = megabit, Kb = kilobit); a capital B is
+// bytes. All-lowercase kb, mb, gb and tb stay bytes: people type "16 gb" for RAM.
+var caseSensitiveUnits = map[string]string{
+	"b":  "bit",
+	"B":  "byte",
+	"Kb": "kilobit",
+	"Mb": "megabit",
+	"Gb": "gigabit",
+	"Tb": "terabit",
+	"Pb": "petabit",
+}
+
+// registryKey is the conversion registry key for a unit as typed.
+func registryKey(unit string) string {
+	if canonical, ok := caseSensitiveUnits[strings.TrimSpace(unit)]; ok {
+		return canonical
+	}
+	return strings.ToLower(unit)
 }

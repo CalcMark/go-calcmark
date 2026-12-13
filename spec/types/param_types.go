@@ -89,6 +89,33 @@ var FunctionSpecs = map[string]FunctionSpec{
 			{Name: "value", Type: ArgTypeNumber, Examples: []string{"16", "2", "100"}},
 		},
 	},
+	"round": {
+		Name: "round",
+		Params: []ParamSpec{
+			{Name: "value", Type: ArgTypeAny, Examples: []string{"3.456", "$12.345", "2.6 hours"}},
+			{Name: "places", Type: ArgTypeNumber, Optional: true, Examples: []string{"2", "0", "-2"}},
+		},
+	},
+	"ceil": {
+		Name: "ceil",
+		Params: []ParamSpec{
+			{Name: "value", Type: ArgTypeAny, Examples: []string{"1700 / 300", "2.1 hours"}},
+			{Name: "places", Type: ArgTypeNumber, Optional: true, Examples: []string{"2", "0"}},
+		},
+	},
+	"floor": {
+		Name: "floor",
+		Params: []ParamSpec{
+			{Name: "value", Type: ArgTypeAny, Examples: []string{"7.9", "$19.99"}},
+			{Name: "places", Type: ArgTypeNumber, Optional: true, Examples: []string{"2", "0"}},
+		},
+	},
+	"abs": {
+		Name: "abs",
+		Params: []ParamSpec{
+			{Name: "value", Type: ArgTypeAny, Examples: []string{"-5", "$100 - $250"}},
+		},
+	},
 	"number": {
 		Name: "number",
 		Params: []ParamSpec{

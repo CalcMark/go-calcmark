@@ -487,7 +487,7 @@ var StandardUnits = map[string]UnitMapping{
 	"square meter": {
 		Canonical:   "square meter",
 		Symbol:      "m2",
-		Aliases:     []string{"square meter", "square meters", "square metre", "square metres", "m²", "m2", "sq m"},
+		Aliases:     []string{"square meter", "square meters", "square metre", "square metres", "m²", "m2", "sq m", "sqm"},
 		System:      "SI",
 		Quantity:    "Area",
 		Description: "SI unit of area",
@@ -495,7 +495,7 @@ var StandardUnits = map[string]UnitMapping{
 	"square kilometer": {
 		Canonical:   "square kilometer",
 		Symbol:      "km2",
-		Aliases:     []string{"square kilometer", "square kilometers", "square kilometre", "square kilometres", "km²", "km2", "sq km"},
+		Aliases:     []string{"square kilometer", "square kilometers", "square kilometre", "square kilometres", "km²", "km2", "sq km", "sqkm"},
 		System:      "SI",
 		Quantity:    "Area",
 		Description: "1,000,000 square meters",
@@ -503,7 +503,7 @@ var StandardUnits = map[string]UnitMapping{
 	"square centimeter": {
 		Canonical:   "square centimeter",
 		Symbol:      "cm2",
-		Aliases:     []string{"square centimeter", "square centimeters", "square centimetre", "square centimetres", "cm²", "cm2", "sq cm"},
+		Aliases:     []string{"square centimeter", "square centimeters", "square centimetre", "square centimetres", "cm²", "cm2", "sq cm", "sqcm"},
 		System:      "SI",
 		Quantity:    "Area",
 		Description: "0.0001 square meters",
@@ -521,7 +521,7 @@ var StandardUnits = map[string]UnitMapping{
 	"square foot": {
 		Canonical:   "square foot",
 		Symbol:      "ft2",
-		Aliases:     []string{"square foot", "square feet", "ft²", "ft2", "sq ft"},
+		Aliases:     []string{"square foot", "square feet", "ft²", "ft2", "sq ft", "sqft"},
 		System:      "Imperial",
 		Quantity:    "Area",
 		Description: "0.0929 square meters",
@@ -529,7 +529,7 @@ var StandardUnits = map[string]UnitMapping{
 	"square inch": {
 		Canonical:   "square inch",
 		Symbol:      "in2",
-		Aliases:     []string{"square inch", "square inches", "in²", "in2", "sq in"},
+		Aliases:     []string{"square inch", "square inches", "in²", "in2", "sq in", "sqin"},
 		System:      "Imperial",
 		Quantity:    "Area",
 		Description: "0.000645 square meters",
@@ -537,7 +537,7 @@ var StandardUnits = map[string]UnitMapping{
 	"square yard": {
 		Canonical:   "square yard",
 		Symbol:      "yd2",
-		Aliases:     []string{"square yard", "square yards", "yd²", "yd2", "sq yd"},
+		Aliases:     []string{"square yard", "square yards", "yd²", "yd2", "sq yd", "sqyd"},
 		System:      "Imperial",
 		Quantity:    "Area",
 		Description: "0.836 square meters",
@@ -545,7 +545,7 @@ var StandardUnits = map[string]UnitMapping{
 	"square mile": {
 		Canonical:   "square mile",
 		Symbol:      "mi2",
-		Aliases:     []string{"square mile", "square miles", "mi²", "mi2", "sq mi"},
+		Aliases:     []string{"square mile", "square miles", "mi²", "mi2", "sq mi", "sqmi"},
 		System:      "Imperial",
 		Quantity:    "Area",
 		Description: "2.59 million square meters",

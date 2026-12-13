@@ -72,11 +72,12 @@ func (f Formatter) Format(t types.Type) string {
 		if v.IsPrecise {
 			return f.formatExplicitNumber(v.Value)
 		}
-		s := f.FormatNumber(v.Value)
 		if v.IsNapkin {
-			return "~" + s
+			// A napkin estimate asks for a rough figure: keep the compact,
+			// rounded form.
+			return "~" + f.formatWithSuffix(roundForDisplay(v.Value), "")
 		}
-		return s
+		return f.FormatNumber(v.Value)
 	case *types.Quantity:
 		return f.FormatQuantity(v)
 	case *types.Rate:
@@ -130,7 +131,7 @@ func (f Formatter) Format(t types.Type) string {
 // Applies magnitude-based rounding to keep computed results readable
 // (e.g., 113.097… → 113, 19.209… → 19.2).
 func (f Formatter) FormatNumber(value decimal.Decimal) string {
-	return f.formatWithSuffix(roundForDisplay(value), "")
+	return f.formatReadable(value, false)
 }
 
 // FormatQuantity formats a quantity (value + unit) in human-readable form.
@@ -156,12 +157,14 @@ func (f Formatter) FormatQuantity(q *types.Quantity) string {
 		// Unit was normalized (auto-scaled). Annotate the normalized unit.
 		result = f.formatNormalizedQuantity(normValue, f.annotateUnit(normUnit))
 	} else {
-		// Round for human readability unless precise display requested
-		displayValue := q.Value
-		if !q.IsPrecise {
-			displayValue = roundForDisplay(displayValue)
+		switch {
+		case q.IsPrecise:
+			result = f.formatWithSuffix(q.Value, displayUnit)
+		case q.IsNapkin:
+			result = f.formatWithSuffix(roundForDisplay(q.Value), displayUnit)
+		default:
+			result = f.formatReadable(q.Value, false) + " " + displayUnit
 		}
-		result = f.formatWithSuffix(displayValue, displayUnit)
 	}
 
 	if q.IsNapkin {
@@ -195,14 +198,13 @@ func (f Formatter) formatExplicitQuantity(q *types.Quantity) string {
 		return s + " " + q.Unit
 	}
 
-	// Apply magnitude-based rounding unless full precision requested
-	value := q.Value
-	if !q.IsPrecise {
-		value = roundForDisplay(value)
-	}
-
 	// Format without K/M/B/T suffixes — explicit conversions show the actual number
-	numStr := f.formatExplicitNumber(value)
+	var numStr string
+	if q.IsPrecise {
+		numStr = f.formatExplicitNumber(q.Value)
+	} else {
+		numStr = f.formatReadable(q.Value, true)
+	}
 	if q.Unit == "" {
 		return numStr
 	}
@@ -232,7 +234,7 @@ func (f Formatter) FormatRate(r *types.Rate) string {
 		return fmt.Sprintf("%s/%s", numStr, timeAbbrev)
 	}
 
-	numStr := f.formatWithSuffix(r.Amount.Value, r.Amount.Unit)
+	numStr := f.formatReadable(r.Amount.Value, false) + " " + r.Amount.Unit
 	return fmt.Sprintf("%s/%s", numStr, timeAbbrev)
 }
 
@@ -265,8 +267,9 @@ func (f Formatter) FormatCurrency(c *types.Currency) string {
 	case absValue >= 1000:
 		numStr = f.formatCurrencyWithSeparators(c.Value.Abs(), decimals)
 	default:
-		// Small values: use decimal.StringFixed() then replace decimal separator
-		numStr = f.localizeDecimal(c.Value.Abs().StringFixed(int32(decimals)))
+		// Small values: use decimal.StringFixed() then replace decimal separator.
+		// A sub-cent price keeps two significant figures ($0.008, not $0.01).
+		numStr = f.localizeDecimal(formatMoneySmall(c.Value.Abs(), decimals))
 	}
 
 	var result string
@@ -281,13 +284,49 @@ func (f Formatter) FormatCurrency(c *types.Currency) string {
 	return result
 }
 
+// formatMoneySmall formats a money amount below 1000 with the currency's
+// usual decimal places. A non-zero amount below one cent (one minor unit)
+// keeps two significant figures instead of rounding away: $0.008, $0.0085.
+func formatMoneySmall(abs decimal.Decimal, currencyDecimals int) string {
+	minorUnit := decimal.New(1, int32(-currencyDecimals))
+	if abs.IsZero() || abs.GreaterThanOrEqual(minorUnit) {
+		return abs.StringFixed(int32(currencyDecimals))
+	}
+	leadingZeros := 0
+	for x := abs; x.LessThan(decimal.New(1, -1)); x = x.Shift(1) {
+		leadingZeros++
+	}
+	s := abs.StringFixed(int32(leadingZeros + 2))
+	intPart, frac, _ := strings.Cut(s, ".")
+	frac = strings.TrimRight(frac, "0")
+	for len(frac) < currencyDecimals {
+		frac += "0"
+	}
+	return intPart + "." + frac
+}
+
 // FormatDuration formats a duration in human-readable form.
 func (f Formatter) FormatDuration(d *types.Duration) string {
 	if d == nil {
 		return ""
 	}
-	rounded := roundForDisplay(d.Value)
-	return fmt.Sprintf("%s %s", rounded, d.Unit)
+	number := f.formatReadable(d.Value, false)
+	return fmt.Sprintf("%s %s", number, durationUnitFor(number, d.Unit))
+}
+
+// durationUnitFor names a duration unit in the singular when the shown
+// number is one and in the plural otherwise: "1 hour", "2 hours",
+// "0.5 days". Every duration unit forms its plural with a trailing "s".
+// Units outside the duration table pass through unchanged.
+func durationUnitFor(number, unit string) string {
+	singular := strings.TrimSuffix(unit, "s")
+	if !types.IsValidDurationUnit(singular) || !types.IsValidDurationUnit(singular+"s") {
+		return unit
+	}
+	if number == "1" || number == "-1" {
+		return singular
+	}
+	return singular + "s"
 }
 
 // FormatDate formats a date in locale-aware short form.
@@ -373,15 +412,17 @@ func (f Formatter) FormatPeriod(p *types.Period) string {
 // Applies magnitude-based rounding to the display value (e.g., 62.166…% → 62.2%).
 func (f Formatter) FormatPercentage(p *types.Percentage) string {
 	hundred := decimal.NewFromInt(100)
-	displayValue := roundForDisplay(p.Value.Mul(hundred))
-
-	s := displayValue.String()
-	if strings.Contains(s, ".") {
-		s = strings.TrimRight(s, "0")
-		s = strings.TrimRight(s, ".")
+	pct := p.Value.Mul(hundred)
+	// Keep the precision a reader typed: up to two decimals, more only for
+	// tiny percentages (8.25%, 33.33%, 7.35%, 0.0123%).
+	sign := ""
+	if pct.IsNegative() {
+		sign = "-"
 	}
-
-	return f.localizeDecimal(s) + "%"
+	if pct.IsZero() {
+		return "0%"
+	}
+	return sign + f.formatFull(pct.Abs(), percentDecimals(pct.Abs())) + "%"
 }
 
 // formatExplicitNumber formats a number with comma separators but without K/M/B/T suffixes.
@@ -418,7 +459,7 @@ func (f Formatter) formatWithSuffix(value decimal.Decimal, unit string) string {
 
 // formatNormalizedQuantity formats a value+unit that has already been normalized.
 func (f Formatter) formatNormalizedQuantity(value decimal.Decimal, unit string) string {
-	numStr := f.formatSmallNumber(value)
+	numStr := f.formatReadable(value, false)
 	return fmt.Sprintf("%s %s", numStr, unit)
 }
 

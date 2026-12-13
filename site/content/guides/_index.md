@@ -15,7 +15,7 @@ Model server fleets, bandwidth requirements, storage capacity, and SLA budgets. 
 
 ### [Business Planning & Financial Modeling](/guides/business-planning/)
 
-Build P&L statements, budgets, and financial projections. Uses currency arithmetic, `number()` for ratios, `sum of`, and template interpolation.
+Build P&L statements, budgets, and financial projections. Uses currency arithmetic, ratios, `sum of`, and template interpolation.
 
 ### [Thinking in CalcMark](/guides/thinking-in-calcmark/)
 

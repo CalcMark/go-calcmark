@@ -25,6 +25,26 @@ track every release going forward.
   (`cmd/doceval` `TestSiteSnippetsCalculate`). Deliberate error examples are
   marked ```calcmark {expect="error"}. Pages also get `/llms.txt`.
 
+- **`Rate × Duration`, `Rate × Quantity`, and `Rate × Rate` arithmetic
+  with same-dimension unit cancellation across every category.** A
+  long-standing gap closed: rates can now be multiplied by durations,
+  cancellable quantities, and other rates, and the dimension cancels
+  rather than erroring or silently coercing. The user-facing
+  principle: *CalcMark works when a normal human reading the
+  expression aloud would expect it to work — and refuses with a
+  clear message when they wouldn't.* Concretely:
+  - `cost = $100/hour; work = 3 weeks; fee = cost * work` → `$50,400`
+    (the duration is auto-converted to the rate's `PerUnit`).
+  - `$100/hour * 40 hours/week * 3 weeks` → `$12,000` (chained
+    cancellation through Rate × Rate).
+  - `100 MB/s * 10 seconds` → `1000 MB` (data-rate × time → data).
+  - `60 mph * 2 hours` → `120 miles` (Speed-quantity widens to its
+    underlying rate, then the cancellation engine handles it).
+  - Rate literals can carry a Duration numerator: `40 hours / week`.
+  - Currency identity is preserved through the pipeline: `100 USD/hour
+    × 3 weeks → 50,400 USD` (Code preserved); `€50/hour × 8 hours →
+    €400` (Symbol/Code both populated from `NewCurrency`).
+
 ### Changed
 
 - **Multiplication with a rate is commutative (breaking).** `8 * rate`
@@ -47,8 +67,64 @@ track every release going forward.
   (the API cmw already uses), which is also what lets a named table in
   the markdown feed the fences below it.
 
+- **Same-kind amounts compare and divide.** `1 km > 500 m`,
+  `5 kg == 5000 g` and `2 hours > 90 minutes` convert to one unit and
+  compare, so `min` and `max` work on quantities and durations. Dividing
+  two amounts of the same kind gives a plain ratio: `1 km / 250 m` is 4,
+  `$100 / $20` is 5, `2 hours / 30 minutes` is 4. These used to be errors
+  pointing at `number()`. Different kinds (`10 km / 5 kg`) still refuse.
+
+- **Unit spellings people type.** `s` and `h` are seconds and hours
+  (`90 s in minutes` is 1.5). A conversion target of `m` is metres after a
+  length and minutes after a duration, so `5 km in m` is 5,000 m instead of
+  an error. `sqft`, `sqm` and the other `sq` forms without a space are
+  area units. Durations display in the plural unless the number is one:
+  `2 hours`, not `2 hour`. A time unit that is also a defined variable
+  (`h = 2` then `3 h`) is now the same ambiguity error as `3x`.
+
+- **KB, MB, GB and TB are decimal; KiB, MiB, GiB and TiB are binary.**
+  `1 GB in MB` is now 1000 (was 1024), so `1 GB in GiB` is 0.93 instead
+  of a no-op. A lowercase `b` after a capital prefix means bits (`Mb`,
+  `Gb`, `Kb`), so `1 Mb in bytes` is 125,000. All-lowercase `kb`, `mb`,
+  `gb` and `tb` stay bytes. `read()` and `transfer_time()` size their
+  input through the same table, so `read(1 GB, ssd)` is 1.82 s (was
+  1.86 s) and they now accept GiB. The `mixed_base_units` hint fires for
+  GiB with GB rather than GB with Mbps.
+
+- **Multiplication with a rate is commutative (breaking).** `8 * rate`
+  now scales the rate (`$160.00/h`) exactly like `rate * 8`, and
+  `3 days * rate` cancels like `rate * 3 days`. Previously a rate on the
+  right of `*` was silently "widened" to its bare amount, so
+  `8 * $20/hour * 3 days` failed with "cannot multiply quantity by
+  duration". Widening now applies only to a rate on the right of `/`
+  (`100 / (10/second)` → `10`). Documents that relied on
+  `3 * (2 posts/week)` evaluating to `6 posts` now get `6 posts/week`;
+  use `over` to accumulate a rate into an amount.
+- **`over` on an amount explains itself.** `weekly over 1 year` with a
+  currency `weekly` now says `cannot accumulate currency ($480.00) over
+  1 year: it is not a rate. Make it a rate first, e.g. "... per week"`
+  instead of leaking a Go type name.
+- **`Convert(Mode: Embedded)` evaluates the host document as one unit.**
+  Each ```` ```cm ```` fence used to be evaluated in isolation, so a
+  variable from one fence was undefined in the next and `{{var}}` in
+  prose never resolved. Rendering now goes through `NewDocumentEmbedded`
+  (the API cmw already uses), which is also what lets a named table in
+  the markdown feed the fences below it.
+
+- **Retired the long-standing too-permissive `Rate × Quantity →
+  Quantity` rule** (`100/second * 10 KB → 1000 KB`, ignoring the
+  rate's `PerUnit`). It silently produced dimensionally-wrong results.
+  Replaced with same-category cancellation: `100 MB/s * 10 seconds →
+  1000 MB` cancels cleanly, but `100/second * 10 KB` (cross-category)
+  now errors with a friendly message naming both operands and
+  explaining the non-cancellation. Documents that exercised the old
+  rule will see new errors and need updating; the [migration note in
+  rates.cm](testdata/eval/success/features/rates.cm) shows the
+  pattern.
+
 ### Fixed
 
+- Data sizes display in decimal steps to match `in`: `100 MB/s over 1 day` shows `8.64 TB` (it showed `8.24 TB` while `in TB` said `8.64 TB`), and bit units such as `8000 Mb` are no longer rescaled into bytes.
 - **`depreciate … over 5 to $5000` parses.** With a plain period count, the
   salvage clause's `to` was read as a unit of the count.
 - **`as precise` on plain numbers.** `5024.97 as precise` showed `5.03K`;
@@ -58,6 +134,13 @@ track every release going forward.
   fiscal examples without `fiscal_year_starts`, reassigned variables).
   The type table, `sqrt` unit claims, error-output description and the
   Agents page were wrong and are corrected.
+- **`round`, `ceil`, `floor` and `abs`.** `round(x)` rounds half away
+  from zero, `round(x, 2)` to two decimal places, `round(x, -2)` to the
+  nearest hundred. `ceil` (also `ceiling`) rounds up and `floor` rounds
+  down, with the same optional places. All four keep the unit or currency:
+  `ceil(1700 / 300)` is 6, `round($12.345, 2)` is $12.35, `floor(7.9 m)`
+  is 7 m. A line that calls a function synonym (`ceiling(4.2)`,
+  `average(1, 3)`) is now recognised as a calculation.
 
 - **Hyphenated names get a clear diagnostic.** `days_in-year = 1 year in days`
   used to fall through to prose with no message, because `-` is the minus
@@ -132,42 +215,6 @@ track every release going forward.
   directly, so under the default end-year labeling `FY2027 FQ1` started a
   year after `FY2027` did. Both forms now resolve the label through the
   same convention, so `start of FY2027` and `FY2027 FQ1` agree.
-
-
-### Added
-
-- **`Rate × Duration`, `Rate × Quantity`, and `Rate × Rate` arithmetic
-  with same-dimension unit cancellation across every category.** A
-  long-standing gap closed: rates can now be multiplied by durations,
-  cancellable quantities, and other rates, and the dimension cancels
-  rather than erroring or silently coercing. The user-facing
-  principle: *CalcMark works when a normal human reading the
-  expression aloud would expect it to work — and refuses with a
-  clear message when they wouldn't.* Concretely:
-  - `cost = $100/hour; work = 3 weeks; fee = cost * work` → `$50,400`
-    (the duration is auto-converted to the rate's `PerUnit`).
-  - `$100/hour * 40 hours/week * 3 weeks` → `$12,000` (chained
-    cancellation through Rate × Rate).
-  - `100 MB/s * 10 seconds` → `1000 MB` (data-rate × time → data).
-  - `60 mph * 2 hours` → `120 miles` (Speed-quantity widens to its
-    underlying rate, then the cancellation engine handles it).
-  - Rate literals can carry a Duration numerator: `40 hours / week`.
-  - Currency identity is preserved through the pipeline: `100 USD/hour
-    × 3 weeks → 50,400 USD` (Code preserved); `€50/hour × 8 hours →
-    €400` (Symbol/Code both populated from `NewCurrency`).
-
-### Changed
-
-- **Retired the long-standing too-permissive `Rate × Quantity →
-  Quantity` rule** (`100/second * 10 KB → 1000 KB`, ignoring the
-  rate's `PerUnit`). It silently produced dimensionally-wrong results.
-  Replaced with same-category cancellation: `100 MB/s * 10 seconds →
-  1000 MB` cancels cleanly, but `100/second * 10 KB` (cross-category)
-  now errors with a friendly message naming both operands and
-  explaining the non-cancellation. Documents that exercised the old
-  rule will see new errors and need updating; the [migration note in
-  rates.cm](testdata/eval/success/features/rates.cm) shows the
-  pattern.
 
 ### Internal
 

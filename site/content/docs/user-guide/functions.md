@@ -62,6 +62,19 @@ square root of 144
 
 `sqrt()` takes a plain number. `sqrt($100)` is an error.
 
+#### `round`, `ceil`, `floor` and `abs` {#rounding-examples}
+
+`round` goes to the nearest whole number, with halves away from zero. `ceil` (or `ceiling`) rounds up and `floor` rounds down. A second argument gives decimal places, and a negative one rounds to tens, hundreds and so on. All four keep the unit or currency.
+
+```calcmark
+round(3.5)
+round($12.345, 2)
+round(1234.5, -2)
+ceil(1700 / 300)
+floor(7.9 m)
+abs($100 - $250)
+```
+
 #### `accumulate` / `over` {#accumulate-examples}
 
 ```calcmark

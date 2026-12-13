@@ -146,6 +146,27 @@ func (p *PercentageOf) GetRange() *Range {
 	return p.Range
 }
 
+// PercentOff represents "N% off X": X after an N% discount.
+// Base is nil for the trailing form ("price * 10% off"), which only has a
+// meaning as the right operand of * or -; the interpreter supplies the
+// left operand as the base.
+type PercentOff struct {
+	Percentage Node // The discount (a percentage literal or a name holding one)
+	Base       Node // The value being discounted; nil for the trailing form
+	Range      *Range
+}
+
+func (p *PercentOff) String() string {
+	if p.Base == nil {
+		return fmt.Sprintf("PercentOff(%s off)", p.Percentage.String())
+	}
+	return fmt.Sprintf("PercentOff(%s off %s)", p.Percentage.String(), p.Base.String())
+}
+
+func (p *PercentOff) GetRange() *Range {
+	return p.Range
+}
+
 // AsPercentOf represents "X as % of Y" — computes the ratio X/Y as a Percentage.
 // This is the inverse of PercentageOf: "20% of 500" = 100, "100 as % of 500" = 20%.
 type AsPercentOf struct {
@@ -166,7 +187,8 @@ func (a *AsPercentOf) GetRange() *Range {
 // Rates combine a quantity (amount) with a time period.
 type RateLiteral struct {
 	Amount     Node   // The quantity numerator (e.g., QuantityLiteral for "100 MB")
-	PerUnit    string // The time unit denominator (e.g., "second", "hour", "day")
+	PerUnit    string // The time unit denominator as typed (e.g., "s", "hour", "day")
+	ViaPer     bool   // Written with the word "per" ("5 GB per day"), not a slash
 	SourceText string //Original text
 	Range      *Range
 }
@@ -422,6 +444,17 @@ type DurationLiteral struct {
 	Range      *Range
 }
 
+// UnitWord is the time unit as typed in a single-term literal: "h" for
+// "3 h", "hours" for "3hours". A compound literal ("2 hours and 5 min")
+// or one with no source text has none.
+func (d *DurationLiteral) UnitWord() string {
+	word := strings.TrimLeft(d.SourceText, "0123456789., \t")
+	if word == "" || strings.ContainsAny(word, " \t") {
+		return ""
+	}
+	return word
+}
+
 func (d *DurationLiteral) String() string {
 	return fmt.Sprintf("DurationLiteral(%s %s)", d.Value, d.Unit)
 }
@@ -476,6 +509,7 @@ func (u *UnaryOp) GetRange() *Range {
 // BinaryOp represents a binary operation (+, -, *, /, etc.)
 type BinaryOp struct {
 	Operator string
+	Spelled  string // The sign as typed when it differs from Operator ("x", "×", "÷"); "" otherwise
 	Left     Node
 	Right    Node
 	Range    *Range

@@ -41,18 +41,25 @@ func TestLLMsTxtLinksExist(t *testing.T) {
 // with it.
 func TestQuotedAgentFactsHold(t *testing.T) {
 	facts := []struct{ line, want string }{
-		{"1 GB in MB", "1,024 MB"},
+		{"1 GB in MB", "1,000 MB"},
+		{"1 GiB in MiB", "1,024 MiB"},
+		{"100 MB/s over 1 day", "8.64 TB"},
+		{"8000 Mb", "8,000 Mb"},
 		{"1 cup in mL", "240 mL"},
 		{"$389/month * 12", "$4,668.00/month"},
 		{"$389/month over 1 year", "$4,668.00"},
-		{"5024.97", "5.03K"},
-		{"5024.97 as precise", "5,024.97"},
-		{"-3^2", "9"},
+		{"5024.97", "5,024.97"},
+		{"1234567.891", "1.235M"},
+		{"1234567.891 as precise", "1,234,567.891"},
+		{"-3^2", "-9"},
+		{"(-3)^2", "9"},
 		{"-(3^2)", "-9"},
 		{"1 / 3", "0.3333"},
 		{"compound $1000 by 5% over 10", "$1,628.89"},
 		{"depreciate $50000 by 15% over 5 to $5000", "$22,185.27"},
-		{"number($300) / number($100)", "3"},
+		{"$300 / $100", "3"},
+		{"3 x 4", "12"},
+		{"10% off $200", "$180.00"},
 	}
 	df := display.DefaultFormatter()
 	for _, f := range facts {
@@ -76,7 +83,7 @@ func TestQuotedAgentFactsHold(t *testing.T) {
 		}
 	}
 
-	errorsWanted := []string{"$300 / $100", "x = 20 # note", "$100 + €50", "compound $1000 by 5% over 10 years", "3 x 4"}
+	errorsWanted := []string{"x = 20 # note", "$100 + €50", "compound $1000 by 5% over 10 years", "monthly cost = 4", "$100 budget"}
 	for _, line := range errorsWanted {
 		if problems := checkBlock(Block{Source: line}); len(problems) == 0 {
 			t.Errorf("%q should error or fall back to prose, but calculated cleanly", line)

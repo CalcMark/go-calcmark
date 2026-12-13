@@ -11,9 +11,17 @@ import (
 	"github.com/CalcMark/go-calcmark/v2/spec/units"
 )
 
-// parseExponent parses exponentiation (right-associative).
-// Exponent → Unary ('^' Exponent)?
+// parseExponent parses powers and prefix operators.
+// Exponent → ('+'|'-'|'not') Exponent | Postfix ('^' Exponent)?
+//
+// A prefix minus applies after the power, as in math notation:
+// -3^2 = -(3^2) = -9. The exponent itself may carry a sign (2^-1), and
+// powers are right-associative (2^3^2 = 2^9).
 func (p *RecursiveDescentParser) parseExponent() (ast.Node, error) {
+	if p.match(lexer.PLUS, lexer.MINUS, lexer.NOT) {
+		return p.parsePrefix(p.previous())
+	}
+
 	left, err := p.parseUnary()
 	if err != nil {
 		return nil, err
@@ -37,48 +45,33 @@ func (p *RecursiveDescentParser) parseExponent() (ast.Node, error) {
 	return left, nil
 }
 
-// parseUnary parses unary operators.
-// Unary → ('+'|'-'|'not') Unary | Primary
+// parsePrefix builds a prefix operator around the power that follows it.
+func (p *RecursiveDescentParser) parsePrefix(op lexer.Token) (ast.Node, error) {
+	// Security: track depth for recursive prefixes (e.g., ---5)
+	if err := p.enterDepth(); err != nil {
+		return nil, err
+	}
+	defer p.exitDepth()
+
+	operand, err := p.parseExponent()
+	if err != nil {
+		return nil, err
+	}
+	operator := string(op.Value)
+	if op.Type == lexer.NOT {
+		operator = "not"
+	}
+	return &ast.UnaryOp{
+		Operator: operator,
+		Operand:  operand,
+		Range:    operand.GetRange(),
+	}, nil
+}
+
+// parseUnary parses a primary with its postfix forms ("as napkin",
+// "as <unit>"). Prefix operators are handled by parseExponent so that
+// they apply after a power.
 func (p *RecursiveDescentParser) parseUnary() (ast.Node, error) {
-	// Security: track depth for recursive unary (e.g., ---5)
-	if p.match(lexer.PLUS, lexer.MINUS) {
-		if err := p.enterDepth(); err != nil {
-			return nil, err
-		}
-		defer p.exitDepth()
-
-		op := p.previous()
-		operand, err := p.parseUnary()
-		if err != nil {
-			return nil, err
-		}
-
-		return &ast.UnaryOp{
-			Operator: string(op.Value),
-			Operand:  operand,
-			Range:    operand.GetRange(),
-		}, nil
-	}
-
-	// Handle NOT operator
-	if p.match(lexer.NOT) {
-		if err := p.enterDepth(); err != nil {
-			return nil, err
-		}
-		defer p.exitDepth()
-
-		operand, err := p.parseUnary()
-		if err != nil {
-			return nil, err
-		}
-
-		return &ast.UnaryOp{
-			Operator: "not",
-			Operand:  operand,
-			Range:    operand.GetRange(),
-		}, nil
-	}
-
 	result, err := p.parsePrimary()
 	if err != nil {
 		return nil, err
@@ -111,11 +104,7 @@ func (p *RecursiveDescentParser) parseUnary() (ast.Node, error) {
 			isDuration := types.IsValidDurationUnit(targetUnit) || types.IsValidDurationUnit(normalizedTimeUnit)
 			if isDuration || isQuantityUnit {
 				p.advance() // consume the target unit
-				// Use the raw form if already valid, normalize only for abbreviations
-				resolvedUnit := targetUnit
-				if !types.IsValidDurationUnit(targetUnit) && types.IsValidDurationUnit(normalizedTimeUnit) {
-					resolvedUnit = normalizedTimeUnit
-				}
+				resolvedUnit := resolveConversionTarget(targetUnit)
 				node := &ast.UnitConversion{
 					Quantity:   result,
 					TargetUnit: resolvedUnit,
@@ -153,8 +142,57 @@ func (p *RecursiveDescentParser) parsePrimary() (ast.Node, error) {
 	if err != nil || node == nil {
 		return node, err
 	}
+	// "discount off $100": a name holding a percentage.
+	if _, isIdent := node.(*ast.Identifier); isIdent && p.checkOffWord() {
+		ast.SetRangeIfMissing(node, p.spanFrom(start))
+		node, err = p.parsePercentOff(node)
+		if err != nil {
+			return nil, err
+		}
+	}
 	ast.SetRangeIfMissing(node, p.spanFrom(start))
 	return node, nil
+}
+
+// checkOffWord reports whether the next token is the word "off" in any
+// case. Uppercase "OFF" lexes as a currency code, so both token types count.
+func (p *RecursiveDescentParser) checkOffWord() bool {
+	tok := p.peek()
+	if tok.Type != lexer.IDENTIFIER && tok.Type != lexer.CURRENCY_CODE {
+		return false
+	}
+	return strings.EqualFold(string(tok.Value), "off")
+}
+
+// parsePercentOff parses what follows a percentage and "off": an optional
+// "of", then the base (the rest of the expression, like "10% of"). With no
+// base ("price * 10% off"), Base stays nil.
+func (p *RecursiveDescentParser) parsePercentOff(pct ast.Node) (ast.Node, error) {
+	p.advance() // consume "off"
+	p.match(lexer.OF)
+	node := &ast.PercentOff{Percentage: pct}
+	if !p.startsOperand() {
+		return node, nil
+	}
+	base, err := p.parseExpression()
+	if err != nil {
+		return nil, err
+	}
+	node.Base = base
+	return node, nil
+}
+
+// startsOperand reports whether the next token can begin a value, as
+// opposed to ending the expression (newline, ")", ",", an operator).
+func (p *RecursiveDescentParser) startsOperand() bool {
+	switch p.peek().Type {
+	case lexer.NUMBER, lexer.NUMBER_K, lexer.NUMBER_M, lexer.NUMBER_B, lexer.NUMBER_T,
+		lexer.NUMBER_PERCENT, lexer.NUMBER_SCI, lexer.FRACTION, lexer.QUANTITY, lexer.CURRENCY,
+		lexer.CURRENCY_SYM, lexer.CURRENCY_CODE, lexer.IDENTIFIER,
+		lexer.LPAREN, lexer.AT_SIGN:
+		return true
+	}
+	return false
 }
 
 func (p *RecursiveDescentParser) parsePrimaryNode() (ast.Node, error) {
@@ -182,6 +220,15 @@ func (p *RecursiveDescentParser) parsePrimaryNode() (ast.Node, error) {
 				},
 				Value: value,
 			}, nil
+		}
+
+		// "10% off $200": the price after the discount, not a unit named "off".
+		if tok.Type == lexer.NUMBER_PERCENT && p.checkOffWord() {
+			return p.parsePercentOff(&ast.NumberLiteral{
+				Value:      string(tok.Value),
+				SourceText: string(tok.OriginalText),
+				Range:      tokenRange(tok),
+			})
 		}
 
 		// Check if followed by a unit identifier: "10 meters", "50% coverage", etc.
@@ -982,6 +1029,23 @@ func isNaturalSyntaxKeyword(ident string) bool {
 // isTimeUnit checks if a string is a valid time unit for rate expressions.
 // Valid units: second(s), minute(s), hour(s), day(s), week(s), month(s), quarter(s), year(s), and abbreviations.
 // Uses types.NormalizeTimeUnit as the source of truth for time unit recognition.
+// resolveConversionTarget spells out a time abbreviation in a conversion
+// target ("ms" becomes "millisecond") unless the spelling is also a
+// quantity unit. "m" stays "m": the evaluator reads it as metres for a
+// length and minutes for a duration, since only it knows the value.
+func resolveConversionTarget(target string) string {
+	if types.IsValidDurationUnit(target) {
+		return target
+	}
+	if _, isQuantityUnit := units.NormalizeUnitName(target); isQuantityUnit {
+		return target
+	}
+	if normalized := types.NormalizeTimeUnit(target); types.IsValidDurationUnit(normalized) {
+		return normalized
+	}
+	return target
+}
+
 func isTimeUnit(unit string) bool {
 	normalized := types.NormalizeTimeUnit(unit)
 	// NormalizeTimeUnit returns the input unchanged if not recognized,

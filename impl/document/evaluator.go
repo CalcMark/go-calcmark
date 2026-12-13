@@ -198,10 +198,7 @@ func (e *Evaluator) checkTextBlockForLikelyCalculations(blockID string, block *d
 		if isLikely {
 			msg, detailed := reservedKeywordDiagnostic(line)
 			if msg == "" {
-				msg = "line looks like an assignment but failed to parse"
-				if parseErr != nil {
-					msg = fmt.Sprintf("line looks like an assignment: %v", parseErr)
-				}
+				msg, detailed = notCalculatedMessage(line, parseErr)
 			}
 			diag := BlockDiagnostic{
 				BlockID:  blockID,

@@ -82,25 +82,25 @@ func TestExplicitQuantityRounding(t *testing.T) {
 			name:     "value >= 100 rounds to 0 dp",
 			value:    decimal.NewFromFloat(156521.739),
 			unit:     "millisecond",
-			expected: "156,522 millisecond",
+			expected: "156,521.74 millisecond",
 		},
 		{
 			name:     "value 10-99 rounds to 1 dp",
 			value:    decimal.NewFromFloat(32.808399),
 			unit:     "feet",
-			expected: "32.8 feet",
+			expected: "32.81 feet",
 		},
 		{
 			name:     "value 1-9 rounds to 2 dp",
 			value:    decimal.NewFromFloat(3.14159),
 			unit:     "meters",
-			expected: "3.14 meters",
+			expected: "3.142 meters",
 		},
 		{
 			name:     "value < 1 rounds to 4 dp",
 			value:    decimal.NewFromFloat(0.00027778),
 			unit:     "hour",
-			expected: "0.0003 hour",
+			expected: "0.0002778 hour",
 		},
 	}
 
