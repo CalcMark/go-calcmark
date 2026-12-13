@@ -50,6 +50,15 @@ type BlockNode struct {
 
 // NewDocument creates a new document from CalcMark source and eagerly parses it.
 func NewDocument(source string) (*Document, error) {
+	return NewDocumentEditing(source, -1)
+}
+
+// NewDocumentEditing is NewDocument with the caret on editingLine, a
+// 0-based line of source (frontmatter included; -1 for none). An
+// unfinished assignment on that line stays in its calc block so an
+// editor does not re-classify the line on every keystroke; see
+// Detector.WithEditingLine.
+func NewDocumentEditing(source string, editingLine int) (*Document, error) {
 	// Parse frontmatter first (if present)
 	fm, remaining, err := ParseFrontmatter(source)
 	if err != nil {
@@ -65,6 +74,10 @@ func NewDocument(source string) (*Document, error) {
 
 	// Detect blocks from remaining source (after frontmatter)
 	detector := NewDetector()
+	if editingLine >= 0 {
+		// The detector sees the source after the frontmatter.
+		detector.WithEditingLine(editingLine - fm.LineCount())
+	}
 	blocks, err := detector.DetectBlocks(remaining)
 	if err != nil {
 		return nil, err

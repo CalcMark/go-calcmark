@@ -32,6 +32,20 @@ import (
 type Detector struct {
 	nlTriggers           map[string]bool
 	recognisedIdentLeads map[string]bool
+	// editingLine is the 0-based line (in the source given to
+	// DetectBlocks) that holds the caret, or -1 when nobody is editing.
+	// Only that line may stay calc as an unfinished assignment.
+	editingLine int
+}
+
+// WithEditingLine returns the detector with the caret on the given
+// 0-based line of the source passed to DetectBlocks (-1 for none). While
+// the caret is on it, an unfinished assignment (`time = number(distance`)
+// stays in its calc block; once the caret leaves, a line that still does
+// not parse is text again.
+func (d *Detector) WithEditingLine(line int) *Detector {
+	d.editingLine = line
+	return d
 }
 
 // NewDetector creates a new block detector.
@@ -48,7 +62,7 @@ func NewDetector() *Detector {
 	for _, name := range r.IdentCallableFunctionNames() {
 		leads[name] = true
 	}
-	return &Detector{nlTriggers: triggers, recognisedIdentLeads: leads}
+	return &Detector{nlTriggers: triggers, recognisedIdentLeads: leads, editingLine: -1}
 }
 
 // DetectBlocks splits source into blocks using these rules:
@@ -79,7 +93,7 @@ func (d *Detector) DetectBlocks(source string) ([]Block, error) {
 	inFencedCodeBlock := false
 	fenceMarker := "" // "```" or "~~~" — the opening fence pattern
 
-	for _, line := range lines {
+	for lineIdx, line := range lines {
 		isEmpty := isEmptyLine(line) // Unicode-aware empty check
 
 		// Inside a fenced code block, all lines are text regardless of content
@@ -163,7 +177,7 @@ func (d *Detector) DetectBlocks(source string) ([]Block, error) {
 			// later `x * 5` line can be promoted to calc when `x`
 			// was previously defined; without context, leading-
 			// identifier-then-operator lines demote to prose.
-			isCalc, err := d.isCalculationWithKnownNames(line, knownNames)
+			isCalc, err := d.classifyLine(line, knownNames, lineIdx == d.editingLine)
 			if err != nil {
 				// Lexer error on calc-like line - propagate immediately
 				return nil, err
@@ -460,6 +474,12 @@ func isDirectiveLeadingShape(trimmed string) bool {
 }
 
 func (d *Detector) isCalculationWithKnownNames(line string, knownNames map[string]bool) (bool, error) {
+	return d.classifyLine(line, knownNames, false)
+}
+
+// classifyLine is the calc-vs-text gate for one line. editing is true
+// when the caret is on this line, which admits unfinished assignments.
+func (d *Detector) classifyLine(line string, knownNames map[string]bool, editing bool) (bool, error) {
 	trimmed := strings.TrimSpace(line)
 
 	if trimmed == "" {
@@ -527,14 +547,16 @@ func (d *Detector) isCalculationWithKnownNames(line string, knownNames map[strin
 		if isCalcUnambiguousLeader(first.Type) {
 			return true, nil
 		}
-		// `name = <partial>` whose parse error sits at end of line is
-		// a viable prefix of an assignment: the user is mid-edit
-		// (`time = number(distance / speed`). Keep it calc so the
-		// block does not split and re-render on every keystroke; the
-		// evaluator's per-line recovery reports the parse error.
-		// Assignment-shaped prose (`x = the thing we want`) fails
-		// mid-line and stays text.
-		if isAssignmentLead(meaningfulTokens) && parseErrorAtEndOfLine(source, parseErr) {
+		// While the caret is on it, `name = <partial>` whose parse
+		// error sits at end of line is a viable prefix of an
+		// assignment: the user is mid-edit (`time = number(distance /
+		// speed`). Keep it calc so the block does not split and
+		// re-render on every keystroke; the evaluator's per-line
+		// recovery reports the parse error. Once the caret leaves, a
+		// line that still does not parse is text. Assignment-shaped
+		// prose (`x = the thing we want`) fails mid-line and stays
+		// text either way.
+		if editing && isAssignmentLead(meaningfulTokens) && parseErrorAtEndOfLine(source, parseErr) {
 			return true, nil
 		}
 		return false, nil

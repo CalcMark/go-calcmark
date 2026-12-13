@@ -328,11 +328,16 @@ func TestEncodeSemanticTokens_ProseLineFollowsTextBlock(t *testing.T) {
 	}
 }
 
-// A half-typed assignment stays in its calc block (detector viable-prefix
-// rule), so it keeps calc highlighting while the user finishes it.
+// While the caret is on it, a half-typed assignment stays in its calc
+// block, so it keeps calc highlighting while the user finishes it.
+// Without the caret it does not parse, so it is prose.
 func TestEncodeSemanticTokens_HalfTypedAssignmentStaysCalc(t *testing.T) {
 	s := NewServer()
-	snap := s.evaluate("distance = 100 km\nspeed = 5 miles\ntime = number(distance / speed\n")
+	src := "distance = 100 km\nspeed = 5 miles\ntime = number(distance / speed\n"
+	if got := lineTokenTypes(encodeSemanticTokens(s.evaluate(src)))[2]; len(got) != 1 || got[0] != uint32(semComment) {
+		t.Errorf("no caret: tokens = %v, want one semComment", got)
+	}
+	snap := s.evaluateEditing(src, 2)
 	types := lineTokenTypes(encodeSemanticTokens(snap))
 	for _, tt := range types[2] {
 		if tt == uint32(semComment) {

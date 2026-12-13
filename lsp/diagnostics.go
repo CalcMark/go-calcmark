@@ -115,19 +115,69 @@ func (s *Server) textDocumentDidChange(ctx *glsp.Context, params *protocol.DidCh
 		ds.timer.Stop()
 	}
 
-	notifyCtx := ctx
-	version := params.TextDocument.Version
+	ds.version = params.TextDocument.Version
+	ds.mu.Unlock()
+	s.scheduleEvaluation(ctx, uri, ds)
+
+	return nil
+}
+
+// scheduleEvaluation (re)starts the debounce timer for uri. When it fires
+// it evaluates the latest source with the latest caret line, then pushes
+// diagnostics and calcmark/documentRendered.
+func (s *Server) scheduleEvaluation(ctx *glsp.Context, uri string, ds *documentState) {
+	ds.mu.Lock()
+	defer ds.mu.Unlock()
+	if ds.timer != nil {
+		ds.timer.Stop()
+	}
 	ds.timer = time.AfterFunc(debounceDelay, func() {
-		snap := s.evaluate(source)
+		ds.mu.RLock()
+		source, version := ds.source, ds.version
+		ds.mu.RUnlock()
+		snap := s.evaluateEditing(source, ds.editingLine())
 		snap.Version = version
 		snap.HTML = s.renderHTML(snap)
 		ds.setSnapshot(snap)
-		s.publishDiagnostics(notifyCtx, uri, snap)
-		notifyCtx.Notify("calcmark/documentRendered", renderedParams(uri, snap))
+		s.publishDiagnostics(ctx, uri, snap)
+		ctx.Notify("calcmark/documentRendered", renderedParams(uri, snap))
 	})
-	ds.mu.Unlock()
+}
 
-	return nil
+// ActiveLineParams is the payload of the calcmark/activeLine notification
+// an editor sends when the caret moves to another line.
+type ActiveLineParams struct {
+	URI string `json:"uri"`
+	// Line is the 0-based document line holding the caret.
+	Line int `json:"line"`
+}
+
+// caretLeaveNeedsReevaluation reports whether moving the caret from prev
+// to next must re-evaluate: only when the line left behind has a parse
+// error, because it was held in its calc block for the caret and may now
+// be text.
+func caretLeaveNeedsReevaluation(snap *DocumentSnapshot, prev, next int) bool {
+	if snap == nil || prev < 0 || prev == next {
+		return false
+	}
+	for _, d := range snap.Diagnostics {
+		if d.Code == "parse_error" && d.DocLine == prev+1 {
+			return true
+		}
+	}
+	return false
+}
+
+// activeLine handles calcmark/activeLine.
+func (s *Server) activeLine(ctx *glsp.Context, params ActiveLineParams) {
+	ds := s.getDocument(params.URI)
+	if ds == nil {
+		return
+	}
+	prev := ds.setCaretLine(params.Line)
+	if caretLeaveNeedsReevaluation(ds.getSnapshot(), prev, params.Line) {
+		s.scheduleEvaluation(ctx, params.URI, ds)
+	}
 }
 
 // textDocumentDidClose handles the textDocument/didClose notification.

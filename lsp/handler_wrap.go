@@ -52,6 +52,19 @@ func (h *interceptingHandler) Handle(ctx *glsp.Context) (r any, validMethod bool
 		r, err = h.server.hoverHandle(&params)
 		return r, validMethod, validParams, err
 
+	case "calcmark/activeLine":
+		// Custom notification: the caret moved to another line. An
+		// unfinished assignment stays calc only while the caret is on
+		// it; see Server.activeLine.
+		validMethod = true
+		var params ActiveLineParams
+		if err = json.Unmarshal(ctx.Params, &params); err != nil {
+			return nil, true, false, err
+		}
+		validParams = true
+		h.server.activeLine(ctx, params)
+		return nil, validMethod, validParams, nil
+
 	case "calcmark/lexicon":
 		// Custom request: ships the static set of function names and
 		// conversion keywords the client uses to color-code calc
