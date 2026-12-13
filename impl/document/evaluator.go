@@ -190,6 +190,10 @@ func (e *Evaluator) GetEnvironment() *interpreter.Environment {
 func (e *Evaluator) checkTextBlockForLikelyCalculations(blockID string, block *document.TextBlock, lineOff int) {
 	block.ClearDiagnostics()
 	for i, line := range block.Source() {
+		if target, ok := hyphenatedAssignment(line); ok {
+			e.addHyphenatedNameWarning(blockID, block, line, i+1, lineOff, target)
+			continue
+		}
 		isLikely, parseErr := looksLikeFailedCalculation(line)
 		if isLikely {
 			msg, detailed := reservedKeywordDiagnostic(line)
@@ -219,6 +223,32 @@ func (e *Evaluator) checkTextBlockForLikelyCalculations(blockID string, block *d
 			})
 		}
 	}
+}
+
+// addHyphenatedNameWarning records the hyphenated-name warning for one
+// prose line. line is 1-indexed within the block.
+func (e *Evaluator) addHyphenatedNameWarning(blockID string, block *document.TextBlock, source string, line, lineOff int, target HyphenatedTarget) {
+	msg, detailed := hyphenatedNameMessage(target)
+	e.diagnostics = append(e.diagnostics, BlockDiagnostic{
+		BlockID:  blockID,
+		Line:     line,
+		Severity: Warning,
+		Code:     DiagHyphenatedName,
+		Message:  msg,
+		Source:   source,
+	})
+	block.AddDiagnostic(document.Diagnostic{
+		BlockID:   blockID,
+		Severity:  "warning",
+		Code:      DiagHyphenatedName,
+		Message:   msg,
+		Detailed:  detailed,
+		Line:      line,
+		Column:    target.Column,
+		EndColumn: target.EndColumn,
+		DocLine:   line + lineOff,
+		EndLine:   line + lineOff,
+	})
 }
 
 // EvaluateBlock evaluates a single block and re-evaluates all blocks for reactive semantics.

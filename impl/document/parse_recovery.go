@@ -39,6 +39,10 @@ func recordParseErrors(block *document.CalcBlock, stmts []parser.Statement, line
 		if first == nil {
 			first = s.Err
 		}
+		if d, ok := hyphenatedNameParseError(block.Source(), s.Err.Line, lineOff); ok {
+			block.AddDiagnostic(d)
+			continue
+		}
 		block.AddDiagnostic(document.Diagnostic{
 			Severity: "error",
 			Code:     "parse_error",
@@ -49,6 +53,31 @@ func recordParseErrors(block *document.CalcBlock, stmts []parser.Statement, line
 		})
 	}
 	return first
+}
+
+// hyphenatedNameParseError replaces a generic parse error with the
+// hyphenated-name explanation when the failing line assigns to a name like
+// `days_in-year`. line is 1-indexed within the block.
+func hyphenatedNameParseError(source []string, line, lineOff int) (document.Diagnostic, bool) {
+	if line < 1 || line > len(source) {
+		return document.Diagnostic{}, false
+	}
+	target, ok := hyphenatedAssignment(source[line-1])
+	if !ok {
+		return document.Diagnostic{}, false
+	}
+	msg, detailed := hyphenatedNameMessage(target)
+	return document.Diagnostic{
+		Severity:  "error",
+		Code:      DiagHyphenatedName,
+		Message:   msg,
+		Detailed:  detailed,
+		Line:      line,
+		Column:    target.Column,
+		EndColumn: target.EndColumn,
+		DocLine:   line + lineOff,
+		EndLine:   line + lineOff,
+	}, true
 }
 
 // firstNonNil returns the first non-nil error, in priority order.
