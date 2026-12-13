@@ -48,6 +48,12 @@ func (interp *Interpreter) evalBinaryOp(b *ast.BinaryOp) (types.Type, error) {
 	if err != nil {
 		return nil, err
 	}
+	if (b.Spelled == "x" || b.Spelled == "X") && interp.env.Has(b.Spelled) {
+		interp.addNote(Note{
+			Code:    NoteLetterXMultiply,
+			Message: fmt.Sprintf("%s is a variable, but between two values it means multiply here; write * to make that clear", b.Spelled),
+		})
+	}
 	if note, ok := conversionNote(left, right, b.Operator); ok {
 		interp.addNote(note)
 	}

@@ -756,6 +756,7 @@ area = PI * radius ^ 2
 | `+` | Add | `5 + 3` | `8` | Left |
 | `-` | Subtract | `5 - 3` | `2` | Left |
 
+`×` and a lone `x` between two values also multiply (`$35 x 18`, `3 × 4`), and `÷` divides (`12 ÷ 4`). An `x` that is not between two values stays a name or a unit. If you also have a variable called `x`, `3 x 4` still multiplies and a note on the line points out that `*` is clearer.
 
 ### Comparison
 

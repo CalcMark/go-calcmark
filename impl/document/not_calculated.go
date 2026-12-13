@@ -3,7 +3,6 @@ package document
 import (
 	"errors"
 	"fmt"
-	"regexp"
 	"strings"
 	"unicode"
 
@@ -40,10 +39,6 @@ func notCalculatedMessage(line string, parseErr error) (msg, detail string) {
 		return fmt.Sprintf("names can't contain spaces: try %s", snake),
 			fmt.Sprintf("Write: %s = %s", snake, rest)
 	}
-	if loc := letterXMultiply.FindStringIndex(trimmed); loc != nil {
-		fixed := trimmed[:loc[0]] + " * " + strings.TrimLeft(trimmed[loc[0]+3:], " ")
-		return "use * to multiply", "Write: " + fixed
-	}
 	if op, ok := trailingOperator(trimmed); ok {
 		return fmt.Sprintf("the line ends after %q: add the value that comes next", op), ""
 	}
@@ -53,10 +48,6 @@ func notCalculatedMessage(line string, parseErr error) (msg, detail string) {
 	}
 	return unreadableFrom(trimmed, parseErr), ""
 }
-
-// letterXMultiply finds " x " or " × " used as multiplication before a
-// number or money amount ("$35/person x 18").
-var letterXMultiply = regexp.MustCompile(`\s[x×]\s+[$€£¥]?[0-9.]`)
 
 // listItemCalculation reports whether a markdown list item holds a whole
 // calculation ("- rent = $1800") and returns that calculation.

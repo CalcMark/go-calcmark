@@ -47,6 +47,7 @@ func (p *RecursiveDescentParser) parseMultiplicative() (ast.Node, error) {
 
 		left = &ast.BinaryOp{
 			Operator: string(op.Value),
+			Spelled:  spelledOperator(op),
 			Left:     left,
 			Right:    right,
 			Range:    ast.SpanNodes(left, right),
@@ -379,4 +380,13 @@ func (p *RecursiveDescentParser) parsePerRHS(fallbackRange *ast.Range) (ast.Node
 // parser package stays free of an interpreter-layer dependency.
 func joinedTimeUnits() string {
 	return "second, minute, hour, day, week, month, quarter, year"
+}
+
+// spelledOperator returns the sign the reader typed when it differs from
+// the operator's canonical form ("x" or "×" for "*", "÷" for "/").
+func spelledOperator(op lexer.Token) string {
+	if op.OriginalText != "" && op.OriginalText != op.Value {
+		return op.OriginalText
+	}
+	return ""
 }
