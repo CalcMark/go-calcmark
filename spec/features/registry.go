@@ -181,8 +181,8 @@ func (r *Registry) Categories() []Category {
 	return cats
 }
 
-// IdentCallableFunctionNames returns the names of all registered functions
-// that lex as a plain IDENTIFIER (i.e., the lexer does NOT assign them a
+// IdentCallableFunctionNames returns the names (and synonyms) of all
+// registered functions that lex as a plain IDENTIFIER (i.e., the lexer does NOT assign them a
 // dedicated `FUNC_*` token). These are the only function names that the
 // document detector needs to treat specially when classifying lines like
 // `name(args)`: built-in functions with dedicated lexer tokens (avg, sum,
@@ -203,11 +203,13 @@ func (r *Registry) IdentCallableFunctionNames() []string {
 			continue
 		}
 		// Skip names that lex as a dedicated function token — those
-		// never reach the IDENT path of the classifier.
-		if isDedicatedFunctionToken(f.Name) {
-			continue
+		// never reach the IDENT path of the classifier. Synonyms are
+		// callable too (ceiling(4.2), average(1, 3)) and lex as IDENT.
+		for _, name := range append([]string{f.Name}, f.Synonyms...) {
+			if !isDedicatedFunctionToken(name) {
+				seen[strings.ToLower(name)] = true
+			}
 		}
-		seen[strings.ToLower(f.Name)] = true
 	}
 	result := make([]string, 0, len(seen))
 	for name := range seen {
@@ -316,6 +318,39 @@ func getFunctions() []Feature {
 			Description: "Calculate the square root",
 			Aliases:     []Alias{{Name: "square root of", Parseable: true, Example: "square root of 16"}},
 			Example:     "sqrt(16) → 4",
+		},
+		{
+			Name:        "round",
+			Category:    CategoryFunction,
+			Subcategory: "Math",
+			Syntax:      "round(value) or round(value, places)",
+			Description: "Round to the nearest whole number, or to a number of decimal places (negative places round to tens, hundreds, ...). Halves round away from zero. Keeps the unit or currency.",
+			Example:     "round($12.345, 2) → $12.35",
+		},
+		{
+			Name:        "ceil",
+			Category:    CategoryFunction,
+			Subcategory: "Math",
+			Synonyms:    []string{"ceiling"},
+			Syntax:      "ceil(value) or ceil(value, places)",
+			Description: "Round up: the smallest whole number (or number with that many decimal places) not below the value. Keeps the unit or currency.",
+			Example:     "ceil(1700 / 300) → 6",
+		},
+		{
+			Name:        "floor",
+			Category:    CategoryFunction,
+			Subcategory: "Math",
+			Syntax:      "floor(value) or floor(value, places)",
+			Description: "Round down: the largest whole number (or number with that many decimal places) not above the value. Keeps the unit or currency.",
+			Example:     "floor(7.9 m) → 7 m",
+		},
+		{
+			Name:        "abs",
+			Category:    CategoryFunction,
+			Subcategory: "Math",
+			Syntax:      "abs(value)",
+			Description: "The value without its sign. Keeps the unit or currency.",
+			Example:     "abs($100 - $250) → $150.00",
 		},
 		{
 			Name:        "number",

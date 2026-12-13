@@ -1,0 +1,16 @@
+# Rounding
+
+servers_needed = ceil(1700 / 300)
+monthly_cost = servers_needed * $40
+price = round($12.345, 2)
+weight = round(3.456 kg, 1)
+whole_metres = floor(7.9 m)
+nearest_hundred = round(1234.5, -2)
+rounded_share = round(12.345%)
+trip = round(2.6 hours)
+
+## Distance from a target
+
+budget = $5000
+spent = $5250
+over_by = abs(budget - spent)

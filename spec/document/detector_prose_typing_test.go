@@ -176,6 +176,19 @@ func TestRegistryDrivenFunctionCallRecognition(t *testing.T) {
 		// Registered function name followed by an operator and a
 		// number: lexes as IDENT MULT NUMBER. The `*` is multiply.
 		{"registered IDENT name followed by operator", "accumulate * 2", true},
+		// Rounding functions (usability study) and synonyms: a synonym
+		// the interpreter accepts is a function call too.
+		{"round call", "round(3.7)", true},
+		{"ceil call", "ceil(1700 / 300)", true},
+		{"synonym ceiling", "ceiling(4.2)", true},
+		{"synonym average", "average(1, 3)", true},
+		// The same words in ordinary prose stay prose.
+		{"round in prose", "round 2 of interviews", false},
+		{"Round trip in prose", "Round trip to Denver", false},
+		{"floor in prose", "floor plan is 1200 sqft", false},
+		{"Floor number", "Floor 3", false},
+		{"abs in prose", "abs workout", false},
+		{"ceiling in prose", "ceiling fan", false},
 	}
 
 	for _, tt := range tests {

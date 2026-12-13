@@ -50,6 +50,10 @@ var BuiltinFunctions = []FunctionDef{
 	{Name: "compound"},
 	{Name: "grow"},
 	{Name: "depreciate"},
+	{Name: "round"},
+	{Name: "ceil"},
+	{Name: "floor"},
+	{Name: "abs"},
 }
 
 // functionEvalMap maps function names to their Eval implementations.
@@ -74,6 +78,10 @@ var functionEvalMap = map[string]func(interp *Interpreter, f *ast.FunctionCall) 
 	"compound":      evalCompoundFunc,
 	"grow":          evalGrowFunc,
 	"depreciate":    evalDepreciateFunc,
+	"round":         evalRoundFunc,
+	"ceil":          evalCeilFunc,
+	"floor":         evalFloorFunc,
+	"abs":           evalAbsFunc,
 }
 
 func init() {
