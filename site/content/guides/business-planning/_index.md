@@ -17,7 +17,7 @@ Revenue forecasts, cost breakdowns, margin analysis, budget health checks — fi
 |---------|-------------|-----------|
 | Currency arithmetic (`$100 + $50`) | Add, subtract, multiply currencies naturally | [Currency](/docs/user-guide/currency/) |
 | `sum of a, b, c` | Sum multiple line items without long `+` chains | [Functions](/docs/user-guide/functions/#function-reference) |
-| `number()` for ratios | Strip currency for dimensionless ratios: `number($500) / number($1000)` → `0.5` | [Formatting](/docs/user-guide/formatting/) |
+| Ratios | Money over money is a plain number: `$500 / $1000` → `0.5` | [Formatting](/docs/user-guide/formatting/) |
 | `% of` syntax | `20% of income` → percentage calculation | [Percentages](/docs/user-guide/formatting/#percentages) |
 | `{{variable}}` interpolation | Embed results in prose: "Total: {{revenue}}" | [Templates](/docs/user-guide/frontmatter/#template-variables) |
 | Exchange rates | Convert between currencies with frontmatter rates | [Currency](/docs/user-guide/currency/) |
@@ -58,13 +58,13 @@ variable_costs = sum of groceries, dining_out
 total_expenses = fixed_costs + variable_costs
 ```
 
-### Step 3: Ratios with `number()`
+### Step 3: Ratios
 
-Dividing currency by currency is an error — dollars divided by dollars doesn't produce a dollar amount. Wrap both sides with `number()` to get a dimensionless ratio:
+Dividing one amount of money by another in the same currency gives a plain number:
 
 ```calcmark
 savings = net_income - total_expenses
-savings_rate = number(savings) / number(net_income) * 100
+savings_rate = savings / net_income * 100
 ```
 
 `savings_rate` is a plain number (e.g., `41.5`) representing a percentage. Which side you wrap matters — `$100 / number($50)` gives `$2.00` (currency), while `number($100) / number($50)` gives `2` (plain number). See [number() reference](/docs/language-reference/#functions) for the full type rules.

@@ -62,13 +62,13 @@ func TestEvalErrorDiagnostic_ArgumentTypeError_HasColumnSpan(t *testing.T) {
 }
 
 func TestEvalErrorDiagnostic_OperatorError_HasColumnSpan(t *testing.T) {
-	diags := evalErrorDiagnostics(t, "x = $5 / $2\n")
+	diags := evalErrorDiagnostics(t, "x = $5 * $2\n")
 	if len(diags) != 1 {
 		t.Fatalf("got %d eval_error diagnostics, want 1: %+v", len(diags), diags)
 	}
 	d := diags[0]
 	if d.Column != 5 {
-		t.Errorf("Column = %d, want 5 (start of `$5 / $2`)", d.Column)
+		t.Errorf("Column = %d, want 5 (start of `$5 * $2`)", d.Column)
 	}
 	if d.EndColumn <= d.Column {
 		t.Errorf("EndColumn = %d, want > Column %d", d.EndColumn, d.Column)

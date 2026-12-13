@@ -234,7 +234,7 @@ More examples:
 - `€4500 in USD` → converts using frontmatter exchange rates
 - `$450 * servers` → currency, where `servers` is a quantity from capacity planning
 
-Use `number()` only when you need a dimensionless value, such as dividing two currencies for a ratio: `number(ltv) / number(cac)`.
+Dividing two amounts of the same kind already gives a plain ratio (`ltv / cac`). Use `number()` only to strip the unit from a single value.
 
 ## Frontmatter
 

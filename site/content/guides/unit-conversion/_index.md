@@ -19,7 +19,7 @@ CalcMark knows about physical units — length, mass, volume, temperature, speed
 | Inline qualifiers | `10 troy oz`, `1 imp gal`, `5 short ton` | [Units](/docs/user-guide/units/#measurement-conventions) |
 | Strict annotation | Output shows `2 us oz` so readers know which definition is active | [Language Reference](/docs/language-reference/#measurement-conventions) |
 | `convert_to: si` / `imperial` | Convert all quantities in the document to a target system | [Frontmatter](/docs/user-guide/frontmatter/#scale-convert) |
-| `number()` | Strip units for dimensionless ratios: `number(10 kg) / number(5 kg)` → `2` | [Language Reference](/docs/language-reference/#functions) |
+| Ratios | Same-kind amounts divide to a plain number: `10 kg / 500 g` → `20` | [Language Reference](/docs/language-reference/#functions) |
 
 ---
 
