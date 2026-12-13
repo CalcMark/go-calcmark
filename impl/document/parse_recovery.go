@@ -30,6 +30,10 @@ func statementNodes(stmts []parser.Statement) []ast.Node {
 
 // recordParseErrors adds a parse_error diagnostic for every line that
 // did not parse and returns the first such error (nil when all parsed).
+// fencedParseHint explains why a line inside a ```cm fence is an error:
+// outside a fence the same line would quietly be prose.
+const fencedParseHint = " (every line in a cm fence must be a calculation; move prose outside the fence)"
+
 func recordParseErrors(block *document.CalcBlock, stmts []parser.Statement, lineOff int) error {
 	var first error
 	for _, s := range stmts {
@@ -43,10 +47,14 @@ func recordParseErrors(block *document.CalcBlock, stmts []parser.Statement, line
 			block.AddDiagnostic(d)
 			continue
 		}
+		msg := s.Err.Message
+		if block.IsFenced() {
+			msg += fencedParseHint
+		}
 		block.AddDiagnostic(document.Diagnostic{
 			Severity: "error",
 			Code:     "parse_error",
-			Message:  s.Err.Message,
+			Message:  msg,
 			Line:     s.Err.Line,
 			Column:   s.Err.Column,
 			DocLine:  s.Err.Line + lineOff,

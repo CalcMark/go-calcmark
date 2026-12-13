@@ -65,6 +65,7 @@ type CalcBlock struct {
 	diagnostics    []Diagnostic // Structured errors with position info
 	scaleExempt    []bool       // Per-statement: true if statement references @scale
 	convertApplied []bool       // Per-statement: true if convert_to actually changed the unit
+	fenced         bool         // Came from a ```cm / ```calcmark fence: every line is calc
 	dirty          bool
 }
 
@@ -77,6 +78,21 @@ func NewCalcBlock(source []string) *CalcBlock {
 		dependencies: []string{},
 		dirty:        true,
 	}
+}
+
+// NewFencedCalcBlock creates a calculation block for the content of a
+// ```cm or ```calcmark fence. Its source excludes the fence lines.
+func NewFencedCalcBlock(source []string) *CalcBlock {
+	cb := NewCalcBlock(source)
+	cb.fenced = true
+	return cb
+}
+
+// IsFenced reports whether the block is the content of a cm fence. Every
+// line of a fenced block is calc, so a line that does not parse is an
+// error rather than prose.
+func (cb *CalcBlock) IsFenced() bool {
+	return cb.fenced
 }
 
 func (cb *CalcBlock) Type() BlockType {
@@ -207,6 +223,7 @@ type TextBlock struct {
 	interpolatedHTMLSource []string     // Sentinel-wrapped lines for HTML rendering (nil = use interpolatedSource)
 	html                   string       // Rendered HTML
 	diagnostics            []Diagnostic // Warnings (e.g., reserved keyword used as variable name)
+	fenceDelimiter         bool         // The opening or closing line of a cm fence
 	dirty                  bool
 }
 
@@ -216,6 +233,21 @@ func NewTextBlock(source []string) *TextBlock {
 		source: source,
 		dirty:  true,
 	}
+}
+
+// NewFenceDelimiterBlock creates the one-line text block that holds the
+// opening (```cm) or closing (```) line of a cm fence. Keeping the
+// delimiters in blocks keeps every source line in exactly one block.
+func NewFenceDelimiterBlock(line string) *TextBlock {
+	tb := NewTextBlock([]string{line})
+	tb.fenceDelimiter = true
+	return tb
+}
+
+// IsFenceDelimiter reports whether the block is a cm fence's opening or
+// closing line. Renderers skip it: the fenced calc block stands alone.
+func (tb *TextBlock) IsFenceDelimiter() bool {
+	return tb.fenceDelimiter
 }
 
 func (tb *TextBlock) Type() BlockType {

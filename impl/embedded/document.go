@@ -103,7 +103,7 @@ func BuildDocument(source string) (*specDoc.Document, error) {
 	for _, seg := range segments[startIdx:] {
 		switch seg.Kind {
 		case CalcMarkBlock:
-			blocks = append(blocks, specDoc.NewCalcBlock(splitSegmentText(seg.Text)))
+			blocks = append(blocks, specDoc.NewFencedCalcBlock(splitSegmentText(seg.Text)))
 			// seg.OpenLine is the 1-based host-doc line of the
 			// opening fence. Inner content's first line is at
 			// host-doc line OpenLine+1, so HostLineOffset = OpenLine

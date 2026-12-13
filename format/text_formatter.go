@@ -67,6 +67,7 @@ func (f *TextFormatter) Format(w io.Writer, doc *document.Document, opts Options
 		}
 	}
 
+	blocks = withoutFenceDelimiters(blocks)
 	for i, node := range blocks {
 		switch block := node.Block.(type) {
 		case *document.CalcBlock:
@@ -98,4 +99,17 @@ func (f *TextFormatter) Format(w io.Writer, doc *document.Document, opts Options
 	}
 
 	return nil
+}
+
+// withoutFenceDelimiters drops the ```cm / ``` lines around cm fences;
+// text output shows the fenced calc lines and results on their own.
+func withoutFenceDelimiters(blocks []*document.BlockNode) []*document.BlockNode {
+	out := make([]*document.BlockNode, 0, len(blocks))
+	for _, n := range blocks {
+		if tb, ok := n.Block.(*document.TextBlock); ok && tb.IsFenceDelimiter() {
+			continue
+		}
+		out = append(out, n)
+	}
+	return out
 }

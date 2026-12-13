@@ -376,7 +376,7 @@ Lines are classified in this order:
 
 1. **BLANK** — Empty or only whitespace
 2. **INDENTED CODE** → MARKDOWN — Line starts with 4+ spaces or a tab
-3. **FENCED CODE BLOCK** → MARKDOWN — Lines between `` ``` `` or `~~~` fences (stateful; all content inside is Markdown regardless of what it looks like). **Embedded mode exception:** when the fence's info-string is exactly `cm` or `calcmark` (e.g., `` ```cm ``, `` ```calcmark ``), an Embedded-mode parser (see `calcmark.NewDocumentEmbedded` and `Convert(Mode: Embedded)`) treats the fenced content as a calc block instead. To deliberately render CalcMark code STATICALLY (as a syntax-highlighted code block, not as a live calc), use any other info-string — `` ```text ``, `` ```go ``, `` ```output `` all work and are the conventional escape hatch.
+3. **FENCED CODE BLOCK** → MARKDOWN — Lines between `` ``` `` or `~~~` fences (stateful; all content inside is Markdown regardless of what it looks like). **CalcMark fences are the exception:** when a closed fence's info-string is exactly `cm` or `calcmark` (e.g., `` ```cm ``, `` ```calcmark ``), its content is a **CALCULATION** block, in a `.cm` document and in Embedded mode alike. Inside a CalcMark fence every non-blank line is calc: a line that does not parse is an error, never prose. The fence lines themselves are not rendered. A fence that is not closed yet is ordinary Markdown. To deliberately render CalcMark code STATICALLY (as a syntax-highlighted code block, not as a live calc), use any other info-string — `` ```text ``, `` ```go ``, `` ```output `` all work and are the conventional escape hatch.
 4. **MARKDOWN pattern** — Matches a known CommonMark construct:
    - Block-level: `#` (ATX heading), `>` (blockquote), `- ` / `* ` / `+ ` (unordered list), `digit.` (ordered list), `---` / `***` / `___` (horizontal rule), `===` / `---` (setext heading underline), `` ``` `` / `~~~` (fenced code fence)
    - Inline-level at start of line: `![` (image), `[text](url)` (inline link), `[id]: url` (link definition), `**text**` (bold formatting)
@@ -386,6 +386,19 @@ Lines are classified in this order:
    - Is a valid expression
    - All variables are defined (context-aware)
 6. **MARKDOWN** (fallback) — Anything else
+
+A `.cm` document can mix bare calculation lines with CalcMark fences. Scoping is the same as for any calculation: a fence sees the frontmatter and every variable defined above it (in bare lines or earlier fences), and nothing defined below it.
+
+````text
+days = 365
+
+```cm
+weeks = days / 7    -> 52.1 (sees `days` from above)
+total = later + 1   -> error: undefined variable "later"
+```
+
+later = 5
+````
 
 ### Context-Aware Classification
 
