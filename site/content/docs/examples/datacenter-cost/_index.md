@@ -152,8 +152,8 @@ The `$0.10/hour` is a rate literal. The `over 1 year` syntax accumulates that ra
 Operating costs don't stay flat. The `compound` function models exponential growth -- here, 4% annual inflation over 5 and 10 years:
 
 ```calcmark
-opex_5yr = compound $75000 by 4% over 5 years
-opex_10yr = compound $75000 by 4% over 10 years
+opex_5yr = compound $75000 by 4% over 5
+opex_10yr = compound $75000 by 4% over 10
 ```
 
 This is the natural language form of `compound(principal, rate, periods)`. After 10 years at 4% inflation, $75K in annual opex grows to over $111K.
@@ -167,9 +167,9 @@ This is the natural language form of `compound(principal, rate, periods)`. After
 The `depreciate` function models declining-balance depreciation. Servers lose value quickly at 20% per year:
 
 ```calcmark
-servers = depreciate $200000 by 20% over 5 years
+servers = depreciate $200000 by 20% over 5
 
-cooling_depr = depreciate $45000 by 15% over 10 years to $5000
+cooling_depr = depreciate $45000 by 15% over 10 to $5000
 ```
 
 The `to $5000` clause sets a salvage floor -- the asset won't depreciate below that value regardless of the rate and time. After 5 years, $200K in servers is worth only ~$65.5K. The cooling unit drops from $45K toward the $5K floor over 10 years.

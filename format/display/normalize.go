@@ -146,20 +146,21 @@ func buildUnitFamilies() {
 		"gal":  {"gal", "gallon", "gallons"},
 	})
 
-	// Data Storage (binary, base: byte)
+	// Data Storage (decimal SI, base: byte). KB..PB are powers of 1000,
+	// matching unit conversion; KiB..PiB are binary and are not rescaled.
 	dataStorage := &UnitFamily{
 		BaseUnit: "bytes",
 		Units: []UnitScale{
 			{"bytes", d("1")},
-			{"KB", d("1024")},
-			{"MB", d("1048576")},          // 1024^2
-			{"GB", d("1073741824")},       // 1024^3
-			{"TB", d("1099511627776")},    // 1024^4
-			{"PB", d("1125899906842624")}, // 1024^5
+			{"KB", d("1000")},
+			{"MB", d("1000000")},
+			{"GB", d("1000000000")},
+			{"TB", d("1000000000000")},
+			{"PB", d("1000000000000000")},
 		},
 	}
 	registerFamily("data_storage", dataStorage, map[string][]string{
-		"bytes": {"b", "byte", "bytes"},
+		"bytes": {"byte", "bytes"},
 		"KB":    {"kb", "KB", "kilobyte", "kilobytes"},
 		"MB":    {"mb", "MB", "megabyte", "megabytes"},
 		"GB":    {"gb", "GB", "gigabyte", "gigabytes"},
@@ -268,9 +269,15 @@ var epsilon = decimal.NewFromFloat(0.0001)
 // Examples:
 //
 //	NormalizeForDisplay(1000, "m") → (1, "km")
-//	NormalizeForDisplay(23400000, "GB") → (22.89, "PB")
+//	NormalizeForDisplay(23400000, "GB") → (23.4, "PB")
 //	NormalizeForDisplay(100000, "users") → (100000, "users")  // unknown unit
 func NormalizeForDisplay(value decimal.Decimal, unit string) (decimal.Decimal, string) {
+	// Bit units differ from byte units only by case (Mb vs MB), and the
+	// family lookup is case-insensitive, so keep them out of it.
+	if bitUnitSymbols[unit] {
+		return value, unit
+	}
+
 	// Handle zero
 	if value.IsZero() {
 		return value, normalizeUnitSymbol(unit)
@@ -333,6 +340,12 @@ func NormalizeForDisplay(value decimal.Decimal, unit string) (decimal.Decimal, s
 	bestValue = roundForDisplay(bestValue)
 
 	return bestValue, bestUnit.Unit
+}
+
+// bitUnitSymbols are the case-sensitive bit symbols (see
+// spec/units caseSensitiveUnits). They must never join the byte family.
+var bitUnitSymbols = map[string]bool{
+	"b": true, "Kb": true, "Mb": true, "Gb": true, "Tb": true, "Pb": true,
 }
 
 // findUnitScale finds a unit's scale info in a family.

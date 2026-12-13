@@ -19,6 +19,7 @@ import (
 var (
 	evalVerbose bool
 	evalFormat  string
+	evalStrict  bool
 )
 
 var evalCmd = &cobra.Command{
@@ -40,6 +41,7 @@ Examples:
 func init() {
 	evalCmd.Flags().BoolVarP(&evalVerbose, "verbose", "v", false, "Show all intermediate values")
 	evalCmd.Flags().StringVar(&evalFormat, "format", "text", "Output format: text, json, html, md, cm")
+	evalCmd.Flags().BoolVar(&evalStrict, "strict", false, "Exit non-zero when a line looks like a calculation but was treated as prose")
 	rootCmd.AddCommand(evalCmd)
 }
 
@@ -121,7 +123,32 @@ func runEval(args []string) error {
 		return fmt.Errorf("evaluation error: %w", evalErr)
 	}
 
+	if evalStrict {
+		if err := strictProseCheck(doc); err != nil {
+			return err
+		}
+	}
+
 	return nil
+}
+
+// strictProseCheck returns an error listing every prose line that carries a
+// warning (a line that looks like a calculation but did not parse).
+func strictProseCheck(doc *document.Document) error {
+	var lines []string
+	for _, node := range doc.GetBlocks() {
+		tb, ok := node.Block.(*document.TextBlock)
+		if !ok {
+			continue
+		}
+		for _, d := range tb.Diagnostics() {
+			lines = append(lines, fmt.Sprintf("line %d: %s", d.DocLine, d.Message))
+		}
+	}
+	if len(lines) == 0 {
+		return nil
+	}
+	return fmt.Errorf("strict: %d line(s) not calculated (treated as prose):\n  %s", len(lines), strings.Join(lines, "\n  "))
 }
 
 // returnError wraps an error and, when JSON format is active, writes a JSON

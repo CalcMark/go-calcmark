@@ -47,8 +47,8 @@ growth_rate = 25%
 Each server handles a known number of requests. How many servers for the peak?
 
 ```calcmark
-capacity_per_server = 2K
-servers_needed = peak_rps at capacity_per_server
+capacity_per_server = 2K/s
+servers_needed = peak_rps at capacity_per_server per server
 ```
 
 The `at...per` syntax divides and rounds up — you can't run half a server.
@@ -70,8 +70,8 @@ monthly_storage = daily_storage * 30 as napkin
 Use the built-in `throughput` and `transfer_time` functions:
 
 ```calcmark
-link_speed = 10 gigabits
-burst_transfer = transfer_time 50 GB at link_speed
+link_speed = throughput(ten_gig)
+burst_transfer = transfer_time(50 GB, regional, ten_gig)
 ```
 
 ---

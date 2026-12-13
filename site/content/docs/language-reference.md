@@ -36,14 +36,15 @@ CalcMark is a calculation language that blends seamlessly with Markdown. It allo
 CalcMark uses "calculation by exclusion" - if a line looks like Markdown, it's Markdown. Only unambiguous calculations are treated as calculations.
 
 ```calcmark
-# My Budget          -> MARKDOWN (header prefix)
-salary = $5000       -> CALCULATION (assignment)
-This is text         -> MARKDOWN (natural language)
-5 + 3                -> CALCULATION (arithmetic)
-- List item          -> MARKDOWN (bullet prefix)
--5 + 3               -> CALCULATION (negative number)
-$100 budget          -> MARKDOWN (trailing text)
+# My Budget
+salary = $5000
+This is text
+5 + 3
+- List item
+-5 + 3
 ```
+
+The heading, the sentence and the list item render as Markdown. `salary = $5000`, `5 + 3` and `-5 + 3` calculate.
 
 ### Explicit Over Implicit
 
@@ -405,17 +406,19 @@ later = 5
 
 ### Context-Aware Classification
 
-```calcmark
-x = 5               -> CALCULATION (assignment)
-y = x + 10          -> CALCULATION (x is defined)
-z = unknown * 2     -> MARKDOWN (unknown is undefined)
+```calcmark {expect="error"}
+x = 5
+y = x + 10
+z = unknown * 2
 ```
+
+`z` refers to a variable that was never defined, so that line is reported as an `undefined variable` error rather than silently treated as prose.
 
 ### Edge Cases
 
 | Input | Classification | Reason |
 |-------|----------------|--------|
-| `$100 budget` | MARKDOWN | Trailing text after valid token |
+| `$100 budget` | ERROR | A currency followed by a word is reported as an error, not treated as prose |
 | `-5 + 3` | CALCULATION | Negative number (no space after `-`) |
 | `- 5` | MARKDOWN | Bullet list (space after `-`) |
 | `+ item` | MARKDOWN | Unordered list (`+` marker with space) |
@@ -499,34 +502,34 @@ Because `^` binds tighter than a leading minus, `-3^2` is `-(3^2)` = `-9`, as in
 
 **Binary operations (preserve units):**
 
-```calcmark
-Number + Number -> Number
-Currency + Number -> Currency  (unit preserved)
-Number + Currency -> Currency  (unit preserved)
-Currency + Currency (same symbol) -> Currency
-Currency + Currency (different symbols) -> Number  (units dropped)
-Quantity + Quantity (same unit) -> Quantity
-Date + Duration -> Date
-Date - Date -> Duration
-Currency / Duration -> Rate  ($1000 / 4 days = $250/day)
-Rate * Duration -> Quantity  (cancels the time unit: $20/hour * 3 days = $1,440.00)
-Speed * Duration -> Quantity  (bridge: 60 mph * 2 hours = 120 mi)
-Number * Rate -> Rate        (scaling: 3 * 10 MB/s = 30 MB/s)
-Rate * Number -> Rate        (commutative)
-Rate * Quantity -> Quantity   (only when the units cancel: 100 cakes/box * 5 boxes = 500 cakes)
-Quantity * Rate -> Quantity   (commutative)
-Number / Rate -> Number       (widening: 100 / (10/second) = 10)
+```text
+Number + Number          -> Number
+Currency + Number        -> Currency   ($100 + 5 = $105.00)
+Number + Currency        -> Currency
+Currency + Currency      -> Currency   (same currency only)
+Currency + Currency      -> ERROR      (different currencies; convert one side first: $100 + (€50 in USD))
+Quantity + Quantity      -> Quantity   (compatible units)
+Date + Duration          -> Date
+Date - Date              -> Duration
+Currency / Duration      -> Rate       ($1000 / 4 days = $250.00/day)
+Rate * Duration          -> Currency or Quantity  (cancels the time unit: $20/hour * 3 days = $1,440.00)
+Speed * Duration         -> Quantity   (60 mph * 2 hours = 120 mi)
+Number * Rate            -> Rate       (3 * 10 MB/s = 30 MB/s)
+Rate * Number            -> Rate       (still a rate: $389/month * 12 = $4,668.00/month)
+Number / Rate            -> Number     (100 / (10/second) = 10)
 ```
+
+This table is reference text, not a runnable snippet. Every example in parentheses evaluates as shown.
 
 **Percentage widening:**
 
 When a percentage appears in addition or subtraction with another type, it widens to a proportion of that value:
 
 ```calcmark
-$100 + 15% -> $115.00        (same as $100 * 1.15)
-$100 - 15% -> $85.00         (same as $100 * 0.85)
-10 kg + 50% -> 15 kg         (same as 10 kg * 1.5)
-15% of 200 -> 30             ("of" syntax)
+$100 + 15%
+$100 - 15%
+10 kg + 50%
+15% of 200
 ```
 
 In multiplication or standalone use, percentages behave as their decimal value (`50%` = `0.5`).
@@ -534,15 +537,16 @@ In multiplication or standalone use, percentages behave as their decimal value (
 **Functions (drop units when mixed):**
 
 ```calcmark
-avg($100, $200) -> $150.00  (same unit preserved)
-avg($100, €200) -> 150  (Number, mixed units)
-sqrt($100) -> $10.00  (single unit preserved)
+avg($100, $200)
+avg($100, €200)
 ```
+
+`sqrt()` takes a plain number: `sqrt($100)` is an error.
 
 **Type errors:**
 
-```calcmark
-Boolean + Number -> ERROR (no boolean arithmetic)
+```text
+Boolean + Number    -> ERROR (no boolean arithmetic)
 Quantity + Currency -> ERROR (incompatible types)
 ```
 
@@ -563,19 +567,19 @@ Quantity + Currency -> ERROR (incompatible types)
 #### Multiplier Suffixes
 
 ```calcmark
-10K             -> 10000
-5M              -> 5000000
-2B              -> 2000000000
-1.5T            -> 1500000000000
-1.5K            -> 1500
+10K
+5M
+2B
+1.5T
+1.5K
 ```
 
 #### Scientific Notation
 
 ```calcmark
-1.2e10          -> 12000000000 (displayed as 12B)
-5e3             -> 5000
-2.5e-2          -> 0.025
+1.2e10
+5e3
+2.5e-2
 ```
 
 #### Currency
@@ -601,12 +605,12 @@ $ 100           Invalid (no space between symbol and number)
 Any 3-letter uppercase code works as a postfix currency identifier. Codes with a corresponding symbol display with that symbol; others display with the ISO code:
 
 ```calcmark
-100 USD         -> $100.00
-50 EUR          -> €50.00
-25 GBP          -> £25.00
-1000 JPY        -> ¥1,000
-100 CHF         -> 100 CHF
-50 CAD          -> 50 CAD
+100 USD
+50 EUR
+25 GBP
+1000 JPY
+100 CHF
+50 CAD
 ```
 
 Semantic validation checks whether the code is a known ISO 4217 currency. Unknown codes produce an `invalid_currency_code` diagnostic. Currency conversion between different codes requires `exchange:` rates defined in [Frontmatter](#frontmatter).
@@ -616,10 +620,10 @@ Semantic validation checks whether the code is a known ISO 4217 currency. Unknow
 Percentages are their own type, stored as a decimal fraction internally:
 
 ```calcmark
-50%             -> Percentage (0.5 internally)
-8.25%           -> Percentage (0.0825 internally)
-15% of 200      -> 30  ("of" syntax)
-10% off $200    -> $180  (the price after the discount)
+50%
+8.25%
+15% of 200
+10% off $200
 ```
 
 `N% off` is the value after taking the discount, the same as `price - N%`. It works before the value (`10% off price`, `discount off price`) or after it with `*` or `-` (`price * 10% off`). On its own, or after `+` or `/`, it is an error that shows how to write it.
@@ -641,9 +645,9 @@ True, FALSE     Any case
 #### Quantities
 
 ```calcmark
-10 meters       Quantity: 10 in meters
-5 kg            Quantity: 5 in kilograms
-100 MB          Quantity: 100 in megabytes
+10 meters
+5 kg
+100 MB
 ```
 
 #### Custom Units
@@ -651,17 +655,22 @@ True, FALSE     Any case
 Any identifier following a number becomes a unit. CalcMark does not require units to be predefined — these are called custom units:
 
 ```calcmark
-5 apples        Quantity: 5 apples
-1000 req/s      Rate: 1000 requests per second
-10 servers      Quantity: 10 servers
+5 apples
+1000 req/s
+10 servers
 ```
 
-Arithmetic with matching custom units preserves the unit. Mismatched custom units produce an error:
+Arithmetic with matching custom units preserves the unit:
 
 ```calcmark
-5 apples + 3 apples    -> 8 apples
-10 servers * 2         -> 20 servers
-5 apples + 3 oranges   -> ERROR (incompatible units)
+5 apples + 3 apples
+10 servers * 2
+```
+
+Mismatched custom units produce an error:
+
+```calcmark {expect="error"}
+5 apples + 3 oranges
 ```
 
 #### Variables Beat Units {#variables-beat-units}
@@ -671,10 +680,14 @@ A name you defined is never read as a unit. After a slash, it divides; written s
 ```calcmark
 s = 10.28
 average = 82
-(95 - average) / s    -> 1.26 (divides by s, not "per second")
+(95 - average) / s
+```
 
+The last line divides by `s` (1.26), not "per second". Writing a defined name straight after a number is an error:
+
+```calcmark {expect="error"}
 x = 5
-3x + 5                -> ERROR: x is a variable, so 3x is ambiguous: write 3 * x to multiply
+3x + 5
 ```
 
 The word `per` always makes a rate (`100 MB per s`), and a conversion target (`in meters`) is always a unit. A variable defined further down does not change lines above it.
@@ -682,29 +695,29 @@ The word `per` always makes a rate (`100 MB per s`), and a conversion target (`i
 #### Rates
 
 ```calcmark
-100 MB/s        Rate: 100 megabytes per second
-$50/hour        Rate: $50 per hour
-1000 req/s      Rate: 1000 requests per second
-$120000/year    Rate: $120,000 per year
+100 MB/s
+$50/hour
+1000 req/s
+$120000/year
 ```
 
 #### Dates
 
 ```calcmark
-Jan 15 2025     Date literal
-Dec 25 2025     Date literal
-today           Current date
-tomorrow        Tomorrow's date
-yesterday       Yesterday's date
+Jan 15 2025
+Dec 25 2025
+today
+tomorrow
+yesterday
 ```
 
 #### Durations
 
 ```calcmark
-5 days          Duration
-2 weeks         Duration
-3 months        Duration
-1 year          Duration
+5 days
+2 weeks
+3 months
+1 year
 ```
 
 #### Identifiers
@@ -734,10 +747,9 @@ Built-in constants (read-only, case-insensitive):
 | `PI`, `pi` | `3.141592653589793` |
 | `E`, `e` | `2.718281828459045` |
 
-Constants cannot be assigned:
+Constants cannot be assigned. `PI = 3` is an error; use constants in expressions instead:
 
 ```calcmark
-PI = 3          ERROR: Cannot assign to constant 'PI'
 radius = 5
 area = PI * radius ^ 2
 ```
@@ -795,7 +807,7 @@ Case-insensitive: `AND`, `and`, `And` all work.
 | `in` | Unit conversion | `10 meters in feet` | `32.81 feet` |
 | `as` | Unit conversion or display modifier | `1 mile as km`, `1234567 as napkin` | `1.61 km`, `~1.2M` |
 | `per` | Rate denominator | `100 MB per day` | `100 MB/day` |
-| `over` | Accumulation | `100 MB/s over 1 day` | `~8.64 TB` |
+| `over` | Accumulation | `100 MB/s over 1 day` | `8.64 TB` (data units are decimal: 1 TB = 1000 GB) |
 | `at...per` | Capacity | `10 TB at 2 TB per disk` | `5 disk` |
 | `% of` | Percentage of | `15% of 200` | `30` |
 | `as % of` | Ratio as percentage | `$100 as % of $500` | `20%` |
@@ -927,9 +939,9 @@ by, compounded, to, monthly, quarterly, weekly, daily, yearly
 ```
 
 ```calcmark
-compound $1000 by 5% monthly over 10 years         (by, monthly)
-compound $1000 by 5% compounded monthly over 10    (by, compounded)
-depreciate $50000 by 15% over 5 to $5000           (to)
+compound $1000 by 5% monthly over 10 years
+compound $1000 by 5% compounded monthly over 10
+depreciate $50000 by 15% over 5 to $5000
 ```
 
 Bare frequency adverbs (`monthly`, `quarterly`, `weekly`, `daily`, `yearly`) are shorthand for `compounded monthly`, `compounded quarterly`, etc.
@@ -947,15 +959,15 @@ For detailed examples of every function, including natural language syntax forms
 **Same units are preserved:**
 
 ```calcmark
-avg($100, $200, $300) -> $200.00
-sqrt($100) -> $10.00
+avg($100, $200, $300)
+sum($100, $200, $300)
 ```
 
 **Mixed units are dropped:**
 
 ```calcmark
-avg($100, €200) -> 150  (no units)
-average of $50, €100, £150 -> 100  (no units)
+avg($100, €200)
+average of $50, €100, £150
 ```
 
 ---
@@ -1088,24 +1100,24 @@ CalcMark provides `compound`, `grow`, and `depreciate` for modeling growth and d
 **Simple compound growth** -- `A = P(1+r)^t`, compounding once per year. The 3rd argument is years:
 
 ```calcmark
-compound($1000, 5%, 10)                              -> $1628.89
-compound(500 customers, 20%, 12)                     -> 4458.05 customers
+compound($1000, 5%, 10)
+compound(500 customers, 20%, 12)
 ```
 
 **Financial compounding** -- `A = P(1+r/n)^(nt)`, compounding multiple times per year. Triggered by a frequency adverb (`monthly`, `quarterly`, `weekly`, `daily`, `yearly`):
 
 ```calcmark
-compound($1000, 5%, 10, monthly)                     -> $1647.01
-compound($1000, 5%, 10, quarterly)                   -> $1643.62
-compound($1000, 5%, 24 months, monthly)              -> $1103.43
+compound($1000, 5%, 10, monthly)
+compound($1000, 5%, 10, quarterly)
+compound($1000, 5%, 24 months, monthly)
 ```
 
 **Natural language forms:**
 
 ```calcmark
-compound $1000 by 5% over 10 years
+compound $1000 by 5% over 10
 compound $1000 by 5% monthly over 10 years
-compound $1000 by 5% per month over 12 months
+compound $1000 by 5% per month over 12
 ```
 
 The frequency adverb controls how many times per year the rate is applied. Without it, the rate compounds once per year. With `monthly`, the annual rate is split into 12 applications per year.
@@ -1113,17 +1125,17 @@ The frequency adverb controls how many times per year the rate is applied. Witho
 ### Linear Growth
 
 ```calcmark
-grow($500, $100, 36)               -> $4100.00
-grow 100 by 20 over 5 months       -> 200  (NL form)
+grow($500, $100, 36)
+grow 100 by 20 over 5
 ```
 
 ### Depreciation
 
 ```calcmark
-depreciate($50000, 15%, 5)                -> $22185.27
-depreciate($50000, 15%, 20, $5000)        -> $5000.00  (salvage floor)
-depreciate $50000 by 15% over 5 years     -> (NL form)
-depreciate $50000 by 15% over 5 years to $5000
+depreciate($50000, 15%, 5)
+depreciate($50000, 15%, 20, $5000)
+depreciate $50000 by 15% over 5
+depreciate $50000 by 15% over 5 to $5000
 ```
 
 See the [User Guide: Growth Functions](/docs/user-guide/functions/#growth-functions) for the full argument reference.

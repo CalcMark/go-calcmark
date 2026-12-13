@@ -42,10 +42,23 @@ title: "Language Reference"
 ---
 ```
 
-**Errors in standalone blocks are tolerated.** Blocks that depend on frontmatter
-features (exchange rates, globals) will fail in standalone mode because doceval
-can't inject that context. These blocks display without inline results, which is
-fine for documentation that shows the frontmatter separately.
+**Every block must calculate.** `TestSiteSnippetsCalculate` (in `check_test.go`,
+run by `go test ./...`) fails when a block has an evaluation error, or when a
+line inside a block looks like a calculation but renders as prose (for example
+an inline `-> result` or `# comment` annotation). Results are shown inline on
+the site, so write bare expressions and let the site show the values.
+
+Blocks that need frontmatter (exchange rates, `fiscal_year_starts`) can carry
+it inside the block, starting with `---`. A deliberate error example is marked
+with an attribute and must actually error:
+
+````markdown
+```calcmark {expect="error"}
+5 apples + 3 oranges
+```
+````
+
+For reference text that is not runnable (type tables, grammar), use ```` ```text ````.
 
 ### `progressive`
 

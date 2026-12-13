@@ -125,32 +125,34 @@ func TestNormalizeForDisplay(t *testing.T) {
 		{"3cups to pt", "3", "cup", "1.5", "pt"},
 		{"1qt stays qt", "1", "quart", "1", "qt"},
 
-		// ========== DATA/STORAGE (Binary) ==========
-		// Bytes scaling up
-		{"1024B to KB", "1024", "bytes", "1", "KB"},
-		{"1048576B to MB", "1048576", "bytes", "1", "MB"},
-		{"1073741824B to GB", "1073741824", "bytes", "1", "GB"},
+		// ========== DATA/STORAGE (decimal SI: 1 KB = 1000 bytes) ==========
+		// KB/MB/GB/TB are decimal since data units became SI; display
+		// rescaling must agree with `in`, or 8,640,000 MB shows as 8.24 TB
+		// while `in TB` says 8.64 TB.
+		{"1000B to KB", "1000", "bytes", "1", "KB"},
+		{"1000000B to MB", "1000000", "bytes", "1", "MB"},
+		{"1000000000B to GB", "1000000000", "bytes", "1", "GB"},
 
-		// Kilobytes scaling up
-		{"1024KB to MB", "1024", "KB", "1", "MB"},
-		{"1048576KB to GB", "1048576", "KB", "1", "GB"},
+		{"1000KB to MB", "1000", "KB", "1", "MB"},
+		{"1000000KB to GB", "1000000", "KB", "1", "GB"},
 
-		// Megabytes scaling up
-		{"1024MB to GB", "1024", "MB", "1", "GB"},
-		{"1048576MB to TB", "1048576", "MB", "1", "TB"},
+		{"1000MB to GB", "1000", "MB", "1", "GB"},
+		{"1000000MB to TB", "1000000", "MB", "1", "TB"},
+		{"8640000MB to TB", "8640000", "MB", "8.64", "TB"},
 
-		// Gigabytes scaling up
-		{"1024GB to TB", "1024", "GB", "1", "TB"},
-		{"1048576GB to PB", "1048576", "GB", "1", "PB"},
+		{"1000GB to TB", "1000", "GB", "1", "TB"},
+		{"1000000GB to PB", "1000000", "GB", "1", "PB"},
 
-		// Large values with decimal
-		{"1536MB to GB", "1536", "MB", "1.5", "GB"},
-		// 23400000 GB = 23400000 / 1024 / 1024 PB ≈ 22.31 PB (rounding)
-		{"23400000GB to PB", "23400000", "GB", "22.31", "PB"},
+		{"1500MB to GB", "1500", "MB", "1.5", "GB"},
+		{"23400000GB to PB", "23400000", "GB", "23.4", "PB"},
 
-		// Small data stays as-is
 		{"500MB stays MB", "500", "MB", "500", "MB"},
 		{"100GB stays GB", "100", "GB", "100", "GB"},
+
+		// Bits are a different unit from bytes: never rescale megabits
+		// into the byte family (8000 Mb is 1 GB, not 7.81 GB).
+		{"8000Mb stays Mb", "8000", "Mb", "8000", "Mb"},
+		{"1500Kb stays Kb", "1500", "Kb", "1500", "Kb"},
 
 		// ========== POWER ==========
 		// Watts scaling up
@@ -195,7 +197,7 @@ func TestNormalizeForDisplay(t *testing.T) {
 
 		// Negative values
 		{"negative meters", "-1000", "m", "-1", "km"},
-		{"negative GB", "-1024", "GB", "-1", "TB"},
+		{"negative GB", "-1000", "GB", "-1", "TB"},
 
 		// Very small values (stay in smallest reasonable unit)
 		{"tiny meters", "0.001", "m", "1", "mm"},

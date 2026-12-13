@@ -64,7 +64,7 @@ Starting from 500 customers at 15% monthly growth, you reach ~14.3K customers af
 The natural language form reads like a sentence:
 
 ```calcmark
-compound 1000 users by 10% over 12 months
+compound 1000 users by 10% over 12
 ```
 
 Starting with 1,000 users and growing 10% per month for a year yields ~3.1K users. The NL form (`compound X by Y% over Z`) is equivalent to calling `compound(X, Y%, Z)`.
@@ -86,7 +86,7 @@ savings_plan = grow $0 by $200 over 60
 The natural language form works with custom units too:
 
 ```calcmark
-grow 100 subscribers by 50 over 52 weeks
+grow 100 subscribers by 50 over 52
 ```
 
 Starting with 100 subscribers and adding 50 per week for a year gives you 2,700 subscribers. The NL form (`grow X by Y over Z`) is equivalent to `grow(X, Y, Z)`.
@@ -108,7 +108,7 @@ A $35K car losing 20% per year is worth ~$11.5K after 5 years. Each year applies
 You can set a salvage floor with the `to` keyword. The asset will never depreciate below that value:
 
 ```calcmark
-depreciate $80000 by 25% over 10 years to $2000
+depreciate $80000 by 25% over 10 to $2000
 ```
 
 This $80K piece of equipment depreciates at 25% per year but cannot drop below $2,000. After 10 years it lands at ~$4,505 -- still above the floor. Without the floor, it would reach the same value here, but the `to` clause protects against longer time horizons.
