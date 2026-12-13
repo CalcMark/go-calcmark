@@ -214,16 +214,23 @@ func TestDataSizeBaseMixing(t *testing.T) {
 		hintParts []string // Parts expected in the detailed message
 	}{
 		{
-			name:      "GB + Mbps (binary + decimal)",
-			unit1:     "GB",
-			unit2:     "Mbps",
-			wantHint:  true,
-			hintParts: []string{"binary", "decimal", "1024", "1000"},
+			// GB and Mbps are both decimal (SI) since GB became 1000-based.
+			name:     "GB + Mbps (both decimal)",
+			unit1:    "GB",
+			unit2:    "Mbps",
+			wantHint: false,
 		},
 		{
-			name:      "MB + Gbps",
+			name:      "GiB + GB (binary + decimal)",
+			unit1:     "GiB",
+			unit2:     "GB",
+			wantHint:  true,
+			hintParts: []string{"binary", "decimal", "1024", "1000", "GiB", "GB"},
+		},
+		{
+			name:      "MB + MiB",
 			unit1:     "MB",
-			unit2:     "Gbps",
+			unit2:     "MiB",
 			wantHint:  true,
 			hintParts: []string{"binary", "decimal"},
 		},
@@ -235,7 +242,7 @@ func TestDataSizeBaseMixing(t *testing.T) {
 			hintParts: []string{"binary", "decimal"},
 		},
 		{
-			name:     "GB + MB (both binary)",
+			name:     "GB + MB (both decimal)",
 			unit1:    "GB",
 			unit2:    "MB",
 			wantHint: false,
@@ -330,11 +337,12 @@ func TestDataSizeBaseClassification(t *testing.T) {
 		{"GiB", semantic.DataSizeBaseBinary},
 		{"TiB", semantic.DataSizeBaseBinary},
 
-		// Ambiguous units treated as binary
-		{"KB", semantic.DataSizeBaseBinary},
-		{"MB", semantic.DataSizeBaseBinary},
-		{"GB", semantic.DataSizeBaseBinary},
-		{"TB", semantic.DataSizeBaseBinary},
+		// KB/MB/GB/TB are decimal (SI), like disk and network vendors use
+		{"KB", semantic.DataSizeBaseDecimal},
+		{"MB", semantic.DataSizeBaseDecimal},
+		{"GB", semantic.DataSizeBaseDecimal},
+		{"TB", semantic.DataSizeBaseDecimal},
+		{"gigabyte", semantic.DataSizeBaseDecimal},
 
 		// Decimal/network units
 		{"Kbps", semantic.DataSizeBaseDecimal},

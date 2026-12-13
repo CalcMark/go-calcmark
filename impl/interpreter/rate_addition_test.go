@@ -106,11 +106,10 @@ func TestRateSubtraction_CurrencyRatesMixedTimeUnits(t *testing.T) {
 }
 
 // Data-rate numerators (MB/s vs KB/s) cancel via DataSize category.
-// In CalcMark's DataSize registry, KB aliases to KiB and MB to MiB
-// (binary, 1024-based). So 1 MB/s + 512 KB/s = 1 MB/s + 0.5 MB/s
-// = 1.5 MB/s.
+// KB and MB are decimal (1000-based), so 1 MB/s + 500 KB/s =
+// 1 MB/s + 0.5 MB/s = 1.5 MB/s.
 func TestRateAddition_DataSizeCompatibleNumerators(t *testing.T) {
-	source := "fast = 1 MB / second\nslow = 512 KB / second\ntotal = fast + slow\n"
+	source := "fast = 1 MB / second\nslow = 500 KB / second\ntotal = fast + slow\n"
 
 	rate := evalRate(t, source)
 

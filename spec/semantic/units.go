@@ -226,12 +226,15 @@ func GetDataSizeBase(unit string) DataSizeBase {
 		"kibibit": true, "mebibit": true, "gibibit": true, "tebibit": true,
 	}
 
-	// Decimal/network units: kbit, Mbit, Gbps, Mbps, etc.
-	// These are unambiguously 1000-based (SI prefixes for networking)
+	// Decimal (SI) units: KB/MB/GB/TB bytes and kbit/Mbps-style bits.
+	// All are 1000-based, as disk and network vendors use them.
 	decimalUnits := map[string]bool{
 		"kbit": true, "mbit": true, "gbit": true, "tbit": true,
 		"bps": true, "kbps": true, "mbps": true, "gbps": true, "tbps": true,
 		"kilobit": true, "megabit": true, "gigabit": true, "terabit": true,
+		"kb": true, "mb": true, "gb": true, "tb": true, "pb": true, "eb": true,
+		"kilobyte": true, "megabyte": true, "gigabyte": true, "terabyte": true,
+		"petabyte": true, "exabyte": true,
 	}
 
 	// Base unit (bits and bytes - no prefix, no base distinction)
@@ -248,21 +251,6 @@ func GetDataSizeBase(unit string) DataSizeBase {
 	if baseUnits[lower] {
 		// Base units are compatible with both
 		return DataSizeBaseNone
-	}
-
-	// Ambiguous units: KB, MB, GB, TB, PB
-	// In this implementation, we treat KB/MB/GB/TB as binary (1024-based)
-	// to match common usage in computing contexts, but they're
-	// technically ambiguous. We classify them as binary to emit hints
-	// when mixed with explicitly decimal units like Mbps.
-	ambiguousBinaryUnits := map[string]bool{
-		"kb": true, "mb": true, "gb": true, "tb": true, "pb": true, "eb": true,
-		"kilobyte": true, "megabyte": true, "gigabyte": true, "terabyte": true,
-		"petabyte": true, "exabyte": true,
-	}
-
-	if ambiguousBinaryUnits[lower] {
-		return DataSizeBaseBinary
 	}
 
 	return DataSizeBaseNone
@@ -300,7 +288,7 @@ func checkDataSizeBaseMixing(unit1, unit2 string) (bool, string) {
 
 		return true, fmt.Sprintf(
 			"Mixing %s (binary, 1024-based) with %s (decimal, 1000-based). "+
-				"Binary units like KB/MB/GB use powers of 1024, while network units like Mbps use powers of 1000. "+
+				"Binary units like KiB/MiB/GiB use powers of 1024, while KB/MB/GB and Mbps use powers of 1000. "+
 				"This may cause unexpected results.",
 			binaryUnit, decimalUnit)
 	}

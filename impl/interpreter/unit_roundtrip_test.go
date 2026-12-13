@@ -53,11 +53,11 @@ func TestUnitRoundtrip(t *testing.T) {
 
 		// ==================== Data Size ====================
 		// Base unit: bit
-		// Note: CalcMark uses binary (1024-based) for KB/MB/GB by default
+		// KB/MB/GB are decimal (1000-based); KiB/MiB/GiB are binary
 		{"datasize", "MB", "KB", 100.0, 0.0001},
 		{"datasize", "GB", "MB", 10.0, 0.0001},
 		{"datasize", "TB", "GB", 5.0, 0.0001},
-		{"datasize", "KB", "bytes", 1024.0, 0.0001},
+		{"datasize", "KB", "bytes", 1000.0, 0.0001},
 		{"datasize", "GB", "KB", 1.0, 0.0001},
 
 		// ==================== Area ====================
@@ -158,11 +158,12 @@ func TestUnitConversionPrecision(t *testing.T) {
 		{"1 gallon to liters", "1 gallon in liters\n", 3.78541, 0.0001},
 		{"1 liter to gallons", "1 liter in gallons\n", 0.264172, 0.0001},
 
-		// Data size precision tests (binary-based KB/MB/GB)
-		{"1 MB to KB", "1 MB in KB\n", 1024.0, 0.0001},
-		{"1 GB to MB", "1 GB in MB\n", 1024.0, 0.0001},
-		{"1 TB to GB", "1 TB in GB\n", 1024.0, 0.0001},
-		{"1024 KB to MB", "1024 KB in MB\n", 1.0, 0.0001},
+		// Data size precision tests (decimal KB/MB/GB, binary KiB/MiB)
+		{"1 MB to KB", "1 MB in KB\n", 1000.0, 0.0001},
+		{"1 GB to MB", "1 GB in MB\n", 1000.0, 0.0001},
+		{"1 TB to GB", "1 TB in GB\n", 1000.0, 0.0001},
+		{"1024 KB to MB", "1024 KB in MB\n", 1.024, 0.0001},
+		{"1 MiB to KiB", "1 MiB in KiB\n", 1024.0, 0.0001},
 
 		// Temperature precision tests (offset-based)
 		{"0 C to F", "0 celsius in fahrenheit\n", 32.0, 0.0001},

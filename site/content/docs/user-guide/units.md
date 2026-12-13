@@ -11,7 +11,7 @@ CalcMark supports units across 14 categories:
 
 - **Acceleration**: standard-gravity, m/s^2, cm/s^2, ft/s^2
 - **Area**: cm², m², km², ha, in², ft², yd², mi², acre
-- **DataSize**: byte, KB, MB, GB, TB, PB (and binary: KiB, MiB, GiB, TiB)
+- **DataSize**: bit, byte, KB, MB, GB, TB, PB (decimal), KiB, MiB, GiB, TiB (binary), and Kb, Mb, Gb, Tb (bits)
 - **Energy**: J, kJ, cal, kcal, kWh
 - **Force**: newton, kilonewton, dyne, kilogram-force, pound-force, poundal
 - **Frequency**: hertz, kilohertz, megahertz, gigahertz, terahertz
@@ -27,6 +27,18 @@ CalcMark supports units across 14 categories:
 Time units (`second`, `minute`, `hour`, `day`, `week`, `month`, `year`) are used in durations and rates but are not a conversion category.
 
 Run `cm help constants` for the complete list with aliases and descriptions.
+
+#### Data Sizes {#data-sizes}
+
+KB, MB, GB, TB and PB are decimal, as disk and network vendors use them: 1 GB is 1,000 MB. KiB, MiB, GiB and TiB are binary: 1 GiB is 1,024 MiB. A capital `B` means bytes and a lowercase `b` after a capital prefix means bits, so `Mb` is a megabit and `MB` is a megabyte.
+
+```calcmark
+drive = 1 TB in GiB
+memory = 16 GiB in GB
+link = 100 Mb in MB
+```
+
+All-lowercase `kb`, `mb`, `gb` and `tb` are read as bytes, since that is how most people type them. A lone `b` is a bit and a lone `B` is a byte.
 
 #### Hyphenated Units
 
