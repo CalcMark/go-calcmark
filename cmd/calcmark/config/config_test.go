@@ -10,6 +10,7 @@ import (
 func TestLoad_DefaultsOnly(t *testing.T) {
 	// Isolate from user config
 	t.Setenv("HOME", t.TempDir())
+	t.Setenv("XDG_CONFIG_HOME", "") // isolate from the runner's XDG dir
 
 	// Reset state and load fresh
 	cfg, err := Reload()
@@ -39,6 +40,7 @@ func TestLoad_UserConfigMerge(t *testing.T) {
 	// Create temp home directory
 	tmpHome := t.TempDir()
 	t.Setenv("HOME", tmpHome)
+	t.Setenv("XDG_CONFIG_HOME", "") // isolate from the runner's XDG dir
 
 	// Create XDG config directory
 	configDir := filepath.Join(tmpHome, ".config", "calcmark")
@@ -79,6 +81,7 @@ func TestLoad_FallbackConfig(t *testing.T) {
 	// Create temp home directory
 	tmpHome := t.TempDir()
 	t.Setenv("HOME", tmpHome)
+	t.Setenv("XDG_CONFIG_HOME", "") // isolate from the runner's XDG dir
 
 	// Create fallback config (no XDG directory)
 	fallbackConfig := `[tui.theme]
@@ -104,6 +107,7 @@ func TestLoad_XDGPriorityOverFallback(t *testing.T) {
 	// Create temp home directory
 	tmpHome := t.TempDir()
 	t.Setenv("HOME", tmpHome)
+	t.Setenv("XDG_CONFIG_HOME", "") // isolate from the runner's XDG dir
 
 	// Create fallback with red
 	fallbackConfig := `[tui.theme]
@@ -142,6 +146,7 @@ func TestLoad_DeprecatedKeysWarning(t *testing.T) {
 	// Create temp home directory
 	tmpHome := t.TempDir()
 	t.Setenv("HOME", tmpHome)
+	t.Setenv("XDG_CONFIG_HOME", "") // isolate from the runner's XDG dir
 
 	// Create config with deprecated keys
 	configDir := filepath.Join(tmpHome, ".config", "calcmark")
@@ -221,6 +226,7 @@ func TestBuildStyles_EmptyOverrides(t *testing.T) {
 func TestThemeOverride_EndToEnd(t *testing.T) {
 	tmpHome := t.TempDir()
 	t.Setenv("HOME", tmpHome)
+	t.Setenv("XDG_CONFIG_HOME", "") // isolate from the runner's XDG dir
 
 	configDir := filepath.Join(tmpHome, ".config", "calcmark")
 	if err := os.MkdirAll(configDir, 0755); err != nil {
@@ -271,6 +277,7 @@ primary = "#FF00FF"
 func TestThemeOverride_PaletteDefault(t *testing.T) {
 	tmpHome := t.TempDir()
 	t.Setenv("HOME", tmpHome)
+	t.Setenv("XDG_CONFIG_HOME", "") // isolate from the runner's XDG dir
 
 	// No user config — palette defaults should be used
 	cfg, err := Reload()
@@ -294,6 +301,7 @@ func TestThemeOverride_PaletteDefault(t *testing.T) {
 func TestLoad_DefaultLocale(t *testing.T) {
 	tmpHome := t.TempDir()
 	t.Setenv("HOME", tmpHome)
+	t.Setenv("XDG_CONFIG_HOME", "") // isolate from the runner's XDG dir
 
 	cfg, err := Reload()
 	if err != nil {
@@ -308,6 +316,7 @@ func TestLoad_DefaultLocale(t *testing.T) {
 func TestLoad_LocaleFromConfig(t *testing.T) {
 	tmpHome := t.TempDir()
 	t.Setenv("HOME", tmpHome)
+	t.Setenv("XDG_CONFIG_HOME", "") // isolate from the runner's XDG dir
 
 	configDir := filepath.Join(tmpHome, ".config", "calcmark")
 	if err := os.MkdirAll(configDir, 0755); err != nil {
@@ -334,6 +343,7 @@ func TestLoad_LocaleFromConfig(t *testing.T) {
 func TestLoad_LocaleCLIOverride(t *testing.T) {
 	tmpHome := t.TempDir()
 	t.Setenv("HOME", tmpHome)
+	t.Setenv("XDG_CONFIG_HOME", "") // isolate from the runner's XDG dir
 
 	// Config file says de-DE
 	configDir := filepath.Join(tmpHome, ".config", "calcmark")
