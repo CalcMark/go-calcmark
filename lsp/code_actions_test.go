@@ -25,6 +25,11 @@ func TestExtractSuggestions(t *testing.T) {
 			[]string{"price", "premium", "priority"},
 		},
 		{
+			"bare global name suggests @globals prefix",
+			`undefined variable "goal" — did you mean "@globals.goal"?`,
+			[]string{"@globals.goal"},
+		},
+		{
 			"no suggestions",
 			`undefined variable "unknown_var"`,
 			nil,

@@ -112,6 +112,8 @@ globals:
 
 Globals support all CalcMark literal types (numbers, currencies, quantities, dates, durations, rates, booleans, percentages). Expressions like `1 + 1` are not allowed -- only literal values.
 
+Globals are not plain variables. Reference them with the `@globals.` prefix, as in `@globals.tax_rate` (see [@Directive References](#directive-references)). A bare `tax_rate` is undefined unless the document assigns it, and the error suggests the prefixed form.
+
 ### Scale {#scale}
 
 Multiply all quantity results by a factor. Applied after evaluation, before display.
@@ -163,6 +165,7 @@ tax = income * @globals.tax_rate
 |-----------|-----------|-----------------|
 | `@scale` | `scale:` defined in frontmatter | `@scale requires 'scale:' in frontmatter` |
 | `@globals.name` | `globals:` has `name` key | `undefined global 'name'; defined globals: ...` |
+| `name` (bare, no prefix) | `name` is assigned in the document | `undefined variable "name" — did you mean "@globals.name"?` when `name` is a global |
 | `@globals` (no field) | Never | Parser error: `@globals requires a field name` |
 | `@globals.a.b` | Never | Parser error: nested dots not supported |
 | `@exchange`, `@convert_to`, `@foo` | Never | `not a supported directive; use @scale or @globals.name` |
