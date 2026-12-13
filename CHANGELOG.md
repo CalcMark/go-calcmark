@@ -12,6 +12,24 @@ track every release going forward.
 
 ### Added
 
+- **An amount divided by a rate is a duration.** `cash / burn` with
+  `cash = $420k` and `burn = $31k/month` is 13.55 months, and
+  `635 miles / 65 mph` is 9.77 hours. Money or a quantity divided by a rate
+  per unit of time, of the same kind, gives how long the amount lasts, in
+  the rate's time unit. Both used to fail, which pushed people to strip
+  units with `number()` and add them back with `* 1 month`. A plain number
+  over a rate keeps its old meaning (`100 / (10/second)` is 10), and
+  `100 km / (50 km/hour)` is now 2 hours instead of the plain number 2.
+
+- **A unit after a plain number's name gets a warning.** With `n = 15`,
+  `n days`, `today + n days` and `y CLP in GBP` used to fall silently to
+  prose. They now carry a `unit_on_name` warning on the name and unit:
+  `"n days" isn't calculated because a unit after a name doesn't attach to
+  it; did you mean "n * 1 days"?`. The LSP offers the rewrite as a quick
+  fix. The warning only fires when the name holds a plain number defined
+  above and the rewritten line parses; currency codes outside the built-in
+  table count when the document's exchange rates name them.
+
 - **`--strict` for `cm` and `cm eval`.** Exits non-zero when a line looks
   like a calculation but was treated as prose (for example `x = 20 # note`),
   so scripts and agents can rely on the exit code instead of comparing

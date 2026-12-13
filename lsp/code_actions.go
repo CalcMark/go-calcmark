@@ -33,6 +33,7 @@ func (s *Server) textDocumentCodeAction(_ *glsp.Context, params *protocol.CodeAc
 var quickFixCodes = map[string]bool{
 	semantic.DiagUndefinedVariable: true,
 	implDoc.DiagHyphenatedName:     true,
+	implDoc.DiagUnitOnName:         true,
 }
 
 // quickFixes returns one "Replace with" action per suggestion in diag's

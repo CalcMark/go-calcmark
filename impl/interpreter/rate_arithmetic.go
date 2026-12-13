@@ -3,6 +3,7 @@ package interpreter
 import (
 	"fmt"
 
+	"github.com/CalcMark/go-calcmark/v2/format/display"
 	"github.com/CalcMark/go-calcmark/v2/spec/types"
 	"github.com/CalcMark/go-calcmark/v2/spec/units"
 	"github.com/shopspring/decimal"
@@ -472,4 +473,84 @@ func categoryPhrase(unit, category string) string {
 		return fmt.Sprintf("%q is a custom unit", unit)
 	}
 	return fmt.Sprintf("%q is a %s unit", unit, category)
+}
+
+// amountOverTimeRate divides an amount by a rate of the same kind per
+// unit of time, giving how long the amount lasts:
+//
+//	$420k / ($31k/month) → 13.55 months
+//	635 mi / 65 mph      → 9.77 hours
+//
+// applies is false, and the caller keeps its usual dispatch, unless the
+// left side is an amount with units (money or a quantity) and the right
+// side is a rate per unit of time (or a speed such as mph). A plain number
+// over a rate keeps its older meaning.
+func amountOverTimeRate(left, right types.Type) (result types.Type, applies bool, err error) {
+	switch left.(type) {
+	case *types.Currency, *types.Quantity:
+	default:
+		return nil, false, nil
+	}
+	rate, ok := timeRateOf(left, right)
+	if !ok {
+		return nil, false, nil
+	}
+
+	ratio, err := evalBinaryOperation(left, rateAmountValue(rate), "/")
+	if err != nil {
+		return nil, true, amountOverRateError(left, rate, err)
+	}
+	n, ok := ratio.(*types.Number)
+	if !ok {
+		return nil, true, amountOverRateError(left, rate, nil)
+	}
+	return &types.Duration{Value: n.Value, Unit: types.NormalizeTimeUnit(rate.PerUnit)}, true, nil
+}
+
+// timeRateOf returns right as a rate per unit of time. A speed quantity
+// ("65 mph") counts as its rate (65 mi/hour), unless the left side is a
+// speed too: "100 kph / 50 kph" stays a plain ratio.
+func timeRateOf(left, right types.Type) (*types.Rate, bool) {
+	var rate *types.Rate
+	switch r := right.(type) {
+	case *types.Rate:
+		rate = r
+	case *types.Quantity:
+		if lq, ok := left.(*types.Quantity); ok {
+			if _, leftIsSpeed := coerceSpeedQuantityToRate(lq); leftIsSpeed {
+				return nil, false
+			}
+		}
+		speedRate, isSpeed := coerceSpeedQuantityToRate(r)
+		if !isSpeed {
+			return nil, false
+		}
+		rate = speedRate
+	default:
+		return nil, false
+	}
+	if !types.IsValidDurationUnit(types.NormalizeTimeUnit(rate.PerUnit)) {
+		return nil, false
+	}
+	return rate, true
+}
+
+// rateAmountValue returns a rate's numerator as a value of its own kind:
+// money for "$31k/month", a quantity for "65 mi/hour".
+func rateAmountValue(rate *types.Rate) types.Type {
+	if types.IsCurrencyCode(rate.Amount.Unit) {
+		return types.NewCurrency(rate.Amount.Value, rate.Amount.Unit)
+	}
+	return rate.Amount
+}
+
+// amountOverRateError explains why an amount can't be divided by a rate.
+// A currency mismatch keeps its own message, which names both codes.
+func amountOverRateError(left types.Type, rate *types.Rate, cause error) error {
+	_, leftIsMoney := left.(*types.Currency)
+	if cause != nil && leftIsMoney && types.IsCurrencyCode(rate.Amount.Unit) {
+		return cause
+	}
+	return fmt.Errorf("can't divide %s by %s: they measure different things",
+		display.Format(left), display.Format(rate))
 }

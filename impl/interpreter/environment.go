@@ -154,6 +154,19 @@ func (e *Environment) GetExchangeRate(from, to string) (decimal.Decimal, bool) {
 	return rate, ok
 }
 
+// DeclaresCurrency reports whether any exchange rate names code, as the
+// source or the target currency.
+func (e *Environment) DeclaresCurrency(code string) bool {
+	code = strings.ToUpper(code)
+	for key := range e.exchangeRates {
+		from, to, _ := strings.Cut(key, "_")
+		if from == code || to == code {
+			return true
+		}
+	}
+	return false
+}
+
 // HasExchangeRates returns true if any exchange rates are defined.
 func (e *Environment) HasExchangeRates() bool {
 	return len(e.exchangeRates) > 0

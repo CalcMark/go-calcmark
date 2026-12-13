@@ -692,6 +692,20 @@ x = 5
 
 The word `per` always makes a rate (`100 MB per s`), and a conversion target (`in meters`) is always a unit. A variable defined further down does not change lines above it.
 
+A unit attaches to a number, not to a name. To give a plain number a unit, multiply by one of that unit. Writing the unit after the name leaves the line as prose, with a warning that shows the fix:
+
+```calcmark
+nights = 30 / 2
+stay = nights * 1 days
+checkout = today + stay
+```
+
+Here `stay` is 15 days. Written as `nights days`, the line stays prose and carries a warning:
+
+```text
+nights days    -> warning: did you mean "nights * 1 days"?
+```
+
 #### Rates
 
 ```calcmark
@@ -1037,6 +1051,7 @@ Multiplication with a rate is **commutative**: the rate stays a rate whichever s
 | `3 days * rate` | Duration | Rate | **Currency / Quantity** | Same as above |
 | `rate / 2` | Rate | Number | **Rate** | Scaling |
 | `rate / rate` | Rate | Rate | **Number** | Same-unit ratio |
+| `$1,000 / rate` | Currency / Quantity | Rate | **Duration** | How long the amount lasts at that rate |
 | `100 / rate` | Number | Rate | **Number** | Widened: the rate's amount is used, its time unit dropped |
 
 ```text
@@ -1044,7 +1059,19 @@ rate = $20/hour
 scaled  = 8 * rate                -> $160.00/h   (Rate — same as rate * 8)
 earned  = 3 days * rate           -> $1,440.00   (3 days = 72 hours, times $20/hour)
 per_day = rate * 8 hours/day      -> $160.00/day
+hours   = $1,000 / rate           -> 50 hours
 ```
+
+An amount of the same kind divided by a rate per unit of time is a duration in the rate's time unit. A speed counts as a rate:
+
+```text
+cash = $420k
+burn = $31k/month
+runway = cash / burn              -> 13.55 months
+drive  = 635 miles / 65 mph       -> 9.77 hours
+```
+
+An amount of a different kind (`5 kg / ($10/hour)`) is an error.
 
 When a duration is converted to the rate's time unit during cancellation (days into hours, a year into weeks), the result carries an informational note stating the conversion, e.g. `3 days = 72 hours (rate is per hour)`. If you meant a working day rather than a 24-hour day, write the hours explicitly: `rate * 8 hours/day * 3 days`.
 
