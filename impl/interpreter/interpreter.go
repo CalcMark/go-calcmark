@@ -207,6 +207,8 @@ func (interp *Interpreter) evalNodeUnpositioned(node ast.Node) (types.Type, erro
 		return interp.evalPreciseConversion(n)
 	case *ast.PercentageOf:
 		return interp.evalPercentageOf(n)
+	case *ast.PercentOff:
+		return interp.evalPercentOff(n)
 	case *ast.AsPercentOf:
 		return interp.evalAsPercentOf(n)
 	case *ast.FunctionCall:

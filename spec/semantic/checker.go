@@ -214,6 +214,9 @@ func (c *Checker) checkNode(node ast.Node) {
 		c.checkPercentageOf(n)
 	case *ast.AsPercentOf:
 		c.checkAsPercentOf(n)
+	case *ast.PercentOff:
+		c.checkNode(n.Percentage)
+		c.checkNode(n.Base)
 	case *ast.DirectiveRef:
 		c.checkDirectiveRef(n)
 	case *ast.MemberAccess:

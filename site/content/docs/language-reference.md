@@ -618,7 +618,10 @@ Percentages are their own type, stored as a decimal fraction internally:
 50%             -> Percentage (0.5 internally)
 8.25%           -> Percentage (0.0825 internally)
 15% of 200      -> 30  ("of" syntax)
+10% off $200    -> $180  (the price after the discount)
 ```
+
+`N% off` is the value after taking the discount, the same as `price - N%`. It works before the value (`10% off price`, `discount off price`) or after it with `*` or `-` (`price * 10% off`). On its own, or after `+` or `/`, it is an error that shows how to write it.
 
 See [Type Compatibility](#type-compatibility) for percentage widening rules.
 
@@ -794,6 +797,7 @@ Case-insensitive: `AND`, `and`, `And` all work.
 | `at...per` | Capacity | `10 TB at 2 TB per disk` | `5 disk` |
 | `% of` | Percentage of | `15% of 200` | `30` |
 | `as % of` | Ratio as percentage | `$100 as % of $500` | `20%` |
+| `% off` | Price after a discount | `10% off $200` | `$180` |
 | `from` | Date offset | `2 days from today` | *(date)* |
 
 ### Assignment
