@@ -17,6 +17,7 @@ import (
 func TestLocaleFormatter_Default(t *testing.T) {
 	tmpHome := t.TempDir()
 	t.Setenv("HOME", tmpHome)
+	t.Setenv("XDG_CONFIG_HOME", "") // isolate from the runner's XDG dir
 
 	if _, err := config.Reload(); err != nil {
 		t.Fatalf("Reload() error: %v", err)
@@ -36,6 +37,7 @@ func TestLocaleFormatter_Default(t *testing.T) {
 func TestLocaleFormatter_FromConfig(t *testing.T) {
 	tmpHome := t.TempDir()
 	t.Setenv("HOME", tmpHome)
+	t.Setenv("XDG_CONFIG_HOME", "") // isolate from the runner's XDG dir
 
 	configDir := filepath.Join(tmpHome, ".config", "calcmark")
 	if err := os.MkdirAll(configDir, 0755); err != nil {
@@ -67,6 +69,7 @@ func TestLocaleFormatter_FromConfig(t *testing.T) {
 func TestLocaleFormatter_InvalidFallsBackToEnUS(t *testing.T) {
 	tmpHome := t.TempDir()
 	t.Setenv("HOME", tmpHome)
+	t.Setenv("XDG_CONFIG_HOME", "") // isolate from the runner's XDG dir
 
 	if _, err := config.Reload(); err != nil {
 		t.Fatalf("Reload() error: %v", err)
