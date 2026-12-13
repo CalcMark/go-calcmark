@@ -157,3 +157,34 @@ func TestCodeAction_HyphenatedNameOffersUnderscoreRename(t *testing.T) {
 		t.Error("a single suggestion should be the preferred fix")
 	}
 }
+
+// "n days" with n a plain number is prose. The server warns on "n days"
+// and offers to rewrite it as "n * 1 days".
+func TestCodeAction_UnitOnPlainNameOffersMultiply(t *testing.T) {
+	s := NewServer()
+	snap := s.evaluate("n = 30 / 2\n\nn days")
+
+	var diag *protocol.Diagnostic
+	for _, d := range snap.Diagnostics {
+		if d.Code == "unit_on_name" {
+			lspDiag := toLSPDiagnostic(d)
+			diag = &lspDiag
+		}
+	}
+	if diag == nil {
+		t.Fatalf("expected unit_on_name diagnostic, got %+v", snap.Diagnostics)
+	}
+	if diag.Range.Start.Line != 2 || diag.Range.Start.Character != 0 || diag.Range.End.Character != 6 {
+		t.Errorf("range = %+v, want line 2, 0..6", diag.Range)
+	}
+
+	const uri = "file:///stay.cm"
+	actions := quickFixes(uri, *diag)
+	if len(actions) != 1 {
+		t.Fatalf("expected 1 quick fix, got %d", len(actions))
+	}
+	edits := actions[0].Edit.Changes[uri]
+	if len(edits) != 1 || edits[0].NewText != "n * 1 days" || edits[0].Range != diag.Range {
+		t.Errorf("edit = %+v, want n * 1 days over n days", edits)
+	}
+}

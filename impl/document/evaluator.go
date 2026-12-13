@@ -194,6 +194,10 @@ func (e *Evaluator) checkTextBlockForLikelyCalculations(blockID string, block *d
 			e.addHyphenatedNameWarning(blockID, block, line, i+1, lineOff, target)
 			continue
 		}
+		if pair, ok := unitOnPlainName(line, e.isPlainNumber, e.env.DeclaresCurrency); ok {
+			e.addUnitOnNameWarning(blockID, block, line, i+1, lineOff, pair)
+			continue
+		}
 		isLikely, parseErr := looksLikeFailedCalculation(line)
 		if isLikely {
 			msg, detailed := reservedKeywordDiagnostic(line)
@@ -243,6 +247,43 @@ func (e *Evaluator) addHyphenatedNameWarning(blockID string, block *document.Tex
 		Line:      line,
 		Column:    target.Column,
 		EndColumn: target.EndColumn,
+		DocLine:   line + lineOff,
+		EndLine:   line + lineOff,
+	})
+}
+
+// isPlainNumber reports whether name is a variable defined so far whose
+// value is a plain number (no unit).
+func (e *Evaluator) isPlainNumber(name string) bool {
+	v, ok := e.env.Get(name)
+	if !ok {
+		return false
+	}
+	_, isNumber := v.(*types.Number)
+	return isNumber
+}
+
+// addUnitOnNameWarning records the unit-on-name warning for one prose
+// line. line is 1-indexed within the block.
+func (e *Evaluator) addUnitOnNameWarning(blockID string, block *document.TextBlock, source string, line, lineOff int, pair UnitOnName) {
+	msg, detailed := unitOnNameMessage(pair)
+	e.diagnostics = append(e.diagnostics, BlockDiagnostic{
+		BlockID:  blockID,
+		Line:     line,
+		Severity: Warning,
+		Code:     DiagUnitOnName,
+		Message:  msg,
+		Source:   source,
+	})
+	block.AddDiagnostic(document.Diagnostic{
+		BlockID:   blockID,
+		Severity:  "warning",
+		Code:      DiagUnitOnName,
+		Message:   msg,
+		Detailed:  detailed,
+		Line:      line,
+		Column:    pair.Column,
+		EndColumn: pair.EndColumn,
 		DocLine:   line + lineOff,
 		EndLine:   line + lineOff,
 	})
