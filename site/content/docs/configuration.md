@@ -65,7 +65,7 @@ Locale affects **output formatting only** -- input syntax always uses `.` for de
 ### What Locale Changes
 
 - **Decimal separator** in numbers, quantities, and currency values
-- **Thousands grouping separator** in currency mid-range values (e.g., `$1,500.00`)
+- **Thousands grouping separator** in numbers and currency values (e.g., `5,024.97`, `$1,500.00`)
 - **Decimal within K/M/B suffixes** (e.g., `1.5M` in en-US becomes `1,5M` in de-DE)
 
 ### What Locale Does Not Change

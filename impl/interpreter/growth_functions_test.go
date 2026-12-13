@@ -471,7 +471,7 @@ func TestGrowthResultsPreserveDisplayFormat(t *testing.T) {
 		{
 			name:  "compound quantity preserves unit in formatter",
 			input: "compound(500 customers, 20%, 12)",
-			want:  "4.46K customers",
+			want:  "4,458.05 customers",
 		},
 		{
 			name:  "depreciate currency preserves symbol in formatter",

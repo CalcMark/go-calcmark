@@ -84,6 +84,18 @@ launch = deadline - 2 weeks
 2 weeks from today       -> (today + 14 days)
 ```
 
+### How Results Are Displayed {#result-display}
+
+Results show the digits you need to check them:
+
+- **Numbers below a million** are shown in full with thousands separators, to at least two decimal places and four significant figures: `5,024.97`, `16.47`, `3.142`, `0.001234`.
+- **A million and up** use a compact suffix with up to three decimals: `2.35M`, `1.235M`, `23.3T`.
+- **Very small or very large numbers** use e-notation you can type back in: `1.6e-19`, `6.022e23`.
+- **Money** is shown in full with the currency's decimal places (`$2,500,000.00`). A price below one cent keeps two significant figures: `$0.008`.
+- **Percentages** keep up to two decimals (`8.25%`, `33.33%`).
+
+`as napkin` asks for a rough figure instead, as described next.
+
 ### Napkin Math {#napkin-math}
 
 The `as napkin` modifier rounds results to 2 significant figures and normalizes units. It adds a `~` prefix to signal the result is an approximation.
