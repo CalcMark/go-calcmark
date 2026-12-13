@@ -1,6 +1,9 @@
 package document
 
 import (
+	"strings"
+	"unicode/utf8"
+
 	"github.com/CalcMark/go-calcmark/v2/spec/ast"
 	"github.com/CalcMark/go-calcmark/v2/spec/document"
 	"github.com/CalcMark/go-calcmark/v2/spec/parser"
@@ -47,7 +50,7 @@ func recordParseErrors(block *document.CalcBlock, stmts []parser.Statement, line
 			block.AddDiagnostic(d)
 			continue
 		}
-		msg := s.Err.Message
+		msg, detailed := parseErrorMessage(block.Source(), s.Err)
 		if block.IsFenced() {
 			msg += fencedParseHint
 		}
@@ -55,12 +58,31 @@ func recordParseErrors(block *document.CalcBlock, stmts []parser.Statement, line
 			Severity: "error",
 			Code:     "parse_error",
 			Message:  msg,
+			Detailed: detailed,
 			Line:     s.Err.Line,
 			Column:   s.Err.Column,
 			DocLine:  s.Err.Line + lineOff,
 		})
 	}
 	return first
+}
+
+// parseErrorMessage words a calc-block parse error the way a reader needs
+// it: the specific fix when one applies, never token names or positions.
+func parseErrorMessage(source []string, err *parser.ParseError) (msg, detailed string) {
+	if err.Line < 1 || err.Line > len(source) {
+		return err.Message, ""
+	}
+	line := source[err.Line-1]
+	trimmed := strings.TrimLeft(line, " \t")
+	// Positions in the error count from the raw line; the wording works on
+	// the trimmed text, so shift the column by the indent.
+	shifted := &parser.ParseError{
+		Message: err.Message,
+		Line:    1,
+		Column:  err.Column - utf8.RuneCountInString(line[:len(line)-len(trimmed)]),
+	}
+	return notCalculatedMessage(line, shifted)
 }
 
 // hyphenatedNameParseError replaces a generic parse error with the
