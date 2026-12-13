@@ -117,3 +117,38 @@ func TestCodeAction_NoDiagnosticNoAction(t *testing.T) {
 		}
 	}
 }
+
+// `days_in-year = …` is prose to the detector, so without a diagnostic the
+// user sees nothing. The server must warn on the name and offer a one-click
+// rename to the underscore spelling.
+func TestCodeAction_HyphenatedNameOffersUnderscoreRename(t *testing.T) {
+	s := NewServer()
+	snap := s.evaluate("days_in-year = 1 year in days")
+
+	var diag *protocol.Diagnostic
+	for _, d := range snap.Diagnostics {
+		if d.Code == "hyphenated_name" {
+			lspDiag := toLSPDiagnostic(d)
+			diag = &lspDiag
+		}
+	}
+	if diag == nil {
+		t.Fatalf("expected hyphenated_name diagnostic, got %+v", snap.Diagnostics)
+	}
+	if diag.Range.Start.Character != 0 || diag.Range.End.Character != 12 {
+		t.Errorf("range = %d..%d, want 0..12 (just the name)", diag.Range.Start.Character, diag.Range.End.Character)
+	}
+
+	const uri = "file:///year.cm"
+	actions := quickFixes(uri, *diag)
+	if len(actions) != 1 {
+		t.Fatalf("expected 1 quick fix, got %d", len(actions))
+	}
+	edits := actions[0].Edit.Changes[uri]
+	if len(edits) != 1 || edits[0].NewText != "days_in_year" || edits[0].Range != diag.Range {
+		t.Errorf("edit = %+v, want days_in_year over the name range", edits)
+	}
+	if actions[0].IsPreferred == nil || !*actions[0].IsPreferred {
+		t.Error("a single suggestion should be the preferred fix")
+	}
+}

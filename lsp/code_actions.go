@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 
+	implDoc "github.com/CalcMark/go-calcmark/v2/impl/document"
 	"github.com/CalcMark/go-calcmark/v2/spec/semantic"
 	"github.com/tliron/glsp"
 	protocol "github.com/tliron/glsp/protocol_3_16"
@@ -17,53 +18,48 @@ func (s *Server) textDocumentCodeAction(_ *glsp.Context, params *protocol.CodeAc
 	}
 
 	var actions []protocol.CodeAction
-
 	for _, diag := range params.Context.Diagnostics {
-		code := diagnosticCode(diag)
-		if code != semantic.DiagUndefinedVariable {
-			continue
-		}
-
-		// Extract suggestions from the diagnostic message.
-		// Message format: `undefined variable "foo" — did you mean "bar"?`
-		// or: `undefined variable "foo" — did you mean one of: bar, baz?`
-		suggestions := extractSuggestions(diag.Message)
-		if len(suggestions) == 0 {
-			continue
-		}
-
-		// The diagnostic range now has precise AST positions from the semantic
-		// checker, pointing exactly at the undefined identifier.
-		for _, suggestion := range suggestions {
-			title := fmt.Sprintf("Replace with '%s'", suggestion)
-			kind := protocol.CodeActionKindQuickFix
-			isPreferred := len(suggestions) == 1
-
-			edit := protocol.WorkspaceEdit{
-				Changes: map[protocol.DocumentUri][]protocol.TextEdit{
-					params.TextDocument.URI: {
-						{
-							Range:   diag.Range,
-							NewText: suggestion,
-						},
-					},
-				},
-			}
-
-			actions = append(actions, protocol.CodeAction{
-				Title:       title,
-				Kind:        &kind,
-				Diagnostics: []protocol.Diagnostic{diag},
-				IsPreferred: &isPreferred,
-				Edit:        &edit,
-			})
-		}
+		actions = append(actions, quickFixes(params.TextDocument.URI, diag)...)
 	}
 
 	if len(actions) == 0 {
 		return nil, nil
 	}
 	return actions, nil
+}
+
+// quickFixCodes are the diagnostics whose message ends in a "did you mean"
+// suggestion that can replace the diagnostic's range verbatim.
+var quickFixCodes = map[string]bool{
+	semantic.DiagUndefinedVariable: true,
+	implDoc.DiagHyphenatedName:     true,
+}
+
+// quickFixes returns one "Replace with" action per suggestion in diag's
+// message. The diagnostic range must cover exactly the text to replace.
+func quickFixes(uri protocol.DocumentUri, diag protocol.Diagnostic) []protocol.CodeAction {
+	if !quickFixCodes[diagnosticCode(diag)] {
+		return nil
+	}
+	suggestions := extractSuggestions(diag.Message)
+	actions := make([]protocol.CodeAction, 0, len(suggestions))
+	for _, suggestion := range suggestions {
+		kind := protocol.CodeActionKindQuickFix
+		isPreferred := len(suggestions) == 1
+		edit := protocol.WorkspaceEdit{
+			Changes: map[protocol.DocumentUri][]protocol.TextEdit{
+				uri: {{Range: diag.Range, NewText: suggestion}},
+			},
+		}
+		actions = append(actions, protocol.CodeAction{
+			Title:       fmt.Sprintf("Replace with '%s'", suggestion),
+			Kind:        &kind,
+			Diagnostics: []protocol.Diagnostic{diag},
+			IsPreferred: &isPreferred,
+			Edit:        &edit,
+		})
+	}
+	return actions
 }
 
 // diagnosticCode extracts the code string from an LSP diagnostic.

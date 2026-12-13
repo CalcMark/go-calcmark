@@ -48,6 +48,7 @@ $100 budget          -> MARKDOWN (trailing text)
 ### Explicit Over Implicit
 
 - Spaces NOT allowed in identifiers (`my_budget`, not `my budget`)
+- Hyphens NOT allowed in identifiers (`days_in_year`, not `days_in-year`): `-` is always minus, so `a-b` means `a - b`. The editor flags a hyphenated name and offers the underscore spelling
 - Forward references not allowed (define before use)
 - Type mismatches are errors (no silent coercion)
 - Reserved keywords cannot be variable names

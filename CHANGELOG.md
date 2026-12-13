@@ -12,6 +12,16 @@ track every release going forward.
 
 ### Added
 
+- **Hyphenated names get a clear diagnostic.** `days_in-year = 1 year in days`
+  used to fall through to prose with no message, because `-` is the minus
+  operator and the line reads as `days_in - year = …`. It now carries a
+  `hyphenated_name` diagnostic on the name: `"days_in-year" can't be a
+  variable name because "-" means minus; did you mean "days_in_year"?`.
+  It is a warning on a prose line and replaces the generic parse error
+  inside a `cm` fence. The LSP offers a quick fix that renames it to the
+  underscore spelling. Lines only get the diagnostic when the underscore
+  spelling parses, so hyphenated prose stays quiet.
+
 - **Informational notes on results.** When rate arithmetic converts a
   duration into the rate's time unit, the statement now carries an
   `info` diagnostic saying so: `$20/hour * 3 days` reports
