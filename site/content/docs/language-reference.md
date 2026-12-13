@@ -660,6 +660,21 @@ Arithmetic with matching custom units preserves the unit. Mismatched custom unit
 5 apples + 3 oranges   -> ERROR (incompatible units)
 ```
 
+#### Variables Beat Units {#variables-beat-units}
+
+A name you defined is never read as a unit. After a slash, it divides; written straight after a number, it is an error that shows the multiplication you probably meant:
+
+```calcmark
+s = 10.28
+average = 82
+(95 - average) / s    -> 1.26 (divides by s, not "per second")
+
+x = 5
+3x + 5                -> ERROR: x is a variable, so 3x is ambiguous: write 3 * x to multiply
+```
+
+The word `per` always makes a rate (`100 MB per s`), and a conversion target (`in meters`) is always a unit. A variable defined further down does not change lines above it.
+
 #### Rates
 
 ```calcmark

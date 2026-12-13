@@ -2,6 +2,7 @@ package document
 
 import (
 	"fmt"
+	"slices"
 
 	"github.com/CalcMark/go-calcmark/v2/spec/types"
 	"github.com/google/uuid"
@@ -323,16 +324,14 @@ func (d *Document) rebuildDependencies() error {
 		if calcBlock, ok := node.Block.(*CalcBlock); ok {
 			// For each dependency of this block
 			for _, depVar := range calcBlock.Dependencies() {
-				// Find the block that defines this variable
 				if _, exists := envVars[depVar]; exists {
-					// Add this block to the dependents list of that variable
 					d.varToBlocks[depVar] = append(d.varToBlocks[depVar], node.ID)
-
-					// Also track reverse: this block depends on definingBlockID
-					// (useful for topological sort later)
-				} else {
-					// Variable not yet defined - top-down error
-					// (semantic checker should catch this)
+				}
+			}
+			// A unit symbol naming an earlier variable reads that variable.
+			for _, depVar := range calcBlock.UnitNameRefs() {
+				if _, exists := envVars[depVar]; exists && !slices.Contains(calcBlock.Dependencies(), depVar) {
+					d.varToBlocks[depVar] = append(d.varToBlocks[depVar], node.ID)
 				}
 			}
 

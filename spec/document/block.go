@@ -61,6 +61,7 @@ type CalcBlock struct {
 	results        []types.Type // All statement results (for inline display)
 	variables      []string     // Variables defined in this block
 	dependencies   []string     // Variables referenced from other blocks
+	unitNameRefs   []string     // Unit symbols that read a variable when one has that name ("20 / s", "3x")
 	err            error        // Evaluation error (legacy, prefer diagnostics)
 	diagnostics    []Diagnostic // Structured errors with position info
 	scaleExempt    []bool       // Per-statement: true if statement references @scale
@@ -159,6 +160,19 @@ func (cb *CalcBlock) Dependencies() []string {
 // SetDependencies sets the dependencies.
 func (cb *CalcBlock) SetDependencies(deps []string) {
 	cb.dependencies = deps
+}
+
+// UnitNameRefs returns the unit symbols in this block that the interpreter
+// reads as a variable when a variable with that name exists. They are not
+// Dependencies (most never name a variable) but link the dependency graph
+// when an earlier block defines one.
+func (cb *CalcBlock) UnitNameRefs() []string {
+	return cb.unitNameRefs
+}
+
+// SetUnitNameRefs sets the unit symbols that may name a variable.
+func (cb *CalcBlock) SetUnitNameRefs(names []string) {
+	cb.unitNameRefs = names
 }
 
 // Error returns any evaluation error.

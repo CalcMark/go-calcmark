@@ -121,6 +121,7 @@ func (p *RecursiveDescentParser) parseMultiplicative() (ast.Node, error) {
 			left = &ast.RateLiteral{
 				Amount:     left,
 				PerUnit:    timeUnit,
+				ViaPer:     true,
 				SourceText: "",
 				Range:      p.spanFromNode(left),
 			}
