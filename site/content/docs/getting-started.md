@@ -71,7 +71,7 @@ The editor includes **autosuggest** that helps you discover functions and units 
 
 <img src="/images/feature-autocomplete.gif" alt="CalcMark autocomplete popup showing function and NL suggestions" width="600">
 
-Every function has both a traditional `fn(args)` form and a natural language form. The autocomplete shows both -- select the function name for `compound(...)` syntax, or the NL row for `compound $1000 by 5% over 10 years`:
+Every function has both a traditional `fn(args)` form and a natural language form. The autocomplete shows both -- select the function name for `compound(...)` syntax, or the NL row for `compound $1000 by 5% over 10`:
 
 <img src="/images/feature-growth-autocomplete.gif" alt="CalcMark autocomplete showing growth function NL completion" width="600">
 

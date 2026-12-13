@@ -67,24 +67,24 @@ compound($1000, 5%, 10 years, monthly)
 compound($1000, 5%, 10 years, quarterly)
 
 # Compound growth - natural language
-compound $1000 by 5% over 10 years
+compound $1000 by 5% over 10
 compound $1000 by 5% monthly over 10 years
-compound $1000 by 5% per month over 12 months
+compound $1000 by 5% per month over 12
 
 # Linear growth - functional
 grow($500, $100, 36)
 grow(100, 20, 5)
 
 # Linear growth - natural language
-grow 100 by 20 over 5 months
+grow 100 by 20 over 5
 
 # Depreciation - functional
 depreciate($50000, 15%, 5)
 depreciate($50000, 15%, 20, $5000)
 
 # Depreciation - natural language
-depreciate $50000 by 15% over 5 years
-depreciate $50000 by 15% over 5 years to $5000
+depreciate $50000 by 15% over 5
+depreciate $50000 by 15% over 5 to $5000
 ```
 
 ## Functions with Expressions

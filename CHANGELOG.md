@@ -12,6 +12,53 @@ track every release going forward.
 
 ### Added
 
+- **`--strict` for `cm` and `cm eval`.** Exits non-zero when a line looks
+  like a calculation but was treated as prose (for example `x = 20 # note`),
+  so scripts and agents can rely on the exit code instead of comparing
+  output shapes.
+- **Prose-fallback warnings in JSON.** `--format json` now includes the
+  `diagnostics` of text blocks, so `LIKELY_CALCULATION` and
+  `hyphenated_name` warnings reach tools. They were computed before but
+  dropped by the JSON formatter.
+- **Docs snippets are tested.** Every ```calcmark block on calcmark.org must
+  evaluate without errors and without lines silently becoming prose
+  (`cmd/doceval` `TestSiteSnippetsCalculate`). Deliberate error examples are
+  marked ```calcmark {expect="error"}. Pages also get `/llms.txt`.
+
+### Changed
+
+- **Multiplication with a rate is commutative (breaking).** `8 * rate`
+  now scales the rate (`$160.00/h`) exactly like `rate * 8`, and
+  `3 days * rate` cancels like `rate * 3 days`. Previously a rate on the
+  right of `*` was silently "widened" to its bare amount, so
+  `8 * $20/hour * 3 days` failed with "cannot multiply quantity by
+  duration". Widening now applies only to a rate on the right of `/`
+  (`100 / (10/second)` → `10`). Documents that relied on
+  `3 * (2 posts/week)` evaluating to `6 posts` now get `6 posts/week`;
+  use `over` to accumulate a rate into an amount.
+- **`over` on an amount explains itself.** `weekly over 1 year` with a
+  currency `weekly` now says `cannot accumulate currency ($480.00) over
+  1 year: it is not a rate. Make it a rate first, e.g. "... per week"`
+  instead of leaking a Go type name.
+- **`Convert(Mode: Embedded)` evaluates the host document as one unit.**
+  Each ```` ```cm ```` fence used to be evaluated in isolation, so a
+  variable from one fence was undefined in the next and `{{var}}` in
+  prose never resolved. Rendering now goes through `NewDocumentEmbedded`
+  (the API cmw already uses), which is also what lets a named table in
+  the markdown feed the fences below it.
+
+### Fixed
+
+- **`depreciate … over 5 to $5000` parses.** With a plain period count, the
+  salvage clause's `to` was read as a unit of the count.
+- **`as precise` on plain numbers.** `5024.97 as precise` showed `5.03K`;
+  it now shows `5,024.97`, as documented.
+- **Docs.** About 80 doc snippets errored or rendered as prose (inline
+  `->` and `#` annotations, growth functions with `over 10 years`,
+  fiscal examples without `fiscal_year_starts`, reassigned variables).
+  The type table, `sqrt` unit claims, error-output description and the
+  Agents page were wrong and are corrected.
+
 - **Hyphenated names get a clear diagnostic.** `days_in-year = 1 year in days`
   used to fall through to prose with no message, because `-` is the minus
   operator and the line reads as `days_in - year = …`. It now carries a
@@ -50,30 +97,6 @@ track every release going forward.
   array whose length does not match the rows it is interpolated into.
 - `sum(x)` with a single argument now parses (it may be an array); the
   scalar form's 2-argument minimum is enforced at evaluation time.
-
-### Changed
-
-- **Multiplication with a rate is commutative (breaking).** `8 * rate`
-  now scales the rate (`$160.00/h`) exactly like `rate * 8`, and
-  `3 days * rate` cancels like `rate * 3 days`. Previously a rate on the
-  right of `*` was silently "widened" to its bare amount, so
-  `8 * $20/hour * 3 days` failed with "cannot multiply quantity by
-  duration". Widening now applies only to a rate on the right of `/`
-  (`100 / (10/second)` → `10`). Documents that relied on
-  `3 * (2 posts/week)` evaluating to `6 posts` now get `6 posts/week`;
-  use `over` to accumulate a rate into an amount.
-- **`over` on an amount explains itself.** `weekly over 1 year` with a
-  currency `weekly` now says `cannot accumulate currency ($480.00) over
-  1 year: it is not a rate. Make it a rate first, e.g. "... per week"`
-  instead of leaking a Go type name.
-- **`Convert(Mode: Embedded)` evaluates the host document as one unit.**
-  Each ```` ```cm ```` fence used to be evaluated in isolation, so a
-  variable from one fence was undefined in the next and `{{var}}` in
-  prose never resolved. Rendering now goes through `NewDocumentEmbedded`
-  (the API cmw already uses), which is also what lets a named table in
-  the markdown feed the fences below it.
-
-### Fixed
 
 - **A line that does not parse no longer blanks its whole block.** A
   half-typed line such as `100 /` used to fail the parse of the entire

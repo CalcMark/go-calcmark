@@ -1,0 +1,39 @@
+# CalcMark
+
+> CalcMark is a plain-text language that mixes Markdown prose with live calculations: units, currencies, dates, rates and percentages. Each line is either a calculation or Markdown. The `cm` CLI evaluates documents and prints JSON with `--format json`. calcmark.app is the web editor.
+
+Rules an agent must follow, because breaking them gives a missing or wrong result with no error:
+
+- A line that does not parse as a calculation silently becomes Markdown prose. There is no comment syntax: `x = 20 # note` is prose.
+- Evaluate with `cm --format json --strict`. `--strict` exits non-zero when a line looks like a calculation but became prose. Check every intended line appears in a `results` array.
+- Names are one word (`monthly_cost`, not `monthly cost` or `monthly-cost`). Variables cannot be reassigned. Multiply with `*` only.
+- Read numbers from `numeric_value` and `unit`. The display `value` is rounded and may rescale units (`5024.97` shows `5.03K`; add `as precise` for the full value).
+- Data sizes are binary (`1 GB in MB` is `1,024 MB`). A cup is 240 mL. A rate times a number stays a rate (`$389/month * 12` is `$4,668.00/month`; use `$389/month over 1 year` for a total).
+- Growth functions take a period count, not a duration: `compound $1000 by 5% over 10`.
+- Adding two different currencies is an error; convert one side with `in` using an `exchange` rate in frontmatter.
+
+Each page below is also available as Markdown source at https://raw.githubusercontent.com/CalcMark/go-calcmark/main/site/content/<path>.md
+
+## Docs
+
+- [Agents](https://calcmark.org/docs/agent-integration/): CLI usage, JSON output, exit codes, and the rules that trip agents. Source: docs/agent-integration.md
+- [Getting started](https://calcmark.org/docs/getting-started/): first document. Source: docs/getting-started.md
+- [Language reference](https://calcmark.org/docs/language-reference/): grammar, types, operators, precedence, diagnostics. Source: docs/language-reference.md
+- [Functions and natural language syntax](https://calcmark.org/docs/user-guide/functions/): every function with its natural language form. Source: docs/user-guide/functions.md
+- [Units and measurement](https://calcmark.org/docs/user-guide/units/): built-in and custom units, conversion. Source: docs/user-guide/units.md
+- [Currency and exchange rates](https://calcmark.org/docs/user-guide/currency/): currency symbols, codes, `exchange` frontmatter. Source: docs/user-guide/currency.md
+- [Dates and time](https://calcmark.org/docs/user-guide/dates/): date literals, durations, quarters, fiscal years. Source: docs/user-guide/dates.md
+- [Formatting and display](https://calcmark.org/docs/user-guide/formatting/): rates, napkin math, `as precise`, multiplier suffixes. Source: docs/user-guide/formatting.md
+- [Frontmatter directives](https://calcmark.org/docs/user-guide/frontmatter/): `globals`, `exchange`, `scale`, `convert_to`, `measurement`, fiscal settings. Source: docs/user-guide/frontmatter.md
+- [Named tables and arrays](https://calcmark.org/docs/user-guide/tables/): Markdown tables as data. Source: docs/user-guide/tables.md
+- [CLI reference](https://calcmark.org/docs/cli-reference/): `cm eval`, `cm convert`, `cm help`. Source: docs/cli-reference.md
+
+## Examples
+
+- [Worked examples](https://calcmark.org/docs/examples/): complete documents for budgets, capacity planning, recipes and more. Source: docs/examples/_index.md
+- [Thinking in CalcMark](https://calcmark.org/guides/thinking-in-calcmark/): how to structure a document. Source: guides/thinking-in-calcmark/_index.md
+
+## Optional
+
+- [Agent skill](https://github.com/CalcMark/agent-skill): installable cheat sheet for Claude Code, Cursor, Copilot CLI and Gemini CLI
+- [Source code](https://github.com/CalcMark/go-calcmark)

@@ -4,9 +4,20 @@ summary: "Use CalcMark as a calculation engine from scripts, AI agents, and pipe
 weight: 36
 ---
 
-CalcMark works as a command-line calculation engine. Pipe expressions in, get structured JSON out. No server, no SDK — just stdin/stdout.
+CalcMark works as a command-line calculation engine. Pipe a document in, get structured JSON out. No server, no SDK: just stdin and stdout.
 
 {{< repo-file path="site/content/docs/agent-integration.md" text="View source on GitHub" >}}
+
+## Read This First
+
+CalcMark is line-oriented. Each line is either a **calculation** or **Markdown prose**, and a line that does not parse as a calculation becomes prose. That is the main way agents go wrong: the document still evaluates, nothing errors, and the line you meant as a calculation has no result.
+
+Every agent workflow should therefore:
+
+1. Write calculation lines with nothing else on them. CalcMark has **no comment syntax**: `x = 20 # note` is prose, not a calculation.
+2. Evaluate with `--format json --strict`. `--strict` exits non-zero when a line looks like a calculation but was treated as prose.
+3. Check that every line you meant as a calculation appears in a `results` array, and read numbers from `numeric_value` and `unit`, not from the display `value`.
+4. When unsure what a construct does, run it. `cm` is the source of truth; these docs are checked against it, but your memory of them is not.
 
 ## Installation
 
@@ -16,7 +27,7 @@ Check if `cm` is available:
 cm version
 ```
 
-If not found, install it:
+If not found, install it. Always ask the user before installing software.
 
 **macOS / Linux (Homebrew):**
 
@@ -37,39 +48,49 @@ OS=$(uname -s | tr '[:upper:]' '[:lower:]')
 curl -sL "https://github.com/CalcMark/go-calcmark/releases/latest/download/calcmark_${OS}_${ARCH}.tar.gz" | tar xz -C /usr/local/bin cm
 ```
 
-Always ask the user before installing software.
-
 ## Quick Start
 
 ```bash
-echo "price = $100\ntax = price * 0.08\ntotal = price + tax" | cm --format json
+printf 'price = $100\ntax = price * 0.08\ntotal = price + tax\n' | cm --format json --strict
 ```
 
-Every result includes the display value, numeric value, type, and unit -- everything a program needs to use the result downstream.
+Use `printf`, not `echo`: bash's `echo` does not turn `\n` into a newline, so the whole input arrives as one line.
 
-## Input
-
-Send CalcMark expressions to stdin. Use `\n` to separate lines:
+For longer documents, use a quoted heredoc so the shell leaves `$` alone:
 
 ```bash
-echo "a = 1 + 1\nb = a * 2" | cm --format json
-```
-
-For longer documents, use a heredoc:
-
-```bash
-cm --format json <<'EOF'
+cm --format json --strict <<'CM'
 distance = 42.195 km
 time = 3.5 hours
 pace = time / distance
-EOF
+CM
 ```
 
 Or evaluate a file:
 
 ```bash
-cm eval budget.cm --format json
+cm eval budget.cm --format json --strict
 ```
+
+## Rules That Trip Agents
+
+Each of these produces a wrong or missing result without an obvious error. They are the reason to always evaluate and check.
+
+| Rule | Example | What happens |
+|------|---------|--------------|
+| No comments | `x = 20 # note` | Whole line becomes prose |
+| No trailing words | `$100 budget` | Error, not a currency |
+| Names are one word | `monthly cost = 4`, `monthly-cost = 4` | Prose. The hyphenated form gets a warning; the spaced form currently does not. Use `monthly_cost` |
+| No implicit or `x` multiplication | `3 x 4`, `2(3)` | Parse error or prose. Use `*` |
+| Variables are immutable | `x = 1` then `x = 2` | Error: cannot reassign |
+| Whitespace around `/` matters | `1/3` vs `1 / 3` | Exact fraction vs decimal `0.3333` |
+| Unary minus applies before `^` | `-3^2` | `9` today, not `-9`. Write `-(3^2)` for `-9` |
+| Data sizes are binary | `1 GB in MB` | `1,024 MB` |
+| Cups are 240 mL | `1 cup in mL` | `240 mL` |
+| A rate times a number is still a rate | `$389/month * 12` | `$4,668.00/month`. Use `$389/month over 1 year` for a total |
+| Like divided by like is an error | `$300 / $100` | Error. Use `number($300) / number($100)` |
+| Display values are rounded and rescaled | `5024.97` shows `5.03K`; `2 cups` scaled by 2 shows `1 qt` | Read `numeric_value`, or add `as precise` |
+| Growth-function periods are counts | `compound $1000 by 5% over 10 years` | Error. Write `over 10` |
 
 ## Essential Syntax
 
@@ -89,19 +110,25 @@ distance in miles
 weight = 5 kg in pounds
 ```
 
-Use front-matter to bulk covert all, or some, types of units:
+Use frontmatter to convert all, or some, categories of units:
 
 ```calcmark
 ---
 convert_to:
-  system: si # or imperial
-  unit_categories: [Custom, Mass, Volume] # won't convert Temperatures, Length, etc.
+  system: si
+  unit_categories: [Mass, Volume]
 ---
+flour = 2 cups
+weight = 5 pounds
 ```
+
+`system` is `si` or `imperial`. `unit_categories` limits conversion to the listed categories.
 
 ### Currency
 
 Supported symbols: `$` (USD), `€` (EUR), `£` (GBP), `¥` (JPY). Any 3-letter ISO code works as a postfix: `100 CHF`, `50 CAD`.
+
+Adding two different currencies is an error unless the document has an exchange rate (see [Frontmatter](#frontmatter)).
 
 ### Percentages
 
@@ -111,7 +138,7 @@ discounted = $250 - 20%
 15% of $2000
 ```
 
-When added/subtracted with another type, percentages widen: `$100 + 15%` = `$115.00`.
+When added to or subtracted from another type, percentages widen: `$100 + 15%` is `$115.00`.
 
 ### Fractions
 
@@ -125,16 +152,12 @@ bolt = 5/8 inch
 pipe = 11 3/8 inch
 ```
 
-Fractions stay exact through arithmetic: `1/3 + 1/3 + 1/3` equals exactly `1`, not `0.999999...`. Mixed numbers like `11 3/8` are supported.
-
-Fractions work as scalar multipliers with any type: `1/3 * $200` gives `$66.67`.
-
-**Whitespace matters:** `1/3` (no spaces) is a fraction literal. `1 / 3` (spaces) is division and produces a decimal.
+Fractions stay exact through arithmetic: `1/3 + 1/3 + 1/3` is exactly `1`. `1 / 3` (with spaces) is division and produces a decimal.
 
 ### Dates and Durations
 
 ```calcmark
-deadline = Jan 15 2025
+deadline = Jan 15 2027
 remaining = deadline - today
 launch = today + 90 days
 2 weeks from today
@@ -148,7 +171,7 @@ cost = $50/hour
 throughput = 1000 req/s
 ```
 
-Rate accumulation with `over`:
+Accumulate a rate over a duration with `over`:
 
 ```calcmark
 monthly_cost = $50/hour over 30 days
@@ -163,46 +186,47 @@ servers = 50000 req/s at 2000 req/s per server with 25% buffer
 
 ### Named Tables
 
-A markdown table preceded by `<!-- table: name (col1, col2) -->` is data. Columns are arrays; arithmetic is row-wise; `sum`/`avg`/`min`/`max`/`count` reduce them; `{{array_var}}` inside a table row shows that row's value.
+A Markdown table preceded by `<!-- table: name (col1, col2) -->` is data. Columns are arrays; arithmetic is row-wise; `sum`/`avg`/`min`/`max`/`count` reduce them; `{{array_var}}` inside a table row shows that row's value.
 
-```
+```text
 <!-- table: rates (role, rate, hc) -->
 | Role   | Rate | HC |
 |--------|------|----|
 | Senior | $250 | 2  |
 | Junior | $150 | 5  |
 
-line_costs = rates.rate * rates.hc    # [$500.00, $750.00]
-total = sum(line_costs)               # $1,250.00
+line_costs = rates.rate * rates.hc
+total = sum(line_costs)
 ```
 
-### Napkin Math
+`line_costs` evaluates to `[$500.00, $750.00]` and `total` to `$1,250.00`.
 
-Round to 2 significant figures with magnitude suffix:
+### Napkin Math and Precision
+
+`as napkin` rounds to 2 significant figures; `as precise` shows the full value with no rounding or K/M suffix:
 
 ```calcmark
 1234567 as napkin
+5024.97 as precise
 ```
-
-Result: `~1.2M`
 
 ### Multiplier Suffixes
 
 ```calcmark
-10K              -> 10,000
-5M               -> 5,000,000
-2B               -> 2,000,000,000
-1.5T             -> 1,500,000,000,000
+10K
+5M
+2B
+1.5T
 ```
 
 ## Functions
 
-Prefer the natural language (NL) form where available:
+Prefer the natural language (NL) form where available. Growth-function periods are plain counts, not durations.
 
 | Function | NL Form | Example |
 |----------|---------|---------|
-| `compound(p, r, t)` | `compound P by R over T` | `compound $10000 by 7% over 30 years` |
-| `depreciate(v, r, t)` | `depreciate V by R over T` | `depreciate $50000 by 15% over 5 years` |
+| `compound(p, r, n)` | `compound P by R over N` | `compound $10000 by 7% over 30` |
+| `depreciate(v, r, n, floor?)` | `depreciate V by R over N [to F]` | `depreciate $50000 by 15% over 5 to $5000` |
 | `grow(start, step, n)` | `grow S by X over N` | `grow $500 by $100 over 36` |
 | `accumulate(r, t)` | `rate over duration` | `1000 req/s over 1 day` |
 | `capacity(d, c, u, b)` | `demand at cap per unit` | `50000 req/s at 2000 req/s per server with 25% buffer` |
@@ -212,14 +236,30 @@ Prefer the natural language (NL) form where available:
 | `transfer_time(s, scope, net)` | `transfer X across Y Z` | `transfer 500 KB across regional gigabit` |
 | `avg(a, b, c)` | `average of a, b, c` | `average of $100, $200, $300` |
 | `sum(a, b, c)` | `sum of a, b, c` | `sum of $50, $75, $100` |
-| `sqrt(x)` | `square root of x` | `square root of 144` |
-| `number(x)` | | `number($100)` → `100` (strips unit) |
+| `sqrt(x)` | `square root of x` | `square root of 144` (plain numbers only) |
+| `number(x)` | | `number($100)` is `100` (strips the unit) |
+
+Every NL example above is a valid line:
+
+```calcmark
+compound $10000 by 7% over 30
+depreciate $50000 by 15% over 5 to $5000
+grow $500 by $100 over 36
+1000 req/s over 1 day
+1200 req/s per minute
+read 100 MB from ssd
+compress 1 GB using gzip
+transfer 500 KB across regional gigabit
+average of $100, $200, $300
+sum of $50, $75, $100
+square root of 144
+```
 
 Run `cm help functions` for the complete list with signatures.
 
 ### Smart Type Handling
 
-CalcMark automatically handles many type combinations without `number()`:
+CalcMark handles many type combinations without `number()`:
 
 ```calcmark
 monthly_users = 2500 customers
@@ -227,69 +267,60 @@ price = $49
 revenue = price * monthly_users
 ```
 
-Result: `$122,500.00` -- currency * quantity gives currency, dropping the custom unit.
+`revenue` is `$122,500.00`: currency times a custom-unit quantity gives currency.
 
-More examples:
-- `$100 + 15%` → `$115.00` (percentage widening)
-- `€4500 in USD` → converts using frontmatter exchange rates
-- `$450 * servers` → currency, where `servers` is a quantity from capacity planning
-
-Use `number()` only when you need a dimensionless value, such as dividing two currencies for a ratio: `number(ltv) / number(cac)`.
+Use `number()` when you need a dimensionless ratio of two values of the same kind, such as `number(ltv) / number(cac)`. Only do this when both sides are in the same unit; `number()` drops the unit without converting it.
 
 ## Frontmatter
 
-Documents can start with YAML frontmatter for configuration:
-
-```yaml
----
-title: Budget Analysis
-locale: en-US
-globals:
-  tax_rate: 0.32
-  headcount: 12
-exchange:
-  USD_EUR: 0.92
-  EUR_USD: 1.09
----
-```
-
-Reference globals with `@globals.name`:
+Documents can start with YAML frontmatter. CalcMark reads `exchange`, `globals`, `scale`, `convert_to`, `measurement`, `fiscal_year_starts` and `calendar_year_offset`; other keys such as `title` pass through untouched.
 
 ```calcmark
 ---
+title: Budget Analysis
 globals:
   headcount: 15
+exchange:
+  EUR_USD: 1.09
 ---
 salary = $120000
 team_cost = salary * @globals.headcount
+budget = €4500
+budget_usd = budget in USD
 ```
 
-An agent can research current exchange rates and insert them into frontmatter for accurate multi-currency documents.
+Reference globals with `@globals.name`. An exchange key `EUR_USD: 1.09` means 1 EUR = 1.09 USD. An agent can look up current rates and write them here, but should tell the user the rate and its date.
 
-Run `cm help frontmatter` for all directives including `scale` and `convert_to`.
-
-Scaling is handy for things like scaling recipes:
+Scaling is handy for recipes:
 
 ```calcmark
 ---
 scale:
-  factor: 2 # double a recipe
-  unit_categories: [Volume, Mass] # don't double the oven temperature!
+  factor: 2
+  unit_categories: [Volume, Mass]
 ---
+flour = 2 cups
+oven = 180 celsius
 ```
+
+`factor: 2` doubles the recipe. Listing only `Volume` and `Mass` keeps the oven temperature unscaled. Note that the display rescales units: 4 cups shows as `1 qt`.
+
+Run `cm help frontmatter` for all directives.
 
 ## Template Interpolation
 
-Embed calculated values in prose with `{{variable_name}}`:
+Embed calculated values in prose with `{{variable_name}}`. The variable can be defined later in the document:
 
 ```calcmark
+The project costs {{total}} and requires {{servers}} app servers.
+
 total = $1500
 servers = 50000 req/s at 2000 req/s per server with 25% buffer
-
-The project costs {{total}} and requires {{servers}} app servers.
 ```
 
-When combined with `cm convert --to=html`, this produces readable reports with inline results.
+Interpolation is the only way to put a value inside a sentence. A calculation written inside prose, such as ``We need `larks = 3 mascots` today``, is just text.
+
+When combined with `cm convert --to=html`, this produces readable reports with inline results, and the numbers in the prose can never drift from the calculations.
 
 ## JSON Response Structure
 
@@ -334,9 +365,10 @@ The response is an array of **blocks**. Each block is either `"calculation"` or 
 | Field | Always present | Description |
 |-------|---------------|-------------|
 | `source` | yes | The original CalcMark expression |
-| `value` | yes | Display-formatted result (locale-aware) |
-| `type` | yes | CalcMark type: `number`, `currency`, `quantity`, `fraction`, `duration`, `rate`, `date`, `boolean` |
-| `numeric_value` | yes | Machine-readable number (always uses `.` decimal, no formatting) |
+| `value` | on success | Display-formatted result (locale-aware, rounded, may rescale units) |
+| `type` | on success | CalcMark type: `number`, `currency`, `quantity`, `fraction`, `duration`, `rate`, `date`, `boolean`, `array` |
+| `numeric_value` | on success | Machine-readable number (always `.` decimal, no rounding) |
+| `error` | on failure | The error for this line |
 | `variable` | when assigned | Variable name if this was an assignment (`x = ...`) |
 | `unit` | when typed | Unit identifier: `USD`, `km`, `second`, `pint`, etc. |
 | `numerator` | for fractions | Exact numerator after GCD reduction (e.g., `25` for `12 1/2`) |
@@ -347,11 +379,32 @@ The response is an array of **blocks**. Each block is either `"calculation"` or 
 
 Use `type` for dispatch, `numeric_value` + `unit` for computation, and `value` for display.
 
-Array results (a named-table column or row-wise arithmetic on one) have `"type": "array"`, a display `value` like `[$500.00, $750.00]`, and an `elements` list where each entry is shaped like a scalar result (`type`, `value`, `numeric_value`, `unit`). Text cells appear as `"type": "text"`.
+Array results (a named-table column or row-wise arithmetic on one) have `"type": "array"`, a display `value` like `[$500.00, $750.00]`, and an `elements` list where each entry is shaped like a scalar result.
+
+### Diagnostics
+
+Calculation blocks carry a `diagnostics` list for errors. Text blocks carry one for **warnings**: a `LIKELY_CALCULATION` warning means the line looked like a calculation but did not parse, so it was rendered as prose. A hyphenated name such as `monthly-cost = 4` gets its own warning.
+
+```json
+{
+  "type": "text",
+  "source": ["x = 20 # note"],
+  "diagnostics": [
+    {
+      "severity": "warning",
+      "code": "LIKELY_CALCULATION",
+      "message": "line looks like an assignment: Inline octothorpe (#) is not supported in a calculation ...",
+      "line": 1
+    }
+  ]
+}
+```
+
+`line` in a diagnostic counts from the start of its block.
 
 #### Fraction results
 
-Fraction results include `numerator` and `denominator` for exact rational reconstruction. The `numeric_value` is a decimal approximation for convenience. Example for `flour = 1/2 pint`:
+Fraction results include `numerator` and `denominator` for exact rational reconstruction. The `numeric_value` is a decimal approximation. Example for `flour = 1/2 pint`:
 
 ```json
 {
@@ -366,14 +419,32 @@ Fraction results include `numerator` and `denominator` for exact rational recons
 }
 ```
 
-Note: `value` is the display-formatted string (may auto-convert units for readability), while `numeric_value`, `numerator`, `denominator`, and `unit` reflect the exact computed value in the original unit.
+`value` is the display string (here rescaled from pints to cups), while `numeric_value`, `numerator`, `denominator`, and `unit` reflect the exact computed value in the original unit.
+
+## Errors and Exit Codes
+
+| Situation | stdout (`--format json`) | stderr | Exit code |
+|-----------|--------------------------|--------|-----------|
+| Clean document | Full JSON | nothing | 0 |
+| A line fails (undefined variable, type error, reassignment) | Full JSON; the line has an `error` field and its block has `diagnostics` | `Error: evaluation error: partial evaluation ...` | 1 |
+| A line fell back to prose, no `--strict` | Full JSON with a `LIKELY_CALCULATION` warning | nothing | 0 |
+| A line fell back to prose, with `--strict` | Full JSON with the warning | `Error: strict: N line(s) not calculated ...` | 1 |
+| Input could not be read or parsed at all | `{"error": {"type": ..., "message": ...}}` | the same message | 1 |
+
+stdout is valid JSON in every case, so parse it before deciding what went wrong:
+
+```bash
+cm eval file.cm --format json --strict > result.json
+status=$?
+# result.json is valid JSON even when status is 1; look for "error" fields and diagnostics
+```
 
 ## Output Formats
 
 | Flag | Use case |
 |------|----------|
 | `--format json` | Structured data for programs and agents |
-| `--format text` | Human-readable plain text |
+| `--format text` | Human-readable plain text (the default) |
 | `cm convert --to=html` | HTML document with rendered Markdown and results |
 | `cm convert --to=md` | Markdown with results inline |
 
@@ -383,104 +454,7 @@ Convert to a file with `-o`:
 cm convert report.cm --to=html -o report.html
 ```
 
-## Error Handling
-
-Undefined variables and type errors produce a non-zero exit code and an error message on stderr:
-
-```bash
-echo "x = unknown + 1" | cm --format json
-# Exit code 1
-# stderr: evaluation error: undefined_variable: undefined variable "unknown"
-```
-
-**Errors go to stderr as plain text, not JSON.** Always check the exit code.
-
-**Silent misinterpretation:** If CalcMark doesn't recognize an expression, it treats it as Markdown prose. The JSON will contain `"type": "text"` blocks instead of `"type": "calculation"`. Always verify your output contains calculation blocks when you expect them.
-
-## Common Pitfalls
-
-### Variables Are Immutable
-
-Variables cannot be reassigned. This will error:
-
-```calcmark
-x = 10
-x = 20   # ERROR: variable_redefinition: cannot reassign 'x'
-```
-
-Use distinct names for each step of a calculation:
-
-```calcmark
-base_cost = $100
-adjusted_cost = base_cost + 15%
-```
-### Calculations Are Separate From Markdown
-
-Calculations live on their own lines, not interspersed with Markdown. The only exception is `{{ interpolated_variables}}`.
-
-OK:
-
-```calcmark
-Hello there. We need {{ larks }}.
-
-larks = 3 mascots
-```
-
-NOT OK:
-
-```calcmark
-Hello there. We need `larks = 3 mascots` or `{{ 3 mascots }}` or anything similar.
-```
-
-### Unit Propagation
-
-Arithmetic on quantities preserves the unit of the numerator. This can produce unexpected results:
-
-```calcmark
-customers = 343 customers
-servers_raw = customers / 10   # Result: 34.3 customers (NOT servers!)
-```
-
-Use the NL `capacity` form to get correct unit conversion:
-
-```calcmark
-servers = 343 customers at 10 customers per server   # Result: 35 server ✓
-```
-
-### Prefer NL Forms Over Raw Arithmetic
-
-CalcMark's natural language functions handle rounding, units, and edge cases that raw division does not. When a built-in function exists, use it:
-
-| Instead of | Use |
-|------------|-----|
-| `total / num_servers` | `demand at cap per unit` (capacity) |
-| `principal * (1 + rate) ^ years` | `compound P by R over T` |
-| `start + (step * periods)` | `grow S by X over N` |
-
-Run `cm help functions` to discover all available NL forms.
-
-### Error Output Goes to stderr
-
-Errors are plain text on stderr, not JSON. If you pipe `cm` output directly into a JSON parser and an error occurs, the parser will receive empty input and fail silently. Always check the exit code:
-
-```bash
-if ! result=$(cm eval file.cm --format json 2>/dev/null); then
-  cm eval file.cm 2>&1  # re-run to see the error message
-fi
-```
-
-## Verbose Mode
-
-By default, only the last result is shown in text mode. Use `-v` to get all intermediate values:
-
-```bash
-echo "a = 10\nb = a * 2\nc = b + 1" | cm -v
-# 10
-# 20
-# 21
-```
-
-In JSON mode (`--format json`), all results are always included regardless of `-v`.
+In text mode, add `-v` to show each line next to its result. JSON always includes every result.
 
 ## Feature Discovery
 
@@ -488,7 +462,7 @@ List all available functions, units, and frontmatter directives at runtime:
 
 ```bash
 cm help functions    # All functions with signatures and NL forms
-cm help constants    # All unit constants with aliases
+cm help constants    # Unit constants with aliases
 cm help frontmatter  # All frontmatter directives with valid options
 cm help --all        # Everything at once
 ```
@@ -497,64 +471,51 @@ cm help --all        # Everything at once
 
 ### Quick Calculation
 
-Pipe a one-liner and extract the result from JSON:
+Pipe a one-liner and read `numeric_value` from the JSON:
 
 ```bash
-echo "servers = 50000 req/s at 2000 req/s per server with 25% buffer" | cm --format json
+printf 'servers = 50000 req/s at 2000 req/s per server with 25%% buffer\n' | cm --format json --strict
 ```
 
-### Research Artifact
+(`%%` is how `printf` writes a literal `%`.)
 
-Write a `.cm` file as evidence of analytical work:
+### Estimate the User Will Edit
 
-1. Write the `.cm` file with calculations and prose
-2. Evaluate: `cm eval analysis.cm --format json`
-3. Both the source file and JSON results serve as artifacts
+The strongest use of CalcMark for an agent is a document a person can read and change:
+
+1. Put assumptions at the top as named values (or in `globals`), with a sentence of prose explaining each one.
+2. Derive everything else from those names, so the user can change one number and see the whole estimate update.
+3. Use `{{variable}}` in prose instead of copying numbers into sentences.
+4. Evaluate with `--strict` and fix every warning before handing it over.
 
 ### Document Deliverable
 
-Create a CalcMark document and convert it for the user:
-
-1. Write the `.cm` file with frontmatter, headers, calculations, and `{{template}}` interpolation
-2. Convert: `cm convert report.cm --to=html -o report.html`
-3. Deliver the HTML (or Markdown) to the user
-
-### Iterative Analysis
-
-Build up a `.cm` file across multiple steps:
-
-1. Start with initial assumptions and calculations
-2. Evaluate and review results
-3. Adjust variables based on findings
-4. Re-evaluate to see updated results
-5. Repeat until the analysis is complete
+1. Write the `.cm` file with frontmatter, headings, calculations, and `{{variable}}` interpolation
+2. Check it: `cm eval report.cm --format json --strict`
+3. Convert: `cm convert report.cm --to=html -o report.html`
 
 ## Security
 
 - Always ask the user before installing `cm`
-- Write `.cm` files only in the project directory or temp directory
+- Write `.cm` files only in the project directory or a temp directory
 - Never modify shell profiles or global PATH
 - Never run `cm` with elevated privileges
 
 ## Agent Skill
 
-If you use an AI coding agent, you can teach it CalcMark with a one-line install. The [CalcMark Agent Skill](https://github.com/CalcMark/agent-skill) gives your agent an offline cheat sheet covering syntax, CLI patterns, and JSON output format — so it can write `.cm` files, run calculations, and convert documents without consulting external docs.
+The [CalcMark Agent Skill](https://github.com/CalcMark/agent-skill) packages the rules on this page as an offline cheat sheet for Claude Code, Cursor, GitHub Copilot CLI and Gemini CLI. Each platform installs with a single `curl` command; see the [agent-skill README](https://github.com/CalcMark/agent-skill#install).
 
-**Supported platforms:** Claude Code, Cursor, GitHub Copilot CLI, and Gemini CLI.
-
-Each platform installs with a single `curl` command. See the [agent-skill README](https://github.com/CalcMark/agent-skill#install) for instructions.
+A plain-text index of these docs for language models is at [/llms.txt](/llms.txt).
 
 ## Source Code
 
 CalcMark is open source: [github.com/CalcMark/go-calcmark](https://github.com/CalcMark/go-calcmark)
-
-Key directories for understanding the language:
 
 | Path | What's there |
 |------|-------------|
 | `spec/` | Language specification (grammar, types, parser) |
 | `spec/features/registry.go` | Canonical feature list with all functions, units, and aliases |
 | `spec/units/canonical.go` | All supported physical units |
+| `spec/document/frontmatter_registry.go` | Frontmatter keys CalcMark reads |
 | `impl/interpreter/` | Evaluation engine |
-| `testdata/` | Golden tests and example `.cm` files |
 | `testdata/examples/` | Complete worked examples (runnable) |

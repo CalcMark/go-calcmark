@@ -18,7 +18,7 @@ func (interp *Interpreter) evalPreciseConversion(n *ast.PreciseConversion) (type
 
 	switch v := value.(type) {
 	case *types.Number:
-		return v, nil
+		return &types.Number{Value: v.Value, IsPrecise: true}, nil
 
 	case *types.Quantity:
 		return &types.Quantity{

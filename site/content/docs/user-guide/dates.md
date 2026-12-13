@@ -133,10 +133,10 @@ prior_quarter = 3 months ago
 #### Weekday Expressions
 
 ```calcmark
-d = next Friday
-d = last Tuesday
-d = this Wednesday
-d = Friday
+next_fri = next Friday
+last_tue = last Tuesday
+this_wed = this Wednesday
+fri = Friday
 ```
 
 `next <weekday>` resolves to the **soonest future occurrence** of that weekday. If today is that weekday, it means next week's. `last <weekday>` resolves to the most recent past occurrence. `this <weekday>` resolves to that weekday in the current calendar week (Monday through Sunday). A bare weekday name (`Friday`) is shorthand for `this Friday`.
@@ -144,9 +144,9 @@ d = Friday
 #### Period Expressions
 
 ```calcmark
-d = this week
-d = next month
-d = last year
+week_start = this week
+next_month_start = next month
+last_year_start = last year
 ```
 
 Period expressions resolve to the **first day** of the period. `this week` = Monday of the current week. `this month` = the 1st of the current month. `this year` = January 1.
@@ -154,9 +154,9 @@ Period expressions resolve to the **first day** of the period. `this week` = Mon
 #### Named Month Expressions
 
 ```calcmark
-d = next April
-d = last December
-d = this September
+next_apr = next April
+last_dec = last December
+this_sep = this September
 ```
 
 `next <month>` resolves to the 1st of that month in its next occurrence. If the current month is April, `next April` means April of next year.
@@ -218,6 +218,9 @@ Only `Month` or `Month Day` are accepted — not full dates, not relative expres
 With fiscal configuration:
 
 ```calcmark
+---
+fiscal_year_starts: july
+---
 fq_start = this fiscal quarter
 next_fq = next fiscal quarter
 fy_start = this fiscal year
@@ -272,6 +275,9 @@ eoq2 = end of Q2
 With fiscal configuration, fiscal notation is available:
 
 ```calcmark
+---
+fiscal_year_starts: july
+---
 fq1_start = FQ1
 fq3_start = FQ3
 fy_start = FY2027
@@ -301,10 +307,13 @@ Periods convert in two directions: to a duration in a time unit (`Q1 in days`), 
 `<period> in <time-unit>` and `<period> as <time-unit>` both produce a Duration whose value is the period's day count, converted to the requested unit:
 
 ```calcmark
-Q1 in days                    # → 90 days
-Q1 as weeks                   # → 12.86 weeks (90 / 7)
-this year in days             # → 365 days  (or 366 in a leap year)
-this fiscal year in days      # → 365 days  (requires fiscal_year_starts)
+---
+fiscal_year_starts: july
+---
+Q1 in days
+Q1 as weeks
+this year in days
+this fiscal year in days
 ```
 
 #### Period → Period (basis conversion)
@@ -315,10 +324,10 @@ this fiscal year in days      # → 365 days  (requires fiscal_year_starts)
 ---
 fiscal_year_starts: July
 ---
-CY2026 as fiscal              # → FY2026   (Jul 2025 – Jun 2026 under calendar_year_offset: before)
-FY2027 as calendar            # → CY2027   (Jan – Dec 2027)
-Q1 as fiscal                  # → FQ3 of FY2026 (Jan – Mar 2026 relabeled in fiscal terms)
-this year as fiscal           # → FY of the current year
+CY2026 as fiscal
+FY2027 as calendar
+Q1 as fiscal
+this year as fiscal
 ```
 
 - **Year-grain** (`CY ↔ FY`): label-match. The numeric label carries across so `CY2027` and `FY2027` share the user's "year 2027" mental model. The dates differ because fiscal and calendar years span different ranges, but the relabeling is intentional.

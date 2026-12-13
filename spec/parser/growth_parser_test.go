@@ -235,6 +235,28 @@ func TestGrowthNLDepreciate(t *testing.T) {
 			input:    "depreciate $50000 by 15% over 5 years to $5000",
 			wantArgs: 4,
 		},
+		{
+			// Periods are a plain count since the growth-function type
+			// enforcement; the salvage clause must still follow it.
+			name:     "depreciate NL plain period count with salvage",
+			input:    "depreciate $50000 by 15% over 5 to $5000",
+			wantArgs: 4,
+		},
+		{
+			name:     "depreciate NL plain period count with plain salvage",
+			input:    "depreciate 50000 by 15% over 5 to 5000",
+			wantArgs: 4,
+		},
+		{
+			name:     "depreciate NL compounded with plain period count and salvage",
+			input:    "depreciate $50000 by 15% compounded monthly over 60 to $5000",
+			wantArgs: 5,
+		},
+		{
+			name:     "depreciate NL plain period count with variable salvage",
+			input:    "depreciate cost by 15% over 5 to floor",
+			wantArgs: 4,
+		},
 	}
 
 	for _, tt := range tests {

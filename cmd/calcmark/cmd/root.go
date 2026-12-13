@@ -40,6 +40,7 @@ GitHub Gist support requires the gh CLI: https://cli.github.com`,
 		if stdinIsPiped() && len(args) == 0 {
 			evalFormat = rootFormat
 			evalVerbose = rootVerbose
+			evalStrict = rootStrict
 			return runEval(nil)
 		}
 
@@ -67,6 +68,7 @@ var (
 	localeFlag    string
 	rootFormat    string
 	rootVerbose   bool
+	rootStrict    bool
 	debugKeysFlag bool
 )
 
@@ -87,6 +89,8 @@ func init() {
 		"Output format for piped input: text, json, html, md, cm")
 	rootCmd.Flags().BoolVarP(&rootVerbose, "verbose", "v", false,
 		"Show all intermediate values (piped input)")
+	rootCmd.Flags().BoolVar(&rootStrict, "strict", false,
+		"Exit non-zero when a line looks like a calculation but was treated as prose (piped input)")
 
 	// Load config before any command runs
 	// NOTE: localeFormatter() below depends on config being loaded first

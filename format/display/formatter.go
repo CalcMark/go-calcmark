@@ -69,6 +69,9 @@ func (f Formatter) Format(t types.Type) string {
 
 	switch v := t.(type) {
 	case *types.Number:
+		if v.IsPrecise {
+			return f.formatExplicitNumber(v.Value)
+		}
 		s := f.FormatNumber(v.Value)
 		if v.IsNapkin {
 			return "~" + s

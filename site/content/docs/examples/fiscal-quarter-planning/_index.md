@@ -3,6 +3,7 @@ title: "Fiscal Quarter Planning"
 summary: "Budget allocation across fiscal quarters with FQ/FY notation, leap year impact, and daily run rates."
 weight: 56
 calcmark_source: testdata/examples/fiscal-quarter-planning.cm
+calcmark_build: progressive
 ---
 
 How does a flat quarterly budget translate to different daily costs when fiscal quarters have different lengths? This example models an Australian SaaS company's $4.8M engineering budget across fiscal quarters (July fiscal year start), showing how FQ notation, calendar-correct arithmetic, and the leap year impact combine.

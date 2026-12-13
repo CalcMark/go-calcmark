@@ -34,8 +34,8 @@ daily_earnings = hourly_rate over 8 hours
 Convert rates to different time units using `convert_rate()`:
 
 ```calcmark
-convert_rate(1000 req/s, minute)    -> 60000 req/min
-convert_rate($120000/year, month)   -> $10000/month
+convert_rate(1000 req/s, minute)
+convert_rate($120000/year, month)
 ```
 
 #### Rate Arithmetic Widening
@@ -61,7 +61,7 @@ See the [Language Reference: Rate Arithmetic Widening](/docs/language-reference/
 ```calcmark
 project_start = Jan 15 2025
 christmas = Dec 25 2025
-now = today
+today_date = today
 ```
 
 CalcMark recognizes `today`, `tomorrow`, and `yesterday` as date keywords.
@@ -80,8 +80,8 @@ launch = deadline - 2 weeks
 #### The `from` Keyword
 
 ```calcmark
-7 days from Jan 1 2025   -> Wed, Jan 8, 2025
-2 weeks from today       -> (today + 14 days)
+7 days from Jan 1 2025
+2 weeks from today
 ```
 
 ### Napkin Math {#napkin-math}
@@ -93,9 +93,9 @@ The `as napkin` modifier rounds results to 2 significant figures and normalizes 
 **Works with:** Number, Quantity, Currency, Duration, Rate
 
 ```calcmark
-432000 MB as napkin                 -> ~420 GB
-100 MB/s over 30 days as napkin    -> ~248 TB
-$1234567 as napkin                  -> ~$1.2M
+432000 MB as napkin
+100 MB/s over 30 days as napkin
+$1234567 as napkin
 ```
 
 This is useful for quick back-of-the-envelope calculations where exact precision is not needed.
@@ -107,8 +107,8 @@ The `as precise` modifier is the opposite of `as napkin`. It shows full float pr
 **Syntax:** `expression as precise`
 
 ```calcmark
-10 meters as feet                  -> 32.8 feet
-10 meters as feet as precise       -> 32.808399 feet
+10 meters as feet
+10 meters as feet as precise
 ```
 
 Explicit unit conversions are rounded by default for readability. Use `as precise` when you need the exact value.
