@@ -237,6 +237,7 @@ var TimeUnits = map[string]string{
 	"seconds": "second",
 	"sec":     "second",
 	"secs":    "second",
+	"s":       "second",
 
 	// Minutes
 	"minute":  "minute",
@@ -249,6 +250,7 @@ var TimeUnits = map[string]string{
 	"hours": "hour",
 	"hr":    "hour",
 	"hrs":   "hour",
+	"h":     "hour",
 
 	// Days
 	"day":  "day",

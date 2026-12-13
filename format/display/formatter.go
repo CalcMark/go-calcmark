@@ -307,7 +307,23 @@ func (f Formatter) FormatDuration(d *types.Duration) string {
 	if d == nil {
 		return ""
 	}
-	return fmt.Sprintf("%s %s", f.formatReadable(d.Value, false), d.Unit)
+	number := f.formatReadable(d.Value, false)
+	return fmt.Sprintf("%s %s", number, durationUnitFor(number, d.Unit))
+}
+
+// durationUnitFor names a duration unit in the singular when the shown
+// number is one and in the plural otherwise: "1 hour", "2 hours",
+// "0.5 days". Every duration unit forms its plural with a trailing "s".
+// Units outside the duration table pass through unchanged.
+func durationUnitFor(number, unit string) string {
+	singular := strings.TrimSuffix(unit, "s")
+	if !types.IsValidDurationUnit(singular) || !types.IsValidDurationUnit(singular+"s") {
+		return unit
+	}
+	if number == "1" || number == "-1" {
+		return singular
+	}
+	return singular + "s"
 }
 
 // FormatDate formats a date in locale-aware short form.

@@ -444,6 +444,17 @@ type DurationLiteral struct {
 	Range      *Range
 }
 
+// UnitWord is the time unit as typed in a single-term literal: "h" for
+// "3 h", "hours" for "3hours". A compound literal ("2 hours and 5 min")
+// or one with no source text has none.
+func (d *DurationLiteral) UnitWord() string {
+	word := strings.TrimLeft(d.SourceText, "0123456789., \t")
+	if word == "" || strings.ContainsAny(word, " \t") {
+		return ""
+	}
+	return word
+}
+
 func (d *DurationLiteral) String() string {
 	return fmt.Sprintf("DurationLiteral(%s %s)", d.Value, d.Unit)
 }

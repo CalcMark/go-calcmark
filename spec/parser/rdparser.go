@@ -6,7 +6,6 @@ import (
 
 	"github.com/CalcMark/go-calcmark/v2/spec/ast"
 	"github.com/CalcMark/go-calcmark/v2/spec/lexer"
-	"github.com/CalcMark/go-calcmark/v2/spec/types"
 	"github.com/CalcMark/go-calcmark/v2/spec/units"
 )
 
@@ -486,12 +485,7 @@ func (p *RecursiveDescentParser) parseAdditive() (ast.Node, error) {
 			targetUnit := string(p.peek().Value)
 			p.advance() // always consume the target
 
-			// Resolve known time/unit abbreviations
-			normalizedTimeUnit := types.NormalizeTimeUnit(targetUnit)
-			resolvedUnit := targetUnit
-			if !types.IsValidDurationUnit(targetUnit) && types.IsValidDurationUnit(normalizedTimeUnit) {
-				resolvedUnit = normalizedTimeUnit
-			}
+			resolvedUnit := resolveConversionTarget(targetUnit)
 
 			node := &ast.UnitConversion{
 				Quantity:   left,

@@ -63,7 +63,7 @@ func (interp *Interpreter) evalUnitConversion(u *ast.UnitConversion) (types.Type
 
 	// Duration conversion: "1 day in seconds", "2 weeks in hours"
 	if duration, ok := result.(*types.Duration); ok {
-		converted, err := duration.Convert(targetUnit)
+		converted, err := duration.Convert(durationTarget(targetUnit))
 		if err != nil {
 			return nil, fmt.Errorf("cannot convert duration: %w", err)
 		}
@@ -83,7 +83,7 @@ func (interp *Interpreter) evalUnitConversion(u *ast.UnitConversion) (types.Type
 		// day (closed-interval, day-precision).
 		days := int(p.End.Time.Sub(p.Start.Time).Hours()/24) + 1
 		dur := &types.Duration{Value: decimal.NewFromInt(int64(days)), Unit: "day"}
-		converted, err := dur.Convert(targetUnit)
+		converted, err := dur.Convert(durationTarget(targetUnit))
 		if err != nil {
 			return nil, fmt.Errorf("cannot convert period duration: %w", err)
 		}
@@ -96,7 +96,7 @@ func (interp *Interpreter) evalUnitConversion(u *ast.UnitConversion) (types.Type
 		dec := fractionToNumber(frac)
 		if types.IsValidDurationUnit(frac.Unit) {
 			dur := &types.Duration{Value: dec.Value, Unit: frac.Unit}
-			converted, err := dur.Convert(targetUnit)
+			converted, err := dur.Convert(durationTarget(targetUnit))
 			if err != nil {
 				return nil, fmt.Errorf("cannot convert duration: %w", err)
 			}
@@ -223,4 +223,17 @@ func looksLikeCurrencyCode(s string) bool {
 		}
 	}
 	return true
+}
+
+// durationTarget reads a conversion target as a time unit when the value
+// being converted is a duration. The parser leaves "m" as written because
+// it is also metres; here a duration makes it minutes.
+func durationTarget(target string) string {
+	if types.IsValidDurationUnit(target) {
+		return target
+	}
+	if normalized := types.NormalizeTimeUnit(target); types.IsValidDurationUnit(normalized) {
+		return normalized
+	}
+	return target
 }

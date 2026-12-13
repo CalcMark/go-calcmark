@@ -104,11 +104,7 @@ func (p *RecursiveDescentParser) parseUnary() (ast.Node, error) {
 			isDuration := types.IsValidDurationUnit(targetUnit) || types.IsValidDurationUnit(normalizedTimeUnit)
 			if isDuration || isQuantityUnit {
 				p.advance() // consume the target unit
-				// Use the raw form if already valid, normalize only for abbreviations
-				resolvedUnit := targetUnit
-				if !types.IsValidDurationUnit(targetUnit) && types.IsValidDurationUnit(normalizedTimeUnit) {
-					resolvedUnit = normalizedTimeUnit
-				}
+				resolvedUnit := resolveConversionTarget(targetUnit)
 				node := &ast.UnitConversion{
 					Quantity:   result,
 					TargetUnit: resolvedUnit,
@@ -1033,6 +1029,23 @@ func isNaturalSyntaxKeyword(ident string) bool {
 // isTimeUnit checks if a string is a valid time unit for rate expressions.
 // Valid units: second(s), minute(s), hour(s), day(s), week(s), month(s), quarter(s), year(s), and abbreviations.
 // Uses types.NormalizeTimeUnit as the source of truth for time unit recognition.
+// resolveConversionTarget spells out a time abbreviation in a conversion
+// target ("ms" becomes "millisecond") unless the spelling is also a
+// quantity unit. "m" stays "m": the evaluator reads it as metres for a
+// length and minutes for a duration, since only it knows the value.
+func resolveConversionTarget(target string) string {
+	if types.IsValidDurationUnit(target) {
+		return target
+	}
+	if _, isQuantityUnit := units.NormalizeUnitName(target); isQuantityUnit {
+		return target
+	}
+	if normalized := types.NormalizeTimeUnit(target); types.IsValidDurationUnit(normalized) {
+		return normalized
+	}
+	return target
+}
+
 func isTimeUnit(unit string) bool {
 	normalized := types.NormalizeTimeUnit(unit)
 	// NormalizeTimeUnit returns the input unchanged if not recognized,
