@@ -22,7 +22,7 @@ func calculateDowntime(availability, timePeriod types.Type) (*types.Duration, er
 	case *types.Number:
 		availabilityFraction = avail.Value
 	default:
-		return nil, fmt.Errorf("downtime() availability must be a percentage, got %T", availability)
+		return nil, fmt.Errorf("downtime() availability must be a percentage, got %s", describeValue(availability))
 	}
 
 	// Validate availability is in valid range (0-1 for decimal fractions)
@@ -57,7 +57,7 @@ func calculateDowntime(availability, timePeriod types.Type) (*types.Duration, er
 		periodDuration = d
 
 	default:
-		return nil, fmt.Errorf("downtime() time period must be a duration or time unit, got %T", timePeriod)
+		return nil, fmt.Errorf("downtime() time period must be a duration or time unit, got %s", describeValue(timePeriod))
 	}
 
 	// Calculate downtime in seconds using existing Duration.ToSeconds()

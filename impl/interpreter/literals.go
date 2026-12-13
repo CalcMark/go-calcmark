@@ -81,7 +81,7 @@ func (interp *Interpreter) evalQuantityLiteral(q *ast.QuantityLiteral) (types.Ty
 		case *types.Percentage:
 			value = v.Value
 		default:
-			return nil, fmt.Errorf("cannot use %T as quantity value", result)
+			return nil, fmt.Errorf("cannot use %s as a quantity amount", describeValue(result))
 		}
 	} else {
 		// A defined name never silently becomes a unit: `3x` with x = 5 is

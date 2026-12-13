@@ -57,7 +57,7 @@ func (interp *Interpreter) evalRateLiteral(node *ast.RateLiteral) (types.Type, e
 			Unit:  v.Unit,
 		}
 	default:
-		return nil, fmt.Errorf("rate amount must be a number, quantity, currency, or duration, got %T", amountVal)
+		return nil, fmt.Errorf("rate amount must be a number, quantity, currency, or duration, got %s", describeValue(amountVal))
 	}
 
 	// Create the Rate

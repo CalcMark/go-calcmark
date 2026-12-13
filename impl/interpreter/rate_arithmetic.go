@@ -426,7 +426,7 @@ func rateMismatchError(left *types.Rate, right types.Type) error {
 		return fmt.Errorf(
 			"cannot multiply rate (%s) by currency (%s): multiplying two currencies has no meaningful unit; "+
 				"to accumulate a rate over time, multiply by a duration that cancels the rate's denominator instead",
-			left, formatTypeForError(right))
+			left, describeValue(right))
 	}
 
 	// Pull units off the right operand for the message body.
@@ -451,7 +451,7 @@ func rateMismatchError(left *types.Rate, right types.Type) error {
 
 	return fmt.Errorf(
 		"cannot multiply rate (%s) by %s: %s, but %s — no shared dimension to cancel",
-		left, formatTypeForError(right), leftCatPhrase, rightCatPhrase)
+		left, describeValue(right), leftCatPhrase, rightCatPhrase)
 }
 
 // categoryPhrase produces a short natural phrase describing a unit

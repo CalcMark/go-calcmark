@@ -246,7 +246,7 @@ func evalBinaryOperation(left, right types.Type, operator string) (types.Type, e
 		if _, leftIsPct := left.(*types.Percentage); leftIsPct {
 			if _, rightIsPct := right.(*types.Percentage); !rightIsPct {
 				return nil, fmt.Errorf("cannot add percentage to %s; percentage must appear on the right (e.g., value %s %s)",
-					formatTypeForError(right), operator, left.(*types.Percentage).String())
+					describeValue(right), operator, left.(*types.Percentage).String())
 			}
 		}
 	}
@@ -284,7 +284,7 @@ func evalBinaryOperation(left, right types.Type, operator string) (types.Type, e
 		}
 		// AND/OR with non-boolean right operand
 		if operator == "and" || operator == "or" {
-			return nil, fmt.Errorf("'%s' operator requires boolean operands, got %T and %T", operator, left, right)
+			return nil, fmt.Errorf("'%s' needs true/false on both sides, got %s and %s", operator, describeValue(left), describeValue(right))
 		}
 	}
 
@@ -677,7 +677,7 @@ func evalPercentageWidening(left types.Type, pct *types.Percentage, operator str
 			PerUnit: v.PerUnit,
 		}, nil
 	default:
-		return nil, fmt.Errorf("cannot apply percentage to %s", formatTypeForError(left))
+		return nil, fmt.Errorf("cannot apply percentage to %s", describeValue(left))
 	}
 }
 
@@ -862,7 +862,7 @@ func evalUnaryOperation(operand types.Type, operator string) (types.Type, error)
 		if b, ok := operand.(*types.Boolean); ok {
 			return types.NewBoolean(!b.Value), nil
 		}
-		return nil, fmt.Errorf("'not' operator requires boolean, got %T", operand)
+		return nil, fmt.Errorf("'not' needs a true/false value, got %s", describeValue(operand))
 	}
 
 	if frac, ok := operand.(*types.Fraction); ok {
@@ -934,7 +934,7 @@ func evalUnaryOperation(operand types.Type, operator string) (types.Type, error)
 		}
 	}
 
-	return nil, fmt.Errorf("unsupported unary operation on %T", operand)
+	return nil, fmt.Errorf("can't negate %s", describeValue(operand))
 }
 
 // evalComparison performs comparison operations.
@@ -1014,7 +1014,7 @@ func evalComparison(left, right types.Type, operator string) (types.Type, error)
 		}
 	}
 
-	return nil, fmt.Errorf("unsupported comparison: %T %s %T", left, operator, right)
+	return nil, comparisonError(left, right, operator)
 }
 
 // compareNumbers is a helper for numeric comparisons.
@@ -1082,13 +1082,14 @@ func getDurationFactorDecimal(unit string) decimal.Decimal {
 
 // unsupportedOperationError provides helpful error messages for common type mismatches.
 func unsupportedOperationError(left, right types.Type, operator string) error {
-	// Quantity * Duration or Duration * Quantity → suggest rate syntax
+	// Quantity * Duration or Duration * Quantity → suggest rate syntax.
+	// Other operators get the generic message with their own verb.
 	_, leftIsQty := left.(*types.Quantity)
 	_, rightIsQty := right.(*types.Quantity)
 	_, leftIsDur := left.(*types.Duration)
 	_, rightIsDur := right.(*types.Duration)
 
-	if (leftIsQty && rightIsDur) || (leftIsDur && rightIsQty) {
+	if operator == "*" && ((leftIsQty && rightIsDur) || (leftIsDur && rightIsQty)) {
 		var qty *types.Quantity
 		var dur *types.Duration
 		if leftIsQty {
@@ -1103,38 +1104,14 @@ func unsupportedOperationError(left, right types.Type, operator string) error {
 		return fmt.Errorf("cannot multiply %s by %s directly\n"+
 			"  Hint: To create a rate, use: %v %s/%s\n"+
 			"  Hint: To accumulate a rate over time, use: RATE over %s",
-			formatTypeForError(left), formatTypeForError(right),
+			describeValue(left), describeValue(right),
 			qty.Value, qty.Unit, dur.Unit,
 			dur.String())
 	}
 
 	// Generic fallback
 	return fmt.Errorf("cannot %s %s and %s",
-		operatorVerb(operator), formatTypeForError(left), formatTypeForError(right))
-}
-
-// formatTypeForError returns a user-friendly description of a type.
-func formatTypeForError(t types.Type) string {
-	switch v := t.(type) {
-	case *types.Number:
-		return fmt.Sprintf("number (%s)", v.String())
-	case *types.Quantity:
-		return fmt.Sprintf("quantity (%s)", v.String())
-	case *types.Duration:
-		return fmt.Sprintf("duration (%s)", v.String())
-	case *types.Rate:
-		return fmt.Sprintf("rate (%s)", v.String())
-	case *types.Currency:
-		return fmt.Sprintf("currency (%s)", v.String())
-	case *types.Date:
-		return fmt.Sprintf("date (%s)", v.String())
-	case *types.Boolean:
-		return fmt.Sprintf("boolean (%s)", v.String())
-	case *types.Percentage:
-		return fmt.Sprintf("percentage (%s)", v.String())
-	default:
-		return fmt.Sprintf("%T", t)
-	}
+		operatorVerb(operator), describeValue(left), describeValue(right))
 }
 
 // operatorVerb returns a verb for the operator.
