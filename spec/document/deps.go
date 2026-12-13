@@ -58,6 +58,7 @@ func (da *DependencyAnalyzer) AnalyzeBlock(block *CalcBlock) error {
 	definedSet := make(map[string]bool)
 	definedOrder := []string{} // Preserve first-definition order
 	referenced := make(map[string]bool)
+	unitNames := make(map[string]bool)
 
 	for _, node := range nodes {
 		// Find variable definitions (assignments)
@@ -70,6 +71,7 @@ func (da *DependencyAnalyzer) AnalyzeBlock(block *CalcBlock) error {
 
 		// Find variable references (identifiers)
 		extractIdentifiers(node, referenced)
+		extractUnitNames(node, unitNames)
 	}
 
 	// Remove self-references (variables defined in this block)
@@ -82,6 +84,7 @@ func (da *DependencyAnalyzer) AnalyzeBlock(block *CalcBlock) error {
 
 	block.SetVariables(definedOrder)
 	block.SetDependencies(dependencies)
+	block.SetUnitNameRefs(sortedKeys(unitNames))
 
 	if parseErr != nil {
 		block.SetError(parseErr)
@@ -114,68 +117,81 @@ func ExtractStatementReferences(node ast.Node) []string {
 
 // extractIdentifiers recursively finds all identifier references in an AST.
 func extractIdentifiers(node ast.Node, identifiers map[string]bool) {
+	walkExpr(node, func(n ast.Node) {
+		if id, ok := n.(*ast.Identifier); ok {
+			identifiers[id.Name] = true
+		}
+	})
+}
+
+// walkExpr calls visit on node and every expression node beneath it, in
+// pre-order. An assignment's target name is not a node, so it is never
+// visited. O(n) in the number of AST nodes.
+func walkExpr(node ast.Node, visit func(ast.Node)) {
 	if node == nil {
 		return
 	}
+	visit(node)
 
 	switch n := node.(type) {
-	case *ast.Identifier:
-		identifiers[n.Name] = true
-
 	case *ast.Expression:
-		// Expression is a wrapper - recurse into its nested node
-		extractIdentifiers(n.Expr, identifiers)
-
+		walkExpr(n.Expr, visit)
 	case *ast.Assignment:
-		// Don't include the assigned variable, but do include RHS
-		extractIdentifiers(n.Value, identifiers)
-
+		walkExpr(n.Value, visit)
 	case *ast.BinaryOp:
-		extractIdentifiers(n.Left, identifiers)
-		extractIdentifiers(n.Right, identifiers)
-
+		walkExpr(n.Left, visit)
+		walkExpr(n.Right, visit)
 	case *ast.UnaryOp:
-		extractIdentifiers(n.Operand, identifiers)
-
+		walkExpr(n.Operand, visit)
 	case *ast.ComparisonOp:
-		extractIdentifiers(n.Left, identifiers)
-		extractIdentifiers(n.Right, identifiers)
-
+		walkExpr(n.Left, visit)
+		walkExpr(n.Right, visit)
 	case *ast.FunctionCall:
 		for _, arg := range n.Arguments {
-			extractIdentifiers(arg, identifiers)
+			walkExpr(arg, visit)
 		}
-
 	case *ast.UnitConversion:
-		// Recurse into Quantity; TargetUnit is a string, not a node.
-		extractIdentifiers(n.Quantity, identifiers)
-
+		// TargetUnit is a string, not a node.
+		walkExpr(n.Quantity, visit)
 	case *ast.NapkinConversion:
-		extractIdentifiers(n.Expression, identifiers)
-
+		walkExpr(n.Expression, visit)
 	case *ast.PercentageOf:
-		extractIdentifiers(n.Percentage, identifiers)
-		extractIdentifiers(n.Value, identifiers)
-
+		walkExpr(n.Percentage, visit)
+		walkExpr(n.Value, visit)
 	case *ast.AsPercentOf:
-		extractIdentifiers(n.Numerator, identifiers)
-		extractIdentifiers(n.Denominator, identifiers)
-
+		walkExpr(n.Numerator, visit)
+		walkExpr(n.Denominator, visit)
 	case *ast.RateLiteral:
-		extractIdentifiers(n.Amount, identifiers)
-
-	// Literals don't have identifiers
-	case *ast.NumberLiteral,
-		*ast.CurrencyLiteral,
-		*ast.BooleanLiteral,
-		*ast.DateLiteral,
-		*ast.TimeLiteral,
-		*ast.DurationLiteral,
-		*ast.QuantityLiteral,
-		*ast.RelativeDateLiteral:
-		// No identifiers in literals
-
-	default:
-		// Unknown node type - skip
+		walkExpr(n.Amount, visit)
 	}
+	// Other literals have no child expressions.
+}
+
+// extractUnitNames collects the unit symbols the interpreter reads as a
+// variable when one has that name: the denominator of a slash rate
+// ("20 / s") and the unit of a number literal ("3x"). "per" rates are
+// explicit rate wording and never read a variable.
+func extractUnitNames(node ast.Node, names map[string]bool) {
+	walkExpr(node, func(n ast.Node) {
+		switch v := n.(type) {
+		case *ast.RateLiteral:
+			if !v.ViaPer {
+				names[v.PerUnit] = true
+			}
+		case *ast.QuantityLiteral:
+			if v.Expr == nil {
+				names[v.Unit] = true
+			}
+		}
+	})
+}
+
+// sortedKeys returns a set's members in sorted order.
+func sortedKeys(set map[string]bool) []string {
+	keys := make([]string, 0, len(set))
+	for k := range set {
+		keys = append(keys, k)
+	}
+	slices.Sort(keys)
+	return keys
 }

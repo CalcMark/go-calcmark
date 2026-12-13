@@ -84,6 +84,11 @@ func (interp *Interpreter) evalQuantityLiteral(q *ast.QuantityLiteral) (types.Ty
 			return nil, fmt.Errorf("cannot use %T as quantity value", result)
 		}
 	} else {
+		// A defined name never silently becomes a unit: `3x` with x = 5 is
+		// ambiguous, so say how to write the multiplication.
+		if interp.env.Has(q.Unit) {
+			return nil, numberThenVariableError(q.Value, q.Unit)
+		}
 		// Literal quantity (e.g., "5 meters")
 		value, err = expandNumberLiteral(q.Value)
 		if err != nil {
@@ -94,4 +99,10 @@ func (interp *Interpreter) evalQuantityLiteral(q *ast.QuantityLiteral) (types.Ty
 	// Resolve ambiguous unit names using measurement conventions.
 	unit := interp.resolveUnit(q.Unit)
 	return types.NewQuantity(value, unit), nil
+}
+
+// numberThenVariableError explains that a number written against a variable
+// name is not multiplication, and shows the form that is.
+func numberThenVariableError(number, name string) error {
+	return fmt.Errorf("%s is a variable, so %s%s is ambiguous: write %s * %s to multiply", name, number, name, number, name)
 }

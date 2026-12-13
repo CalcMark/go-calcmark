@@ -166,7 +166,8 @@ func (a *AsPercentOf) GetRange() *Range {
 // Rates combine a quantity (amount) with a time period.
 type RateLiteral struct {
 	Amount     Node   // The quantity numerator (e.g., QuantityLiteral for "100 MB")
-	PerUnit    string // The time unit denominator (e.g., "second", "hour", "day")
+	PerUnit    string // The time unit denominator as typed (e.g., "s", "hour", "day")
+	ViaPer     bool   // Written with the word "per" ("5 GB per day"), not a slash
 	SourceText string //Original text
 	Range      *Range
 }
