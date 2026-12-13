@@ -388,8 +388,11 @@ func (l *Lexer) readNumber() Token {
 			unit := l.readIdentifier()
 			unitStr := string(unit.Value)
 
-			// Don't treat reserved keywords as units (e.g., "5 and" should not be a quantity)
-			if _, isReserved := ReservedKeywords[strings.ToLower(unitStr)]; isReserved {
+			// "3 x 4": a lone x between two values is multiplication, not a unit.
+			if (unitStr == "x" || unitStr == "X") && l.multiplyXAt(l.pos-1) {
+				l.pos = savedPos
+			} else if _, isReserved := ReservedKeywords[strings.ToLower(unitStr)]; isReserved {
+				// Don't treat reserved keywords as units (e.g., "5 and" should not be a quantity)
 				// This is a reserved keyword, not a unit - backtrack
 				l.pos = savedPos
 			} else if BooleanKeywords[strings.ToLower(unitStr)] {
@@ -655,7 +658,7 @@ func (l *Lexer) isIdentifierChar(char rune, isFirst bool) bool {
 	}
 
 	// Reserved operators and special characters
-	if strings.ContainsRune("+-*×/=$><! %^(),", char) {
+	if strings.ContainsRune("+-*×÷/=$><! %^(),", char) {
 		return false
 	}
 
@@ -949,20 +952,13 @@ func (l *Lexer) Tokenize() ([]Token, error) {
 				continue
 			}
 
-			// Check if this might be a single 'x' used as multiply
-			// Only treat 'x' as multiply if:
-			// 1. It's a single character 'x'
-			// 2. Next character is whitespace or digit
-			// 3. Previous token was a number
-			if char == 'x' || char == 'X' {
-				nextChar := l.peek(1)
-				if (nextChar == 0 || nextChar == ' ' || nextChar == '\t' ||
-					nextChar == '\n' || nextChar == '\r' || unicode.IsDigit(nextChar)) &&
-					len(tokens) > 0 && tokens[len(tokens)-1].Type == NUMBER {
-					tokens = append(tokens, l.makeToken(MULTIPLY, string(char), 1))
-					l.advance()
-					continue
-				}
+			// A lone "x" between two values is multiplication: "$35/person x 18".
+			if (char == 'x' || char == 'X') && len(tokens) > 0 && endsValue(tokens[len(tokens)-1].Type) && l.multiplyXAt(l.pos) {
+				tok := l.makeToken(MULTIPLY, "*", 1)
+				tok.OriginalText = string(char)
+				tokens = append(tokens, tok)
+				l.advance()
+				continue
 			}
 			token := l.readIdentifier()
 
@@ -1025,9 +1021,20 @@ func (l *Lexer) Tokenize() ([]Token, error) {
 				l.advance()
 				l.advance()
 			} else {
-				tokens = append(tokens, l.makeToken(MULTIPLY, string(char), 1))
+				// "×" is the same operator as "*"; OriginalText keeps the sign typed.
+				tok := l.makeToken(MULTIPLY, "*", 1)
+				tok.OriginalText = string(char)
+				tokens = append(tokens, tok)
 				l.advance()
 			}
+			continue
+		}
+
+		if char == '÷' {
+			tok := l.makeToken(DIVIDE, "/", 1)
+			tok.OriginalText = string(char)
+			tokens = append(tokens, tok)
+			l.advance()
 			continue
 		}
 
@@ -1323,4 +1330,34 @@ func combineMultiTokenFunctions(tokens []Token) []Token {
 func TokenizeOld(input string) ([]Token, error) {
 	l := NewLexer(input)
 	return l.Tokenize()
+}
+
+// multiplyXAt reports whether the "x" at pos is a multiplication sign:
+// a lone letter followed by spaces and then a value ("3 x 4", "$35 x 18",
+// "3 x (4 + 1)", "3 x .5"). The caller checks that a value comes before it.
+func (l *Lexer) multiplyXAt(pos int) bool {
+	next := pos + 1
+	if next >= len(l.text) || (l.text[next] != ' ' && l.text[next] != '\t') {
+		return false
+	}
+	for next < len(l.text) && (l.text[next] == ' ' || l.text[next] == '\t') {
+		next++
+	}
+	if next >= len(l.text) {
+		return false
+	}
+	c := l.text[next]
+	return unicode.IsDigit(c) || c == '(' || c == '$' || c == '€' || c == '£' || c == '¥' ||
+		(c == '.' && next+1 < len(l.text) && unicode.IsDigit(l.text[next+1]))
+}
+
+// endsValue reports whether a token can end a value, so a following
+// "x" can be read as multiplication.
+func endsValue(t TokenType) bool {
+	switch t {
+	case NUMBER, NUMBER_K, NUMBER_M, NUMBER_B, NUMBER_T, NUMBER_SCI, NUMBER_PERCENT,
+		QUANTITY, CURRENCY_CODE, RPAREN, IDENTIFIER:
+		return true
+	}
+	return false
 }

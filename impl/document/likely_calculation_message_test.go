@@ -42,7 +42,6 @@ func TestNotCalculatedLinesGetASpecificFix(t *testing.T) {
 	}{
 		{"multi-word name", "under budget = 4680 < 5000", []string{"spaces", "under_budget"}},
 		{"three-word name", "total bill tip = 120 * 18%", []string{"spaces", "total_bill_tip"}},
-		{"x for multiply", "catering = $35 x 18", []string{"*", "multiply"}},
 		{"trailing note", "venue = $2400 deposit paid", []string{"deposit paid", "own line"}},
 		{"ends with an operator", "b = 3 +", []string{"ends", "+"}},
 		{"tilde", "travel = ~1200", []string{"~", "remove"}},

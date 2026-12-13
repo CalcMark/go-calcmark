@@ -29,6 +29,10 @@ type Note struct {
 // performed during rate arithmetic.
 const NoteUnitConversion = "unit_conversion"
 
+// NoteLetterXMultiply marks "3 x 4" read as multiplication while a
+// variable named x exists.
+const NoteLetterXMultiply = "letter_x_multiply"
+
 // addNote records a note for the statement currently being evaluated.
 func (interp *Interpreter) addNote(n Note) {
 	interp.notes = append(interp.notes, n)

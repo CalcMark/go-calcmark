@@ -498,6 +498,7 @@ func (u *UnaryOp) GetRange() *Range {
 // BinaryOp represents a binary operation (+, -, *, /, etc.)
 type BinaryOp struct {
 	Operator string
+	Spelled  string // The sign as typed when it differs from Operator ("x", "×", "÷"); "" otherwise
 	Left     Node
 	Right    Node
 	Range    *Range
