@@ -252,7 +252,7 @@ func (f *HTMLFormatter) Format(w io.Writer, doc *document.Document, opts Options
 	// trailing footnotes section is appended to the last text block.
 	textBlocks := make([]*document.TextBlock, 0, len(blocks))
 	for _, n := range blocks {
-		if tb, ok := n.Block.(*document.TextBlock); ok {
+		if tb, ok := n.Block.(*document.TextBlock); ok && !tb.IsFenceDelimiter() {
 			textBlocks = append(textBlocks, tb)
 		}
 	}
@@ -269,6 +269,12 @@ func (f *HTMLFormatter) Format(w io.Writer, doc *document.Document, opts Options
 	}
 
 	for _, node := range blocks {
+		// A cm fence's ``` lines are source, not content: the fenced
+		// calc block renders on its own.
+		if delim, ok := node.Block.(*document.TextBlock); ok && delim.IsFenceDelimiter() {
+			docLine += len(delim.Source())
+			continue
+		}
 		tb := TemplateBlock{}
 		blockStartLine := docLine
 

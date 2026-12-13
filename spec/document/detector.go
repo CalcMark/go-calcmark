@@ -93,7 +93,13 @@ func (d *Detector) DetectBlocks(source string) ([]Block, error) {
 	inFencedCodeBlock := false
 	fenceMarker := "" // "```" or "~~~" — the opening fence pattern
 
+	// skipThrough is the last line index already consumed by a cm fence.
+	skipThrough := -1
+
 	for lineIdx, line := range lines {
+		if lineIdx <= skipThrough {
+			continue
+		}
 		isEmpty := isEmptyLine(line) // Unicode-aware empty check
 
 		// Inside a fenced code block, all lines are text regardless of content
@@ -155,6 +161,23 @@ func (d *Detector) DetectBlocks(source string) ([]Block, error) {
 				}
 			}
 			pendingEmpties = nil
+
+			// A closed ```cm / ```calcmark fence is a calc block: every
+			// line inside is calc, whatever it looks like. An unclosed
+			// one (mid-typing) falls through to the markdown fence path.
+			if closeIdx := calcMarkFenceClose(lines, lineIdx); closeIdx > 0 {
+				blocks = flushBeforeFence(blocks, d.createBlock, currentBlockType, currentBlockLines)
+				blocks = appendFence(blocks, lines[lineIdx:closeIdx+1])
+				for _, inner := range lines[lineIdx+1 : closeIdx] {
+					if name := assignmentTargetOf(inner); name != "" {
+						knownNames[name] = true
+					}
+				}
+				currentBlockLines = []string{}
+				currentBlockType = BlockText
+				skipThrough = closeIdx
+				continue
+			}
 
 			// Check for fenced code block opening
 			trimmed := strings.TrimSpace(line)
@@ -1179,6 +1202,84 @@ func isMatchingCloseFence(line string, openMarker string) bool {
 		}
 	}
 	return count >= len(openMarker)
+}
+
+// calcMarkFenceClose returns the index of the line that closes the cm
+// fence opened at lines[open], or -1 when lines[open] is not a cm fence
+// opener or the fence is never closed. Opener rule (matches
+// impl/embedded's scanner and CommonMark): up to 3 leading spaces, 3+
+// backticks or tildes, and an info string whose first word is exactly
+// `cm` or `calcmark`. The close uses the same character, at least as
+// many of them, and nothing else.
+func calcMarkFenceClose(lines []string, open int) int {
+	marker, ok := calcMarkFenceMarker(lines[open])
+	if !ok {
+		return -1
+	}
+	for i := open + 1; i < len(lines); i++ {
+		if fenceIndentOK(lines[i]) && isMatchingCloseFence(strings.TrimSpace(lines[i]), marker) {
+			return i
+		}
+	}
+	return -1
+}
+
+// calcMarkFenceMarker returns the fence run (```, ~~~~, …) when line
+// opens a cm or calcmark fence.
+func calcMarkFenceMarker(line string) (string, bool) {
+	if !fenceIndentOK(line) {
+		return "", false
+	}
+	trimmed := strings.TrimSpace(line)
+	marker := getFenceMarker(trimmed)
+	if marker == "" {
+		return "", false
+	}
+	info := strings.Fields(trimmed[len(marker):])
+	if len(info) == 0 || (info[0] != "cm" && info[0] != "calcmark") {
+		return "", false
+	}
+	if marker[0] == '`' && strings.Contains(trimmed[len(marker):], "`") {
+		return "", false // CommonMark: a backtick fence's info string has no backticks
+	}
+	return marker, true
+}
+
+// fenceIndentOK reports whether line has at most 3 leading spaces, the
+// most CommonMark allows before a fence.
+func fenceIndentOK(line string) bool {
+	return len(line)-len(strings.TrimLeft(line, " ")) <= 3 && !strings.HasPrefix(line, "\t")
+}
+
+// flushBeforeFence closes the block in progress before a cm fence. Blank
+// lines with nothing else join the previous block so no line is lost.
+func flushBeforeFence(blocks []Block, create func(BlockType, []string) Block, kind BlockType, lines []string) []Block {
+	if len(lines) == 0 {
+		return blocks
+	}
+	if !allEmpty(lines) {
+		return append(blocks, create(kind, lines))
+	}
+	if len(blocks) == 0 {
+		return append(blocks, NewTextBlock(lines))
+	}
+	switch b := blocks[len(blocks)-1].(type) {
+	case *CalcBlock:
+		b.source = append(b.source, lines...)
+	case *TextBlock:
+		b.source = append(b.source, lines...)
+	}
+	return blocks
+}
+
+// appendFence adds a whole cm fence, delimiters included: the opener, the
+// content as one fenced calc block (none when empty), and the closer.
+func appendFence(blocks []Block, fence []string) []Block {
+	blocks = append(blocks, NewFenceDelimiterBlock(fence[0]))
+	if inner := fence[1 : len(fence)-1]; len(inner) > 0 {
+		blocks = append(blocks, NewFencedCalcBlock(append([]string(nil), inner...)))
+	}
+	return append(blocks, NewFenceDelimiterBlock(fence[len(fence)-1]))
 }
 
 // createBlock creates the appropriate block type.

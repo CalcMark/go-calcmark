@@ -132,7 +132,7 @@ cm convert report.md --embedded -o out.md  # Write processed output to file
 
 ### Embedded Mode {#embedded-mode}
 
-Use `--embedded` to process a standard Markdown file that contains ` ```cm ` or ` ```calcmark ` fenced code blocks. Each block is evaluated independently as a self-contained CalcMark document, and the result replaces the original block. Everything else — prose, Hugo frontmatter, footnotes, tables, HTML — passes through unchanged.
+Use `--embedded` to process a standard Markdown file that contains ` ```cm ` or ` ```calcmark ` fenced code blocks. Blocks are evaluated in document order, each seeing the variables defined in the blocks above it, and each result replaces the original block. Everything else — prose, Hugo frontmatter, footnotes, tables, HTML — passes through unchanged.
 
 This is designed for static-site preprocessor pipelines (like [D2](https://d2lang.com) for diagrams). Wire it into your Hugo or Jekyll build to add live calculations to blog posts and reports.
 
@@ -147,7 +147,8 @@ cm convert content/post.md --embedded -o content/post.processed.md
 **Key behaviors:**
 
 - `--to md` is implied — other output formats are not supported with `--embedded`
-- Each block is independent: no shared variables or state between blocks
+- Blocks share variables top-down: a block sees what earlier blocks defined, never what later blocks define
+- A block that opens with its own `---` frontmatter is a self-contained island: it neither sees nor shares variables
 - Block-level CalcMark frontmatter (e.g., `scale`, `exchange`) works inside each block but does not appear in output
 - Outer document frontmatter (Hugo YAML/TOML) passes through untouched
 - On block error: an inline error blockquote replaces the block and processing continues
