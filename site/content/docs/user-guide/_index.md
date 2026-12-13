@@ -174,7 +174,7 @@ cm convert report.md --embedded            # Evaluate cm blocks, output to stdou
 cm convert report.md --embedded -o out.md  # Write to file
 ```
 
-Each ` ```cm ` or ` ```calcmark ` fenced code block is treated as an independent CalcMark document. Blocks can have their own frontmatter (exchange rates, scale directives), but they don't share variables with each other. Everything outside the blocks — prose, Hugo frontmatter, footnotes, tables, HTML — passes through byte-for-byte.
+Each ` ```cm ` or ` ```calcmark ` fenced code block is evaluated in document order, and a block sees the variables defined in the blocks above it (never below). A block that opens with its own frontmatter (exchange rates, scale directives) is a self-contained island instead: it neither sees nor shares variables. Everything outside the blocks — prose, Hugo frontmatter, footnotes, tables, HTML — passes through byte-for-byte.
 
 This makes CalcMark work like a preprocessor in your static site build pipeline, similar to how [D2](https://d2lang.com) handles diagram blocks. See the [CLI reference](/docs/cli-reference/#embedded-mode) for full details and the [embedded datacenter cost example](/docs/examples/embedded-datacenter-cost/) for a complete walkthrough.
 

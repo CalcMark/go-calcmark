@@ -5,7 +5,7 @@ weight: 95
 calcmark_source: testdata/examples/embedded-datacenter-cost.md
 ---
 
-This example demonstrates **embedded mode** — CalcMark blocks inside a standard Markdown file. Instead of writing a `.cm` document, you write normal Markdown and tag calculation blocks with ` ```cm ` or ` ```calcmark `. Each block is evaluated independently, and the results replace the original block. Everything else passes through unchanged.
+This example demonstrates **embedded mode** — CalcMark blocks inside a standard Markdown file. Instead of writing a `.cm` document, you write normal Markdown and tag calculation blocks with ` ```cm ` or ` ```calcmark `. Blocks are evaluated top to bottom, and the results replace the original blocks. Everything else passes through unchanged.
 
 The complete Markdown file is available at {{< repo-file path="testdata/examples/embedded-datacenter-cost.md" >}}.
 
@@ -20,13 +20,13 @@ cm convert report.md --embedded            # stdout
 cm convert report.md --embedded -o out.md  # file
 ```
 
-CalcMark scans for ` ```cm ` and ` ```calcmark ` fenced code blocks, evaluates each one as a self-contained CalcMark document, and replaces it with the evaluated Markdown output. Hugo frontmatter, footnotes, tables, HTML — everything else is byte-for-byte unchanged.
+CalcMark scans for ` ```cm ` and ` ```calcmark ` fenced code blocks, evaluates them in document order, and replaces each one with the evaluated Markdown output. Hugo frontmatter, footnotes, tables, HTML — everything else is byte-for-byte unchanged.
 
 ---
 
-## Block Independence
+## Sharing Between Blocks
 
-Each block is its own CalcMark document. Variables don't carry between blocks. This means you can reuse variable names and each block can have its own frontmatter:
+Blocks are evaluated top to bottom, and a block can use any variable defined in a block above it. A block that opens with its own frontmatter is a self-contained island: it neither sees earlier variables nor shares its own.
 
 ````text
 ```cm
@@ -38,6 +38,10 @@ monthly_server_cost = servers * cost_per_server
 Some prose in between...
 
 ```cm
+yearly_server_cost = monthly_server_cost * 12
+```
+
+```cm
 ---
 exchange:
   EUR_USD: 1.09
@@ -47,7 +51,7 @@ cooling_usd = eu_cooling in USD
 ```
 ````
 
-The first block knows nothing about `eu_cooling`, and the second block knows nothing about `servers`. Each stands alone.
+The second block reads `monthly_server_cost` from the first. The third block has its own frontmatter, so it knows nothing about `servers`, and the blocks after it know nothing about `eu_cooling`.
 
 ---
 

@@ -59,8 +59,9 @@ func (f *MarkdownFormatter) Format(w io.Writer, doc *document.Document, opts Opt
 			}
 
 		case *document.TextBlock:
-			// Skip text blocks that are just result lines from verbose saves
-			if isResultBlock(block) {
+			// Skip text blocks that are just result lines from verbose
+			// saves, and cm fence lines (the calc block is re-fenced).
+			if isResultBlock(block) || block.IsFenceDelimiter() {
 				continue
 			}
 			for _, line := range block.InterpolatedSource() {
