@@ -13,8 +13,22 @@ type Duration struct {
 	Unit  string // "days", "hours", "minutes", "seconds", "weeks", "months", "years"
 }
 
-// DurationToSeconds provides conversion factors to seconds (approximate for months/years/quarters).
-// Uses int64 for whole-second units. Milliseconds are handled separately in conversion functions.
+// Calendar basis for scalar time conversions. A year is 365 days and a
+// month is exactly one twelfth of a year (730 hours), so 12 months always
+// make a year and 3 months a quarter. This basis applies only to unit
+// conversions and rates ("$389/mo in year"); adding months or years to a
+// date is calendar arithmetic and uses the Go time package instead.
+const (
+	secondsPerDay     = 86400
+	secondsPerWeek    = 7 * secondsPerDay
+	secondsPerYear    = 365 * secondsPerDay
+	secondsPerMonth   = secondsPerYear / 12 // 2,628,000 s = 730 h
+	secondsPerQuarter = secondsPerYear / 4  // 7,884,000 s = 3 months
+)
+
+// DurationToSeconds provides whole-second conversion factors for the
+// duration units (see the calendar basis above). Sub-second units live in
+// durationToSecondsDecimal only.
 var DurationToSeconds = map[string]int64{
 	"second":   1,
 	"seconds":  1,
@@ -22,42 +36,44 @@ var DurationToSeconds = map[string]int64{
 	"minutes":  60,
 	"hour":     3600,
 	"hours":    3600,
-	"day":      86400,
-	"days":     86400,
-	"week":     604800,
-	"weeks":    604800,
-	"month":    2592000, // 30 days
-	"months":   2592000, // 30 days
-	"quarter":  7776000, // 3 × month (90 days), keeping month-aligned approximation
-	"quarters": 7776000,
-	"year":     31536000, // 365 days
-	"years":    31536000, // 365 days
+	"day":      secondsPerDay,
+	"days":     secondsPerDay,
+	"week":     secondsPerWeek,
+	"weeks":    secondsPerWeek,
+	"month":    secondsPerMonth,
+	"months":   secondsPerMonth,
+	"quarter":  secondsPerQuarter,
+	"quarters": secondsPerQuarter,
+	"year":     secondsPerYear,
+	"years":    secondsPerYear,
 }
 
-// durationToSecondsDecimal provides decimal conversion factors including sub-second units.
-var durationToSecondsDecimal = map[string]decimal.Decimal{
-	"nanosecond":   decimal.NewFromFloat(0.000000001),
-	"nanoseconds":  decimal.NewFromFloat(0.000000001),
-	"microsecond":  decimal.NewFromFloat(0.000001),
-	"microseconds": decimal.NewFromFloat(0.000001),
-	"millisecond":  decimal.NewFromFloat(0.001),
-	"milliseconds": decimal.NewFromFloat(0.001),
-	"second":       decimal.NewFromInt(1),
-	"seconds":      decimal.NewFromInt(1),
-	"minute":       decimal.NewFromInt(60),
-	"minutes":      decimal.NewFromInt(60),
-	"hour":         decimal.NewFromInt(3600),
-	"hours":        decimal.NewFromInt(3600),
-	"day":          decimal.NewFromInt(86400),
-	"days":         decimal.NewFromInt(86400),
-	"week":         decimal.NewFromInt(604800),
-	"weeks":        decimal.NewFromInt(604800),
-	"month":        decimal.NewFromInt(2592000),
-	"months":       decimal.NewFromInt(2592000),
-	"quarter":      decimal.NewFromInt(7776000),
-	"quarters":     decimal.NewFromInt(7776000),
-	"year":         decimal.NewFromInt(31536000),
-	"years":        decimal.NewFromInt(31536000),
+// durationToSecondsDecimal is the single source of truth for duration
+// conversion factors, including sub-second units. Every other table of
+// time factors in the codebase must derive from it (see DurationUnitSeconds).
+var durationToSecondsDecimal = buildDurationFactors()
+
+func buildDurationFactors() map[string]decimal.Decimal {
+	m := map[string]decimal.Decimal{
+		"nanosecond":   decimal.New(1, -9),
+		"nanoseconds":  decimal.New(1, -9),
+		"microsecond":  decimal.New(1, -6),
+		"microseconds": decimal.New(1, -6),
+		"millisecond":  decimal.New(1, -3),
+		"milliseconds": decimal.New(1, -3),
+	}
+	for unit, secs := range DurationToSeconds {
+		m[unit] = decimal.NewFromInt(secs)
+	}
+	return m
+}
+
+// DurationUnitSeconds returns the number of seconds in one of the given
+// duration unit ("hour", "months", ...). The second result is false for
+// anything that is not a duration unit.
+func DurationUnitSeconds(unit string) (decimal.Decimal, bool) {
+	f, ok := durationToSecondsDecimal[unit]
+	return f, ok
 }
 
 // IsValidDurationUnit checks if the unit is a valid duration unit.
@@ -94,7 +110,7 @@ func (d *Duration) String() string {
 }
 
 // ToSeconds converts the duration to seconds.
-// Note: Uses approximate conversions for months (30 days) and years (365 days).
+// Months and years use the calendar basis above (year = 365 days, month = year/12).
 func (d *Duration) ToSeconds() decimal.Decimal {
 	factor := durationToSecondsDecimal[d.Unit]
 	return d.Value.Mul(factor)

@@ -27,7 +27,7 @@ func TestDowntimeFunctionIntegration(t *testing.T) {
 				},
 			},
 			expectedUnit: "minute",
-			expectedVal:  "43.2",
+			expectedVal:  "43.8", // month = year/12 = 730 h; 730 × 60 × 0.001
 		},
 		{
 			name: "downtime(99.99%, year)",

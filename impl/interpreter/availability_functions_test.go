@@ -20,7 +20,7 @@ func TestCalculateDowntime(t *testing.T) {
 			name:          "99.9% per month",
 			availability:  decimal.NewFromFloat(0.999), // 99.9%
 			timePeriod:    mustDuration("1", "month"),
-			expectedValue: "43.2", // 30 days * 24 hr * 60 min * 0.001 = 43.2 min
+			expectedValue: "43.8", // month = year/12 = 730 h; 730 × 60 × 0.001 = 43.8 min
 			expectedUnit:  "minute",
 		},
 		{

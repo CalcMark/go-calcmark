@@ -108,7 +108,7 @@ func TestAccumulateRate(t *testing.T) {
 				),
 				timePeriod:     decimal.NewFromInt(3),
 				periodUnit:     "year",
-				expectedValue:  "3650", // 3 years = 36.5 months (365*3/30)
+				expectedValue:  "3600", // 3 years = 36 months exactly
 				expectedSymbol: "USD",
 				expectedCode:   "USD",
 			},
@@ -606,7 +606,7 @@ func TestConvertRateTimeUnit_Quarter(t *testing.T) {
 			expectedExact: "300",
 		},
 		{
-			// $100/quarter → per month: factor = 2,592,000 / 7,776,000 = 1/3
+			// $100/quarter → per month: a quarter is exactly 3 months
 			// 100 × (1/3) ≈ 33.333…
 			name: "$100/quarter to per month",
 			rate: types.NewRate(
@@ -617,15 +617,15 @@ func TestConvertRateTimeUnit_Quarter(t *testing.T) {
 			expectedExact: "33.3333333333333333", // 16 fractional digits from decimal lib
 		},
 		{
-			// $90/day → per quarter: factor = 7,776,000 / 86,400 = 90
-			// 90 × 90 = 8100/quarter
+			// $90/day → per quarter: a quarter is 365/4 = 91.25 days
+			// 90 × 91.25 = 8212.5/quarter
 			name: "$90/day to per quarter",
 			rate: types.NewRate(
 				&types.Quantity{Value: decimal.NewFromInt(90), Unit: "$"},
 				"day",
 			),
 			targetUnit:    "quarter",
-			expectedExact: "8100",
+			expectedExact: "8212.5",
 		},
 		{
 			// Alias: `quarterly` → quarter

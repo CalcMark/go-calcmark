@@ -905,7 +905,7 @@ var StandardUnits = map[string]UnitMapping{
 		Aliases:     []string{"month", "months", "mo"},
 		System:      "Conventional",
 		Quantity:    "Time",
-		Description: "Approximately 2592000 seconds (30 days)",
+		Description: "One twelfth of a year: 730 hours (about 30.42 days)",
 	},
 	"year": {
 		Canonical:   "year",
@@ -913,7 +913,7 @@ var StandardUnits = map[string]UnitMapping{
 		Aliases:     []string{"year", "years", "yr", "y"},
 		System:      "Conventional",
 		Quantity:    "Time",
-		Description: "Approximately 31536000 seconds (365 days)",
+		Description: "365 days (31,536,000 seconds)",
 	},
 
 	// ========== END OF UNITS ==========
