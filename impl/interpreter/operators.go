@@ -225,6 +225,15 @@ func evalBinaryOperation(left, right types.Type, operator string) (types.Type, e
 	// and drop the time denominator, so "100 / (10/second)" reads as
 	// "100 divided by 10". Inverse division (amount / rate → duration)
 	// is a separate feature; see the rate-arithmetic plan.
+	//
+	// The exception is an amount with units over a rate per unit of
+	// time: "$420k / ($31k/month)" is how long the money lasts, and
+	// "635 mi / 65 mph" is how long the drive takes.
+	if operator == "/" {
+		if result, applies, err := amountOverTimeRate(left, right); applies {
+			return result, err
+		}
+	}
 	if rightRate, ok := right.(*types.Rate); ok {
 		if _, leftIsRate := left.(*types.Rate); !leftIsRate {
 			switch operator {
