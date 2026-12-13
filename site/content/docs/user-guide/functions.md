@@ -53,6 +53,19 @@ square root of 144                 -> 12  (NL form)
 sqrt($100)                         -> $10.00  (preserves currency)
 ```
 
+#### `round`, `ceil`, `floor` and `abs` {#rounding-examples}
+
+`round` goes to the nearest whole number, with halves away from zero. `ceil` (or `ceiling`) rounds up and `floor` rounds down. A second argument gives decimal places, and a negative one rounds to tens, hundreds and so on. All four keep the unit or currency.
+
+```calcmark
+round(3.5)                         -> 4
+round($12.345, 2)                  -> $12.35
+round(1234.5, -2)                  -> 1,200
+ceil(1700 / 300)                   -> 6  (servers needed)
+floor(7.9 m)                       -> 7 m
+abs($100 - $250)                   -> $150.00
+```
+
 #### `accumulate` / `over` {#accumulate-examples}
 
 ```calcmark

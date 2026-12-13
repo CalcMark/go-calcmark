@@ -907,9 +907,9 @@ let, const
 All built-in function names are reserved:
 
 ```
-avg, sum, sqrt, number, accumulate, convert_rate, capacity,
-downtime, rtt, throughput, transfer_time,
-read, seek, compress, compound, grow, depreciate
+avg, sum, min, max, count, sqrt, number, round, ceil, floor, abs,
+accumulate, convert_rate, capacity, downtime, rtt, throughput,
+transfer_time, read, seek, compress, compound, grow, depreciate
 ```
 
 ### Language Keywords

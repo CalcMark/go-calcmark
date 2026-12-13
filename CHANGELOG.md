@@ -12,6 +12,14 @@ track every release going forward.
 
 ### Added
 
+- **`round`, `ceil`, `floor` and `abs`.** `round(x)` rounds half away
+  from zero, `round(x, 2)` to two decimal places, `round(x, -2)` to the
+  nearest hundred. `ceil` (also `ceiling`) rounds up and `floor` rounds
+  down, with the same optional places. All four keep the unit or currency:
+  `ceil(1700 / 300)` is 6, `round($12.345, 2)` is $12.35, `floor(7.9 m)`
+  is 7 m. A line that calls a function synonym (`ceiling(4.2)`,
+  `average(1, 3)`) is now recognised as a calculation.
+
 - **Hyphenated names get a clear diagnostic.** `days_in-year = 1 year in days`
   used to fall through to prose with no message, because `-` is the minus
   operator and the line reads as `days_in - year = …`. It now carries a
