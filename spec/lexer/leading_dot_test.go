@@ -189,8 +189,9 @@ func TestLeadingDotWithTimeUnit(t *testing.T) {
 		t.Fatalf("got %d non-EOF tokens, want 1: %v", len(nonEOF), nonEOF)
 	}
 
-	if nonEOF[0].Type != QUANTITY {
-		t.Errorf("type = %v, want QUANTITY (matching 0.5 days behavior)", nonEOF[0].Type)
+	// .5 days must tokenize exactly like 0.5 days: a duration literal.
+	if nonEOF[0].Type != DURATION_LITERAL {
+		t.Errorf("type = %v, want DURATION_LITERAL (matching 0.5 days behavior)", nonEOF[0].Type)
 	}
 }
 

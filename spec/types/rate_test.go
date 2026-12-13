@@ -222,7 +222,7 @@ func TestTimeUnitToSeconds(t *testing.T) {
 		{"hour", 3600},
 		{"day", 86400},
 		{"week", 604800},
-		{"month", 2592000},
+		{"month", 2628000}, // 365 days / 12
 		{"year", 31536000},
 	}
 

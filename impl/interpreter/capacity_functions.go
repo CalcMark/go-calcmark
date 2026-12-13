@@ -169,27 +169,24 @@ func normalizeRateValues(demand, capacity *types.Rate) (demandValue, capacityVal
 	return demandValue, capacityValue
 }
 
-// timeUnitToSeconds converts a time unit string to seconds.
-// Returns 0 if the unit is not recognized.
+// timeUnitToSeconds converts a time unit string to seconds, using the
+// shared duration table in spec/types. Returns 0 if the unit is not
+// recognized.
 func timeUnitToSeconds(unit string) float64 {
 	switch unit {
-	case "s", "sec", "second", "seconds":
-		return 1
-	case "min", "minute", "minutes":
-		return 60
-	case "h", "hr", "hour", "hours":
-		return 3600
-	case "day", "days":
-		return 86400
-	case "week", "weeks":
-		return 604800
-	case "month", "months":
-		return 2592000 // 30 days
-	case "year", "years":
-		return 31536000 // 365 days
-	default:
+	case "s", "sec":
+		unit = "second"
+	case "min":
+		unit = "minute"
+	case "h", "hr":
+		unit = "hour"
+	}
+	f, ok := types.DurationUnitSeconds(unit)
+	if !ok || unit == "quarter" || unit == "quarters" || f.LessThan(decimal.NewFromInt(1)) {
 		return 0
 	}
+	v, _ := f.Float64()
+	return v
 }
 
 // isRateUnit checks if a unit is a throughput/rate unit like Mbps, Gbps

@@ -213,7 +213,7 @@ func TestRateUnitConversion(t *testing.T) {
 		{
 			name:        "rate with time-only target (100 GB/month in hours)",
 			input:       "100 GB/month in hours\n",
-			expected:    0.1388889, // 100 / 720 ≈ 0.139
+			expected:    0.1369863, // 100 / 730 ≈ 0.137 (month = 730 h)
 			tolerance:   0.001,
 			wantUnit:    "GB",
 			wantTimeAbb: "/h",
@@ -308,7 +308,7 @@ func TestDurationConversion(t *testing.T) {
 		{
 			name:      "1 month in hours",
 			input:     "1 month in hours\n",
-			expected:  720, // 30 days * 24 hours
+			expected:  730, // a month is one twelfth of a 365-day year
 			tolerance: 0.001,
 			wantUnit:  "hours",
 		},

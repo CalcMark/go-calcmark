@@ -313,6 +313,30 @@ func (l *Lexer) readNumberString() string {
 	return string(num)
 }
 
+// readDurationAmount reads the amount of a duration term: digits with an
+// optional decimal fraction ("3", "3.5", ".5"). A leading-dot amount is
+// returned with a leading zero ("0.5") so every consumer sees one form.
+// A dot not followed by a digit ("3. hours") is not part of the amount.
+func (l *Lexer) readDurationAmount() string {
+	intPart := l.readNumberString()
+	if l.currentChar() != '.' || !unicode.IsDigit(l.peek(1)) {
+		return intPart
+	}
+	l.advance() // consume '.'
+	frac := l.readNumberString()
+	if intPart == "" {
+		intPart = "0"
+	}
+	return intPart + "." + frac
+}
+
+// startsDurationAmount reports whether the current position begins a
+// duration amount: a digit, or a dot followed by a digit.
+func (l *Lexer) startsDurationAmount() bool {
+	c := l.currentChar()
+	return unicode.IsDigit(c) || (c == '.' && unicode.IsDigit(l.peek(1)))
+}
+
 // tryReadTimeUnit attempts to read a time unit (day, week, month, etc.)
 // Returns canonical unit name and true if matched, otherwise empty string and false
 // Performance: O(1) map lookup
@@ -341,14 +365,14 @@ func (l *Lexer) readDurationLiteral() Token {
 
 	for {
 		// Read number
-		if !unicode.IsDigit(l.currentChar()) {
+		if !l.startsDurationAmount() {
 			if len(terms) == 0 {
 				return l.errorToken("expected number for duration")
 			}
 			break
 		}
 
-		value := l.readNumberString()
+		value := l.readDurationAmount()
 		l.skipWhitespace()
 
 		// Read time unit

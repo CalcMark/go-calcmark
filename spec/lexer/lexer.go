@@ -884,22 +884,14 @@ func (l *Lexer) Tokenize() ([]Token, error) {
 			continue
 		}
 
-		// Leading-dot decimal number (.5 is equivalent to 0.5)
-		// Routes to readNumber() which handles the empty integer part, decimal reading,
+		// Number, including a leading-dot decimal (.5 is equivalent to 0.5).
+		// readNumber() handles the empty integer part, decimal reading,
 		// unit attachment, multipliers, percentages, and scientific notation.
-		// No duration lookahead needed: 0.5 days already produces QUANTITY (not DURATION_LITERAL),
-		// so .5 days should behave identically.
-		if char == '.' && unicode.IsDigit(l.peek(1)) {
-			tokens = append(tokens, l.readNumber())
-			continue
-		}
-
-		// Number
-		if unicode.IsDigit(char) {
-			// Check if this starts a duration: NUMBER + UNIT
-			// Look ahead to see if followed by time unit
+		if unicode.IsDigit(char) || (char == '.' && unicode.IsDigit(l.peek(1))) {
+			// Check if this starts a duration: AMOUNT + TIME UNIT, where the
+			// amount may be decimal ("3.5 hours" behaves like "3 hours").
 			savedPos := l.pos
-			_ = l.readNumberString() // Read but don't use yet
+			_ = l.readDurationAmount() // Read but don't use yet
 			l.skipWhitespace()
 
 			if _, ok := l.tryReadTimeUnit(); ok {

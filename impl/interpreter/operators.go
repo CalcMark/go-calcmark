@@ -689,6 +689,19 @@ func evalDateDurationOperation(date *types.Date, dur *types.Duration, operator s
 	}
 
 	unit := strings.ToLower(dur.Unit)
+
+	// Sub-day units are exact: add the precise number of nanoseconds.
+	if secs, ok := subDayUnitSeconds(unit); ok {
+		nanos := dur.Value.Mul(secs).Mul(decimal.NewFromInt(int64(time.Second))).Round(0).IntPart()
+		return types.NewDateTime(date.Time.Add(time.Duration(int64(sign) * nanos))), nil
+	}
+
+	// Calendar and day units only make sense in whole amounts: a month has
+	// no fixed length, and a date without a time has no half-days. Never
+	// drop the fraction silently.
+	if !dur.Value.IsInteger() {
+		return nil, fractionalCalendarAmountError(dur, operator)
+	}
 	val := int(dur.Value.IntPart())
 
 	switch unit {
@@ -701,6 +714,13 @@ func evalDateDurationOperation(date *types.Date, dur *types.Duration, operator s
 
 	case "month", "months", "mo":
 		result := addMonthsClipped(date.Time, sign*val)
+		if date.HasTime {
+			return types.NewDateTime(result), nil
+		}
+		return types.NewDateFromTime(result), nil
+
+	case "quarter", "quarters":
+		result := addMonthsClipped(date.Time, sign*val*3)
 		if date.HasTime {
 			return types.NewDateTime(result), nil
 		}
@@ -720,22 +740,6 @@ func evalDateDurationOperation(date *types.Date, dur *types.Duration, operator s
 		}
 		return types.NewDateFromTime(result), nil
 
-	case "hour", "hours", "hr":
-		d := time.Duration(sign*val) * time.Hour
-		return types.NewDateTime(date.Time.Add(d)), nil
-
-	case "minute", "minutes", "min":
-		d := time.Duration(sign*val) * time.Minute
-		return types.NewDateTime(date.Time.Add(d)), nil
-
-	case "second", "seconds", "sec":
-		d := time.Duration(sign*val) * time.Second
-		return types.NewDateTime(date.Time.Add(d)), nil
-
-	case "millisecond", "milliseconds", "ms":
-		d := time.Duration(sign*val) * time.Millisecond
-		return types.NewDateTime(date.Time.Add(d)), nil
-
 	default:
 		// Fallback: convert to days using legacy path for unknown units
 		days := durationToDays(dur)
@@ -745,6 +749,45 @@ func evalDateDurationOperation(date *types.Date, dur *types.Duration, operator s
 		default:
 			return types.NewDateFromTime(date.Time.AddDate(0, 0, -days)), nil
 		}
+	}
+}
+
+// subDayUnitSeconds returns the length in seconds of a sub-day time unit
+// (hour, minute, second, millisecond and their spellings).
+func subDayUnitSeconds(unit string) (decimal.Decimal, bool) {
+	switch unit {
+	case "hour", "hours", "hr", "hrs":
+		return decimal.NewFromInt(3600), true
+	case "minute", "minutes", "min", "mins":
+		return decimal.NewFromInt(60), true
+	case "second", "seconds", "sec", "secs":
+		return decimal.NewFromInt(1), true
+	case "millisecond", "milliseconds", "ms":
+		return decimal.New(1, -3), true
+	}
+	return decimal.Zero, false
+}
+
+// fractionalCalendarAmountError explains why a fractional number of days,
+// weeks, months, quarters or years cannot be added to a date, and what to
+// write instead.
+func fractionalCalendarAmountError(dur *types.Duration, operator string) error {
+	verb := "add"
+	if operator == "-" {
+		verb = "subtract"
+	}
+	unit := types.NormalizeTimeUnit(dur.Unit)
+	amount := dur.Value.String()
+	switch unit {
+	case "day":
+		return fmt.Errorf("cannot %s %s days to a date: use a whole number of days, or add hours (for example + %s hours)",
+			verb, amount, dur.Value.Mul(decimal.NewFromInt(24)).Round(2).String())
+	case "week":
+		return fmt.Errorf("cannot %s %s weeks to a date: use a whole number of weeks, or days (for example + %s days)",
+			verb, amount, dur.Value.Mul(decimal.NewFromInt(7)).Round(0).String())
+	default:
+		return fmt.Errorf("cannot %s %s %ss to a date: %ss differ in length, so use a whole number of %ss and add the rest in days",
+			verb, amount, unit, unit, unit)
 	}
 }
 
@@ -1023,22 +1066,10 @@ func durationToDays(dur *types.Duration) int {
 	return int(days.IntPart())
 }
 
-// durationFactors maps duration unit names to their conversion factor in seconds.
-// Package-level to avoid allocating on every duration operation.
-var durationFactors = map[string]decimal.Decimal{
-	"millisecond": decimal.NewFromFloat(0.001), "milliseconds": decimal.NewFromFloat(0.001),
-	"second": decimal.NewFromInt(1), "seconds": decimal.NewFromInt(1),
-	"minute": decimal.NewFromInt(60), "minutes": decimal.NewFromInt(60),
-	"hour": decimal.NewFromInt(3600), "hours": decimal.NewFromInt(3600),
-	"day": decimal.NewFromInt(86400), "days": decimal.NewFromInt(86400),
-	"week": decimal.NewFromInt(604800), "weeks": decimal.NewFromInt(604800),
-	"month": decimal.NewFromInt(2592000), "months": decimal.NewFromInt(2592000), // 30 days
-	"year": decimal.NewFromInt(31536000), "years": decimal.NewFromInt(31536000), // 365 days
-}
-
-// getDurationFactorDecimal returns the conversion factor to seconds for a duration unit.
+// getDurationFactorDecimal returns the conversion factor to seconds for a
+// duration unit, from the single table in spec/types.
 func getDurationFactorDecimal(unit string) decimal.Decimal {
-	if f, ok := durationFactors[unit]; ok {
+	if f, ok := types.DurationUnitSeconds(unit); ok {
 		return f
 	}
 	return decimal.NewFromInt(1) // fallback to seconds

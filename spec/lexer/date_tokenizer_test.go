@@ -146,3 +146,48 @@ func TestDurationLiteralTokenization(t *testing.T) {
 		})
 	}
 }
+
+// A decimal amount of a time unit is a duration literal, exactly like a
+// whole amount, so "3.5 hours" converts and adds like "3 hours".
+func TestDurationLiteralTokenization_DecimalAmounts(t *testing.T) {
+	tests := []struct {
+		input         string
+		expectedValue string
+	}{
+		{"3.5 hours", "3.5:hour"},
+		{"0.5 days", "0.5:day"},
+		{".5 days", "0.5:day"},
+		{"2.25 years", "2.25:year"},
+		{"1.5 hours and 30 minutes", "1.5:hour:30:minute"},
+		{"10 minutes", "10:minute"},
+		{"7.50 hrs", "7.50:hour"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.input, func(t *testing.T) {
+			tokens, err := lexer.NewLexer(tt.input).Tokenize()
+			if err != nil {
+				t.Fatalf("Tokenize(%q) error = %v", tt.input, err)
+			}
+			if tokens[0].Type != lexer.DURATION_LITERAL {
+				t.Fatalf("Tokenize(%q) token type = %v, want DURATION_LITERAL", tt.input, tokens[0].Type)
+			}
+			if string(tokens[0].Value) != tt.expectedValue {
+				t.Errorf("Tokenize(%q) value = %q, want %q", tt.input, string(tokens[0].Value), tt.expectedValue)
+			}
+		})
+	}
+}
+
+// Decimal numbers that are not followed by a time unit are unaffected.
+func TestDurationLiteralTokenization_DecimalNonDurationsUnchanged(t *testing.T) {
+	for _, input := range []string{"3.5 kg", "3.5", "0.5 + 1", ".5 * 2", "3.5 meters", "1.5x", "3. hours"} {
+		t.Run(input, func(t *testing.T) {
+			tokens, _ := lexer.NewLexer(input).Tokenize()
+			for _, tok := range tokens {
+				if tok.Type == lexer.DURATION_LITERAL {
+					t.Errorf("Tokenize(%q) produced a duration literal %q", input, tok.Value)
+				}
+			}
+		})
+	}
+}

@@ -89,6 +89,29 @@ Sub-day durations (hours, minutes, seconds) add time precision to dates:
 meeting = Apr 1 2026 + 14 hours + 30 minutes
 ```
 
+Durations can have decimal amounts, and they convert and add like whole ones:
+
+```calcmark
+billable = 7.5 hours
+in_minutes = 3.5 hours in minutes
+total_time = 1.5 hours + 10 minutes
+```
+
+Days, weeks, months, quarters and years must be whole when you add them to a date, because a month or a year has no single length on the calendar. `Jan 1 2026 + 1.5 months` is an error that asks for a whole number of months. A decimal number of hours, minutes or seconds is fine and is added exactly.
+
+### Months and years in conversions {#month-basis}
+
+Adding months to a date uses the calendar. Converting between units does not, so CalcMark uses a fixed basis there: a year is 365 days, and a month is exactly one twelfth of a year (730 hours, about 30.42 days). A quarter is three of those months. This keeps twelve months equal to one year in every budget:
+
+```calcmark
+rent = $389/mo
+yearly_rent = rent in year
+lease_total = rent * 3 years
+months_per_year = 1 year in months
+```
+
+`yearly_rent` is $4,668 and `lease_total` is $14,004, the same as `rent * 36 months`.
+
 ### The `from` and `ago` Keywords {#from-and-ago}
 
 Two alternative syntaxes for duration-relative dates:

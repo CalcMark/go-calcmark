@@ -97,7 +97,7 @@ func TestAllStandardFunctions(t *testing.T) {
 		// ==================== Availability Functions ====================
 
 		// downtime() - Availability to downtime
-		{"downtime 99.9% month", "downtime(99.9%, month)\n", "43.2", 0.1, false, false}, // ~43 minutes
+		{"downtime 99.9% month", "downtime(99.9%, month)\n", "43.8", 0.1, false, false}, // 730 h month
 	}
 
 	for _, tt := range tests {
