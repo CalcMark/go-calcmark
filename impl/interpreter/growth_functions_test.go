@@ -285,7 +285,7 @@ func TestLinearGrow(t *testing.T) {
 		{
 			name:  "mixed-unit quantity TB to GB",
 			input: "grow(50 GB, 20 TB, 6)",
-			want:  "122930 GB",
+			want:  "120050 GB",
 		},
 		{
 			// The previous "with duration periods" form
@@ -294,12 +294,12 @@ func TestLinearGrow(t *testing.T) {
 			// a bare number to express iteration count.
 			name:  "mixed-unit quantity with bare period count",
 			input: "grow(50 GB, 20 TB, 6)",
-			want:  "122930 GB",
+			want:  "120050 GB",
 		},
 		{
 			name:  "NL syntax mixed-unit quantity",
 			input: "grow 50 GB by 20 TB over 6",
-			want:  "122930 GB",
+			want:  "120050 GB",
 		},
 	}
 

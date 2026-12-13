@@ -53,6 +53,15 @@ track every release going forward.
 
 ### Changed
 
+- **KB, MB, GB and TB are decimal; KiB, MiB, GiB and TiB are binary.**
+  `1 GB in MB` is now 1000 (was 1024), so `1 GB in GiB` is 0.93 instead
+  of a no-op. A lowercase `b` after a capital prefix means bits (`Mb`,
+  `Gb`, `Kb`), so `1 Mb in bytes` is 125,000. All-lowercase `kb`, `mb`,
+  `gb` and `tb` stay bytes. `read()` and `transfer_time()` size their
+  input through the same table, so `read(1 GB, ssd)` is 1.82 s (was
+  1.86 s) and they now accept GiB. The `mixed_base_units` hint fires for
+  GiB with GB rather than GB with Mbps.
+
 - **Multiplication with a rate is commutative (breaking).** `8 * rate`
   now scales the rate (`$160.00/h`) exactly like `rate * 8`, and
   `3 days * rate` cancels like `rate * 3 days`. Previously a rate on the
