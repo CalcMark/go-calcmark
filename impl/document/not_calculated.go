@@ -36,7 +36,9 @@ func notCalculatedMessage(line string, parseErr error) (msg, detail string) {
 	}
 	if name, rest, ok := multiWordName(trimmed); ok {
 		snake := strings.Join(strings.Fields(name), "_")
-		return fmt.Sprintf("names can't contain spaces: try %s", snake),
+		// Ends in `did you mean "x"?` with the spaced name quoted first,
+		// so editors can apply the fix as a text swap.
+		return fmt.Sprintf("%q can't be a name because names can't contain spaces; did you mean %q?", strings.TrimSpace(name), snake),
 			fmt.Sprintf("Write: %s = %s", snake, rest)
 	}
 	if op, ok := trailingOperator(trimmed); ok {

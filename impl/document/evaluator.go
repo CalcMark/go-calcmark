@@ -198,6 +198,10 @@ func (e *Evaluator) checkTextBlockForLikelyCalculations(blockID string, block *d
 			e.addUnitOnNameWarning(blockID, block, line, i+1, lineOff, pair)
 			continue
 		}
+		if lv, ok := labelValue(line); ok {
+			e.addLabelValueWarning(blockID, block, line, i+1, lineOff, lv)
+			continue
+		}
 		isLikely, parseErr := looksLikeFailedCalculation(line)
 		if isLikely {
 			msg, detailed := reservedKeywordDiagnostic(line)
@@ -284,6 +288,32 @@ func (e *Evaluator) addUnitOnNameWarning(blockID string, block *document.TextBlo
 		Line:      line,
 		Column:    pair.Column,
 		EndColumn: pair.EndColumn,
+		DocLine:   line + lineOff,
+		EndLine:   line + lineOff,
+	})
+}
+
+// addLabelValueWarning records the label-and-amount warning for one
+// prose line. line is 1-indexed within the block.
+func (e *Evaluator) addLabelValueWarning(blockID string, block *document.TextBlock, source string, line, lineOff int, lv LabelValue) {
+	msg, detailed := labelValueMessage(lv)
+	e.diagnostics = append(e.diagnostics, BlockDiagnostic{
+		BlockID:  blockID,
+		Line:     line,
+		Severity: Warning,
+		Code:     DiagLabelValue,
+		Message:  msg,
+		Source:   source,
+	})
+	block.AddDiagnostic(document.Diagnostic{
+		BlockID:   blockID,
+		Severity:  "warning",
+		Code:      DiagLabelValue,
+		Message:   msg,
+		Detailed:  detailed,
+		Line:      line,
+		Column:    lv.Column,
+		EndColumn: lv.EndColumn,
 		DocLine:   line + lineOff,
 		EndLine:   line + lineOff,
 	})
@@ -572,6 +602,9 @@ func (e *Evaluator) evaluateCalcBlockSelective(blockID string, block *document.C
 	}
 
 	diagnostics := checker.Check(nodes)
+	if doc != nil {
+		explainDefinedBelow(diagnostics, doc, lineOff)
+	}
 
 	// Collect ALL semantic errors (not just the first) so every
 	// redefinition or type error in the block gets a diagnostic.
@@ -917,6 +950,9 @@ func (e *Evaluator) evaluateCalcBlockWithDoc(blockID string, block *document.Cal
 	}
 
 	diagnostics := checker.Check(nodes)
+	if doc != nil {
+		explainDefinedBelow(diagnostics, doc, lineOff)
+	}
 
 	// Collect ALL semantic errors (not just the first).
 	semErrs := recordSemanticErrors(block, diagnostics, lineOff)

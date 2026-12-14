@@ -34,6 +34,7 @@ var quickFixCodes = map[string]bool{
 	semantic.DiagUndefinedVariable: true,
 	implDoc.DiagHyphenatedName:     true,
 	implDoc.DiagUnitOnName:         true,
+	implDoc.DiagLabelValue:         true,
 }
 
 // quickFixes returns one "Replace with" action per suggestion in diag's
