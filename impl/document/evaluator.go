@@ -572,6 +572,9 @@ func (e *Evaluator) evaluateCalcBlockSelective(blockID string, block *document.C
 	}
 
 	diagnostics := checker.Check(nodes)
+	if doc != nil {
+		explainDefinedBelow(diagnostics, doc, lineOff)
+	}
 
 	// Collect ALL semantic errors (not just the first) so every
 	// redefinition or type error in the block gets a diagnostic.
@@ -917,6 +920,9 @@ func (e *Evaluator) evaluateCalcBlockWithDoc(blockID string, block *document.Cal
 	}
 
 	diagnostics := checker.Check(nodes)
+	if doc != nil {
+		explainDefinedBelow(diagnostics, doc, lineOff)
+	}
 
 	// Collect ALL semantic errors (not just the first).
 	semErrs := recordSemanticErrors(block, diagnostics, lineOff)
