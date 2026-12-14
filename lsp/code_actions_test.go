@@ -188,3 +188,34 @@ func TestCodeAction_UnitOnPlainNameOffersMultiply(t *testing.T) {
 		t.Errorf("edit = %+v, want n * 1 days over n days", edits)
 	}
 }
+
+// "Rent: $1,200" is a note. The server warns on the whole label and amount
+// and offers to rewrite it as "Rent = $1,200".
+func TestCodeAction_LabelValueOffersAssignment(t *testing.T) {
+	s := NewServer()
+	snap := s.evaluate("# Budget\n\nRent: $1,200")
+
+	var diag *protocol.Diagnostic
+	for _, d := range snap.Diagnostics {
+		if d.Code == "label_value" {
+			lspDiag := toLSPDiagnostic(d)
+			diag = &lspDiag
+		}
+	}
+	if diag == nil {
+		t.Fatalf("expected label_value diagnostic, got %+v", snap.Diagnostics)
+	}
+	if diag.Range.Start.Character != 0 || diag.Range.End.Character != 12 {
+		t.Errorf("range = %d..%d, want 0..12", diag.Range.Start.Character, diag.Range.End.Character)
+	}
+
+	const uri = "file:///budget.cm"
+	actions := quickFixes(uri, *diag)
+	if len(actions) != 1 {
+		t.Fatalf("expected 1 quick fix, got %d", len(actions))
+	}
+	edits := actions[0].Edit.Changes[uri]
+	if len(edits) != 1 || edits[0].NewText != "Rent = $1,200" || edits[0].Range != diag.Range {
+		t.Errorf("edit = %+v, want Rent = $1,200 over the line", edits)
+	}
+}
