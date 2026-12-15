@@ -10,6 +10,7 @@ Rules an agent must follow, because breaking them gives a missing or wrong resul
 - Read numbers from `numeric_value` and `unit`. The display `value` is rounded and may rescale units (`1234567.891` shows `1.235M`; add `as precise` for the full value).
 - Data sizes are decimal (`1 GB in MB` is `1,000 MB`); `GiB`/`MiB` are binary, and `Mb`/`Gb` are bits. A cup is 240 mL. A rate times a number stays a rate (`$389/month * 12` is `$4,668.00/month`; use `$389/month over 1 year` for a total).
 - Growth functions take a period count, not a duration: `compound $1000 by 5% over 10`.
+- To hand a document to a person, give them `https://calcmark.app/new#text=<encodeURIComponent(text)>&title=<encodeURIComponent(title)>` (or run `cm open --print file.cm`). Nothing is saved until they click Create.
 - Adding two different currencies is an error; convert one side with `in` using an `exchange` rate in frontmatter.
 
 Each page below is also available as Markdown source at https://raw.githubusercontent.com/CalcMark/go-calcmark/main/site/content/<path>.md
@@ -26,7 +27,7 @@ Each page below is also available as Markdown source at https://raw.githubuserco
 - [Formatting and display](https://calcmark.org/docs/user-guide/formatting/): rates, napkin math, `as precise`, multiplier suffixes. Source: docs/user-guide/formatting.md
 - [Frontmatter directives](https://calcmark.org/docs/user-guide/frontmatter/): `globals`, `exchange`, `scale`, `convert_to`, `measurement`, fiscal settings. Source: docs/user-guide/frontmatter.md
 - [Named tables and arrays](https://calcmark.org/docs/user-guide/tables/): Markdown tables as data. Source: docs/user-guide/tables.md
-- [CLI reference](https://calcmark.org/docs/cli-reference/): `cm eval`, `cm convert`, `cm help`. Source: docs/cli-reference.md
+- [CLI reference](https://calcmark.org/docs/cli-reference/): `cm eval`, `cm convert`, `cm open`, `cm help`. Source: docs/cli-reference.md
 
 ## Examples
 

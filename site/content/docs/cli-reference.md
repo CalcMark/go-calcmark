@@ -13,6 +13,7 @@ cm [file]            # Open editor (default command)
 cm eval [file.cm]    # Evaluate and print results
 cm convert <file.cm> # Convert to another format
 cm remote            # Open a remote document
+cm open [file]       # Hand a document to the calcmark.app web editor
 cm config            # Print or create configuration
 cm help              # Show available topics and flags
 cm help functions    # List all CalcMark functions
@@ -244,6 +245,33 @@ Each global has `.Name` and `.Value`. Each exchange rate has `.From`, `.To`, and
 </body>
 </html>
 ```
+
+---
+
+## `cm open` {#open}
+
+Open a CalcMark or Markdown file in the [calcmark.app](https://calcmark.app) web editor. The command builds an open link and opens it in your default browser. The web app shows the text and creates a document only when you click **Create document**. If you are not signed in, it opens the try-it editor instead, and the text survives signing in.
+
+### Flags
+
+| Flag | Description |
+|------|-------------|
+| `--print` | Print the link instead of opening a browser |
+| `--title` | Document title. Without it, the first heading is the title |
+| `--app` | Web app URL. Defaults to `$CALCMARK_APP_URL`, then `https://calcmark.app` |
+
+### Examples
+
+```bash
+cm open budget.cm                          # Open in the browser
+cat notes.md | cm open --title "Trip" -    # Read from standard input
+cm open --print estimate.cm                # Print the link (for agents and scripts)
+cm open --app http://localhost:8080 a.cm   # Use a self-hosted cmw server
+```
+
+### The open link
+
+The link has the form `https://calcmark.app/new#text=<text>&title=<title>`. Both values are percent-encoded the way JavaScript's `encodeURIComponent` encodes them, so a space is `%20` and `+` is `%2B`. The text sits in the URL fragment, which browsers never send to a server. Links longer than 2,000,000 characters are refused; use **Import files** on the web app's Files page for larger documents, up to 1 MB.
 
 ---
 

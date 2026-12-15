@@ -494,6 +494,16 @@ The strongest use of CalcMark for an agent is a document a person can read and c
 2. Check it: `cm eval report.cm --format json --strict`
 3. Convert: `cm convert report.cm --to=html -o report.html`
 
+### Hand a Document to the User
+
+When the person should keep editing the result, give them a document in the web app rather than a file:
+
+1. Check it: `cm eval estimate.cm --format json --strict`
+2. Get a link: `cm open --print estimate.cm`, or build it yourself as `https://calcmark.app/new#text=<encodeURIComponent(text)>&title=<encodeURIComponent(title)>`
+3. Give the person the link. Opening it shows the document and creates nothing until they click **Create document**.
+
+The text travels in the URL fragment, so it is never sent to a server until the person creates the document. `cm open` refuses links over 2,000,000 characters; for those, ask the person to use **Import files** on the Files page instead.
+
 ## Security
 
 - Always ask the user before installing `cm`
