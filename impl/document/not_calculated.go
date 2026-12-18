@@ -22,6 +22,23 @@ func notCalculatedMessage(line string, parseErr error) (msg, detail string) {
 		return fmt.Sprintf("list items are text, so %q isn't calculated", inner),
 			"Remove the list marker to calculate it: " + inner
 	}
+	if name, value, ok := approxAssignment(trimmed); ok {
+		return "\"~\" isn't supported: write \"=\" to calculate this line",
+			fmt.Sprintf("Write: %s = %s", name, value)
+	}
+	if inner, ok := strayMarkerAssignment(trimmed); ok {
+		return "\"@\" before a name isn't allowed: remove it to calculate this line",
+			"Write: " + inner
+	}
+	if name, value, ok := doubleEquals(trimmed); ok {
+		return fmt.Sprintf("\"==\" compares two values, so %s isn't set: write %s = %s", name, name, value),
+			fmt.Sprintf("Write: %s = %s", name, value)
+	}
+	if name, rest, ok := symbolName(trimmed); ok {
+		fixed := nameFromWords(name)
+		return fmt.Sprintf("%q can't be a name because names can only use letters, digits and _; did you mean %q?", name, fixed),
+			fmt.Sprintf("Write: %s = %s", fixed, rest)
+	}
 	if strings.ContainsAny(trimmed, "~≈") {
 		fixed := strings.NewReplacer("~", "", "≈", "").Replace(trimmed)
 		return "\"~\" isn't supported: remove it to calculate this line",
@@ -68,6 +85,47 @@ func listItemCalculation(trimmed string) (string, bool) {
 		}
 	}
 	return "", false
+}
+
+// doubleEquals splits "x == 5" into the name and the value.
+func doubleEquals(trimmed string) (name, value string, ok bool) {
+	before, after, found := strings.Cut(trimmed, "==")
+	name = strings.TrimSpace(before)
+	if !found || !isNameWord(name) {
+		return "", "", false
+	}
+	return name, strings.TrimSpace(after), true
+}
+
+// symbolName splits "phone+internet = $145" into a would-be name that has
+// characters other than letters, digits, _ and spaces, and the value.
+func symbolName(trimmed string) (name, rest string, ok bool) {
+	before, after, found := strings.Cut(trimmed, "=")
+	name = strings.TrimSpace(before)
+	if !found || name == "" || !unicode.IsLetter([]rune(name)[0]) {
+		return "", "", false
+	}
+	hasSymbol := false
+	for _, r := range name {
+		if r == '_' || r == ' ' || unicode.IsLetter(r) || unicode.IsDigit(r) {
+			continue
+		}
+		hasSymbol = true
+	}
+	rest = strings.TrimSpace(after)
+	if !hasSymbol || nameFromWords(name) == "" || !hasCalculationToken(rest) {
+		return "", "", false
+	}
+	return name, rest, true
+}
+
+// nameFromWords joins the letter-and-digit runs of s with "_":
+// "B is what % cheaper" becomes "B_is_what_cheaper".
+func nameFromWords(s string) string {
+	words := strings.FieldsFunc(s, func(r rune) bool {
+		return r != '_' && !unicode.IsLetter(r) && !unicode.IsDigit(r)
+	})
+	return strings.Join(words, "_")
 }
 
 // multiWordName splits "under budget = expr" into the spaced name and the

@@ -3,6 +3,7 @@ package document
 import (
 	"fmt"
 	"strings"
+	"unicode"
 
 	"github.com/CalcMark/go-calcmark/v2/spec/lexer"
 	"github.com/CalcMark/go-calcmark/v2/spec/parser"
@@ -79,13 +80,17 @@ var calculationIndicators = []CalculationIndicator{
 	},
 	{
 		Name:        "multi_word_assignment",
-		Description: "Words then = (e.g., 'under budget = 4680 < 5000')",
+		Description: "Words, possibly joined by symbols, then = (e.g., 'under budget = 4680 < 5000', 'phone+internet = $145', 'cost per user = $1,200 / 40')",
 		Check: func(tokens []lexer.Token) bool {
 			i := 0
-			for i < len(tokens) && tokens[i].Type == lexer.IDENTIFIER {
+			words := 0
+			for i < len(tokens) && isNamePartToken(tokens[i], i == 0) {
+				if isWordToken(tokens[i]) {
+					words++
+				}
 				i++
 			}
-			if i < 2 || i >= len(tokens) || tokens[i].Type != lexer.ASSIGN {
+			if words == 0 || i < 2 || i >= len(tokens) || tokens[i].Type != lexer.ASSIGN {
 				return false
 			}
 			return tokensHaveCalculation(tokens[i+1:])
@@ -137,13 +142,18 @@ func looksLikeFailedCalculation(line string) (bool, error) {
 	if lexErr != nil {
 		// Lexer failed - could be markdown with special chars
 		// Check if it at least starts like an assignment (fallback heuristic)
-		return startsLikeAssignment(trimmed), lexErr
+		return unlexableCalculation(trimmed), lexErr
 	}
 
 	// Filter meaningful tokens (exclude NEWLINE, EOF)
 	meaningful := filterMeaningful(tokens)
 	if len(meaningful) == 0 {
 		return false, nil
+	}
+
+	// "x == 5" parses, but as a comparison it sets nothing.
+	if comparesInsteadOfAssigns(meaningful) {
+		return true, nil
 	}
 
 	// Check against all calculation indicators
@@ -174,6 +184,104 @@ func looksLikeFailedCalculation(line string) (bool, error) {
 // likely calculation attempts. This is useful for documentation and debugging.
 func GetCalculationIndicators() []CalculationIndicator {
 	return calculationIndicators
+}
+
+// isWordToken reports a token that reads as a word: a name, or a keyword
+// such as "per" or "in" that people use inside names.
+func isWordToken(t lexer.Token) bool {
+	if t.Type == lexer.IDENTIFIER {
+		return true
+	}
+	if t.Value == "" {
+		return false
+	}
+	for _, r := range t.Value {
+		if !unicode.IsLetter(r) {
+			return false
+		}
+	}
+	return true
+}
+
+// isNamePartToken reports a token that can sit in a would-be name before
+// "=": a word, or a symbol people put between words ("phone+internet",
+// "what % cheaper"). The first token must be a word.
+func isNamePartToken(t lexer.Token, first bool) bool {
+	if isWordToken(t) {
+		return true
+	}
+	if first {
+		return false
+	}
+	switch t.Type {
+	case lexer.PLUS, lexer.MINUS, lexer.MODULUS, lexer.MULTIPLY, lexer.DIVIDE:
+		return true
+	}
+	return false
+}
+
+// comparesInsteadOfAssigns reports "x == 5" on a line of its own: "=="
+// compares, so the line sets nothing even though it parses.
+func comparesInsteadOfAssigns(tokens []lexer.Token) bool {
+	return len(tokens) >= 3 && tokens[0].Type == lexer.IDENTIFIER && tokens[1].Type == lexer.EQUAL
+}
+
+// unlexableCalculation catches lines the lexer rejects but that read as
+// calculations: "eating out ~ $250", "tip ~ 15%", "@ lunch = $12".
+func unlexableCalculation(trimmed string) bool {
+	if startsLikeAssignment(trimmed) {
+		return true
+	}
+	if _, _, ok := approxAssignment(trimmed); ok {
+		return true
+	}
+	_, ok := strayMarkerAssignment(trimmed)
+	return ok
+}
+
+// approxAssignment splits "eating out ~ $250" into the name and the value
+// when "~" (or "≈") stands where "=" belongs.
+func approxAssignment(trimmed string) (name, value string, ok bool) {
+	if strings.Contains(trimmed, "=") {
+		return "", "", false
+	}
+	for _, sym := range []string{"~", "≈"} {
+		before, after, found := strings.Cut(trimmed, sym)
+		if !found {
+			continue
+		}
+		words := strings.Fields(before)
+		value = strings.TrimSpace(after)
+		// The value must be a whole calculation on its own, so prose
+		// like "rose to ~68% in Q3" stays quiet.
+		if len(words) == 0 || len(words) > 4 || !strings.ContainsAny(value, "0123456789") {
+			return "", "", false
+		}
+		if nodes, err := parser.Parse("x = " + value + "\n"); err != nil || len(nodes) != 1 {
+			return "", "", false
+		}
+		for _, w := range words {
+			if !isNameWord(w) {
+				return "", "", false
+			}
+		}
+		return strings.Join(words, "_"), value, true
+	}
+	return "", "", false
+}
+
+// strayMarkerAssignment strips a leading "@" from "@ lunch = $12" and
+// returns the assignment behind it.
+func strayMarkerAssignment(trimmed string) (string, bool) {
+	inner, found := strings.CutPrefix(trimmed, "@")
+	if !found {
+		return "", false
+	}
+	inner = strings.TrimSpace(inner)
+	if !startsLikeAssignment(inner) {
+		return "", false
+	}
+	return inner, true
 }
 
 // startsLikeAssignment checks if a string starts with identifier = pattern
