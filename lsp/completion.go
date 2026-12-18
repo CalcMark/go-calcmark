@@ -576,14 +576,26 @@ func buildFunctionSnippet(funcName string) string {
 	}
 
 	var params []string
-	for i, p := range spec.Params {
-		placeholder := p.Name
-		if len(p.Examples) > 0 {
-			placeholder = p.Examples[0]
+	for _, p := range spec.Params {
+		for _, placeholder := range paramPlaceholders(p) {
+			params = append(params, fmt.Sprintf("${%d:%s}", len(params)+1, placeholder))
 		}
-		params = append(params, fmt.Sprintf("${%d:%s}", i+1, placeholder))
 	}
 	return funcName + "(" + strings.Join(params, ", ") + ")"
+}
+
+// paramPlaceholders is the placeholder text for one parameter. A variadic
+// parameter whose example lists several values ("4, 9, 1") gets one
+// placeholder per value, so Tab moves argument by argument.
+func paramPlaceholders(p types.ParamSpec) []string {
+	if len(p.Examples) == 0 {
+		return []string{p.Name}
+	}
+	example := p.Examples[0]
+	if !p.Variadic {
+		return []string{example}
+	}
+	return strings.Split(example, ", ")
 }
 
 // buildFunctionDoc creates rich markdown documentation for a function,

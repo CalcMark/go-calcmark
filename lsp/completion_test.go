@@ -591,3 +591,20 @@ func TestEnumValueCompletions_InsideStringSuppressed(t *testing.T) {
 		t.Errorf("expected no enum items when cursor is inside a string literal, got %d", len(items))
 	}
 }
+
+// WP-K.4: a variadic parameter whose example lists several values gets
+// one placeholder per value, so Tab walks from the first argument to the
+// next instead of selecting "4, 9, 1" as one block.
+func TestBuildFunctionSnippetOnePlaceholderPerArgument(t *testing.T) {
+	cases := map[string]string{
+		"max":  "max(${1:4}, ${2:9}, ${3:1})",
+		"min":  "min(${1:4}, ${2:9}, ${3:1})",
+		"sum":  "sum(${1:1}, ${2:2}, ${3:3})",
+		"sqrt": "sqrt(${1:16})",
+	}
+	for name, want := range cases {
+		if got := buildFunctionSnippet(name); got != want {
+			t.Errorf("buildFunctionSnippet(%q) = %q, want %q", name, got, want)
+		}
+	}
+}
