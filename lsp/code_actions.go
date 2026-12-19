@@ -20,6 +20,7 @@ func (s *Server) textDocumentCodeAction(_ *glsp.Context, params *protocol.CodeAc
 	var actions []protocol.CodeAction
 	for _, diag := range params.Context.Diagnostics {
 		actions = append(actions, quickFixes(params.TextDocument.URI, diag)...)
+		actions = append(actions, suggestionActions(params.TextDocument.URI, diag)...)
 	}
 
 	if len(actions) == 0 {
@@ -66,7 +67,7 @@ func quickFixes(uri protocol.DocumentUri, diag protocol.Diagnostic) []protocol.C
 
 // diagnosticCode extracts the code string from an LSP diagnostic.
 func diagnosticCode(diag protocol.Diagnostic) string {
-	if diag.Code == nil {
+	if diag.Code == nil || diag.Code.Value == nil {
 		return ""
 	}
 	return fmt.Sprintf("%v", diag.Code.Value)

@@ -143,6 +143,7 @@ type Diagnostic struct {
 	DocLine   int    // 1-indexed document-absolute line number (0 if unknown)
 	EndLine   int    // 1-indexed end line (0 if unknown — falls back to start line)
 	EndColumn int    // 1-indexed end column (0 if unknown — falls back to end-of-line)
+	Data      any    // Structured payload for editors (LSP Diagnostic.data); nil for most diagnostics
 }
 
 // ReplaceBlockSource replaces the source of a block and propagates changes.

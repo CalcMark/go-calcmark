@@ -621,22 +621,8 @@ func (e *Evaluator) evaluateCalcBlockSelective(blockID string, block *document.C
 	// doc-absolute 0-indexed lines so `definedLines` recorded in the
 	// environment compares directly against the LSP's cursor position.
 	interp.SetLineOffset(lineOff)
-	if doc != nil && doc.GetFrontmatter() != nil {
-		fm := doc.GetFrontmatter()
-		interp.SetDirectiveResolver(NewDirectiveResolver(fm))
-		// Wire measurement conventions (pre-interpreter: affects unit name resolution)
-		if fm.Measurement != nil {
-			interp.SetMeasurement(&fm.Measurement.MeasurementConfig)
-		}
-		// Wire fiscal year configuration for FQ/FY expressions, including
-		// the optional calendar_year_offset (defaults to "before").
-		if fm.FiscalYearStarts != nil {
-			interp.SetFiscalCalendar(
-				fm.FiscalYearStarts.Month,
-				fm.FiscalYearStarts.Day,
-				toFYLabelMode(fm.CalendarYearOffset),
-			)
-		}
+	if doc != nil {
+		configureFromFrontmatter(interp, doc.GetFrontmatter())
 	}
 	results := make([]types.Type, 0, len(stmts))
 	var firstErr error
@@ -968,22 +954,8 @@ func (e *Evaluator) evaluateCalcBlockWithDoc(blockID string, block *document.Cal
 	// doc-absolute 0-indexed lines so `definedLines` recorded in the
 	// environment compares directly against the LSP's cursor position.
 	interp.SetLineOffset(lineOff)
-	if doc != nil && doc.GetFrontmatter() != nil {
-		fm := doc.GetFrontmatter()
-		interp.SetDirectiveResolver(NewDirectiveResolver(fm))
-		// Wire measurement conventions (pre-interpreter: affects unit name resolution)
-		if fm.Measurement != nil {
-			interp.SetMeasurement(&fm.Measurement.MeasurementConfig)
-		}
-		// Wire fiscal year configuration for FQ/FY expressions, including
-		// the optional calendar_year_offset (defaults to "before").
-		if fm.FiscalYearStarts != nil {
-			interp.SetFiscalCalendar(
-				fm.FiscalYearStarts.Month,
-				fm.FiscalYearStarts.Day,
-				toFYLabelMode(fm.CalendarYearOffset),
-			)
-		}
+	if doc != nil {
+		configureFromFrontmatter(interp, doc.GetFrontmatter())
 	}
 	results := make([]types.Type, 0, len(stmts))
 	var firstErr error
@@ -1087,6 +1059,12 @@ func (e *Evaluator) evaluateCalcBlockWithDoc(blockID string, block *document.Cal
 // correctly. Prefer it when nonzero; otherwise fall back to the flat-CM
 // contiguous-block-source arithmetic, which is correct for sources where
 // every host-doc line lives inside some block's Source().
+// BlockLineOffset is the number of document lines before block
+// targetID's first line, frontmatter included.
+func BlockLineOffset(doc *document.Document, targetID string) int {
+	return blockLineOffset(doc, targetID)
+}
+
 func blockLineOffset(doc *document.Document, targetID string) int {
 	if node, ok := doc.GetBlock(targetID); ok && node.HostLineOffset > 0 {
 		return node.HostLineOffset
@@ -1108,6 +1086,57 @@ func blockLineOffset(doc *document.Document, targetID string) int {
 	}
 
 	return offset
+}
+
+// configureFromFrontmatter wires the document's frontmatter (globals,
+// exchange rates, measurement, fiscal year) into interp. A nil fm leaves
+// interp as it is.
+func configureFromFrontmatter(interp *interpreter.Interpreter, fm *document.Frontmatter) {
+	if fm == nil {
+		return
+	}
+	interp.SetDirectiveResolver(NewDirectiveResolver(fm))
+	// Wire measurement conventions (pre-interpreter: affects unit name resolution)
+	if fm.Measurement != nil {
+		interp.SetMeasurement(&fm.Measurement.MeasurementConfig)
+	}
+	// Wire fiscal year configuration for FQ/FY expressions, including
+	// the optional calendar_year_offset (defaults to "before").
+	if fm.FiscalYearStarts != nil {
+		interp.SetFiscalCalendar(
+			fm.FiscalYearStarts.Month,
+			fm.FiscalYearStarts.Day,
+			toFYLabelMode(fm.CalendarYearOffset),
+		)
+	}
+}
+
+// EvalExpression evaluates one expression against the variables the
+// last Evaluate defined, with doc's frontmatter. Editors use it to
+// preview a rewrite of a line. Assignments are refused, so the
+// variables never change and need no copy.
+func (e *Evaluator) EvalExpression(doc *document.Document, expr string) (types.Type, error) {
+	nodes, err := parser.Parse(strings.TrimSpace(expr) + "\n")
+	if err != nil {
+		return nil, err
+	}
+	for _, n := range nodes {
+		if _, ok := n.(*ast.Assignment); ok {
+			return nil, errors.New("EvalExpression takes an expression, not an assignment")
+		}
+	}
+	interp := interpreter.NewInterpreterWithEnv(e.env)
+	if doc != nil {
+		configureFromFrontmatter(interp, doc.GetFrontmatter())
+	}
+	results, err := interp.Eval(nodes)
+	if err != nil {
+		return nil, err
+	}
+	if len(results) == 0 {
+		return nil, nil
+	}
+	return results[len(results)-1], nil
 }
 
 // applyTransforms applies scale/convert_to frontmatter transforms to block results.

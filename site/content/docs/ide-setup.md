@@ -328,7 +328,26 @@ cm watch --port 8080 budget.cm    # Custom port (default: 3141)
 | Document symbols | Variables and headings in outline view |
 | Semantic tokens | Context-aware highlighting (calc vs Markdown lines) |
 | Code actions | Quick fixes for undefined variables ("did you mean?") |
+| Suggestions | Hints that offer a clearer form for a line that already works |
 | Signature help | Parameter hints for both function-call and natural-language syntax |
+
+### Suggestions
+
+Some lines compute what you meant in a roundabout way. The LSP sends these
+as hints (severity Hint, code `suggestion`) with a rewrite you can apply as a
+code action. Nothing changes until you accept one.
+
+| You write | Shows | Suggested | Shows |
+|-----------|-------|-----------|-------|
+| `a / b` | `0.2` | `a as % of b` | `20%` |
+| `a / b * 100` | `20` | `a as % of b` | `20%` |
+| `price * 15 / 100` | `$12.00` | `15% of price` | `$12.00` |
+| `m / 60` (m = 90 minutes) | `1.5 minutes` | `m in hours` | `1.5 hours` |
+| `s / 1024 / 1024` (s in bytes) | `4.768 bytes` | `s in MiB` | `4.768 MiB` |
+
+A share is suggested only when both sides are the same kind and the result
+is between 0 and 1. Every rewrite is evaluated first, and offered only when
+it agrees with the original line.
 
 ### Autocomplete Details
 
