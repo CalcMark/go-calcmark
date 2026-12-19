@@ -221,6 +221,9 @@ func evalConvertRateFunc(interp *Interpreter, f *ast.FunctionCall) (types.Type, 
 	}
 
 	rate, ok := rateVal.(*types.Rate)
+	if n, isNumber := rateVal.(*types.Number); !ok && isNumber {
+		return nil, plainNumberRateError(f.Arguments[0], f.Arguments[1], n)
+	}
 	if !ok {
 		return nil, fmt.Errorf("convert_rate() first argument must be a rate, got %s", describeValue(rateVal))
 	}

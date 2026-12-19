@@ -115,6 +115,9 @@ func (interp *Interpreter) evalUnitConversion(u *ast.UnitConversion) (types.Type
 		if _, isDate := result.(*types.Date); isDate {
 			return nil, fmt.Errorf("'in' conversion requires a period (got Date — use a period like 'this month', 'Q1', or 'FQ1')")
 		}
+		if n, isNumber := result.(*types.Number); isNumber {
+			return nil, plainNumberConversionError(u.Quantity, n, u.TargetUnit)
+		}
 		return nil, fmt.Errorf("'in' conversion requires a quantity or duration, got %s", describeValue(result))
 	}
 

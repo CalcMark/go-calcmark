@@ -259,12 +259,20 @@ func (e *Evaluator) addHyphenatedNameWarning(blockID string, block *document.Tex
 // isPlainNumber reports whether name is a variable defined so far whose
 // value is a plain number (no unit).
 func (e *Evaluator) isPlainNumber(name string) bool {
-	v, ok := e.env.Get(name)
-	if !ok {
-		return false
+	return plainNumberIn(e.env)(name)
+}
+
+// plainNumberIn reports, for a name, whether env holds a plain number
+// (no unit) under it.
+func plainNumberIn(env *interpreter.Environment) func(string) bool {
+	return func(name string) bool {
+		v, ok := env.Get(name)
+		if !ok {
+			return false
+		}
+		_, isNumber := v.(*types.Number)
+		return isNumber
 	}
-	_, isNumber := v.(*types.Number)
-	return isNumber
 }
 
 // addUnitOnNameWarning records the unit-on-name warning for one prose
@@ -632,6 +640,7 @@ func (e *Evaluator) evaluateCalcBlockSelective(blockID string, block *document.C
 		// Lines that did not parse keep their slot with no value.
 		if stmt.Err != nil {
 			results = append(results, nil)
+			explainUnitOnName(block, stmt.Err.Line, evalEnv)
 			continue
 		}
 		node := stmt.Node
@@ -965,6 +974,7 @@ func (e *Evaluator) evaluateCalcBlockWithDoc(blockID string, block *document.Cal
 		// Lines that did not parse keep their slot with no value.
 		if stmt.Err != nil {
 			results = append(results, nil)
+			explainUnitOnName(block, stmt.Err.Line, e.env)
 			continue
 		}
 		node := stmt.Node

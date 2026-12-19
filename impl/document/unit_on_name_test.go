@@ -36,6 +36,9 @@ func TestUnitOnPlainName(t *testing.T) {
 		{"months", "today + n months", true, "n months", "n * 1 months", 9, 17},
 		{"weight", "n kg in lb", true, "n kg", "n * 1 kg", 1, 5},
 		{"indented", "  n days", true, "n days", "n * 1 days", 3, 9},
+		{"parenthesised name", "x = (n) days", true, "(n) days", "n * 1 days", 5, 13},
+		{"dollar before name", "price = $n", true, "$n", "n * $1", 9, 11},
+		{"euro before name", "€n in GBP", true, "€n", "n * €1", 1, 3},
 
 		// Not this mistake.
 		{"name not defined", "m days", false, "", "", 0, 0},
@@ -49,6 +52,9 @@ func TestUnitOnPlainName(t *testing.T) {
 		{"undeclared three capitals", "n API calls", false, "", "", 0, 0},
 		{"undeclared code alone", "n XYZ", false, "", "", 0, 0},
 		{"empty", "", false, "", "", 0, 0},
+		{"dollar before undefined name", "costs $m", false, "", "", 0, 0},
+		{"dollar amount", "costs $15", false, "", "", 0, 0},
+		{"parenthesised then prose", "(n) days were long and the food was great", false, "", "", 0, 0},
 	}
 
 	for _, tt := range tests {
@@ -137,5 +143,53 @@ func TestUnitOnPlainName_SuggestionEvaluates(t *testing.T) {
 	}
 	if d := findDiag(allBlockDiagnostics(doc), DiagUnitOnName); d != nil {
 		t.Errorf("fixed line still warns: %+v", d)
+	}
+}
+
+// Inside a cm fence every line must calculate, so "n days" there is an
+// error, and it should name the same fix as the prose warning instead of
+// a generic parse error.
+func TestEvaluate_UnitOnPlainName_InFenceIsErrorWithSuggestion(t *testing.T) {
+	for _, src := range []string{
+		"n = 15\n\n```cm\nx = n days\n```\n",
+		"```cm\nn = 15\nx = n days\n```\n",
+	} {
+		doc, err := calcmarkDoc.NewDocument(src)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = NewEvaluator().Evaluate(doc)
+		d := findDiag(allBlockDiagnostics(doc), DiagUnitOnName)
+		if d == nil {
+			t.Fatalf("%q: expected a %s diagnostic, got %+v", src, DiagUnitOnName, allBlockDiagnostics(doc))
+		}
+		if d.Severity != "error" || !strings.Contains(d.Message, `did you mean "n * 1 days"?`) {
+			t.Errorf("%q: severity/message = %q/%q", src, d.Severity, d.Message)
+		}
+		if d.Column != 5 || d.EndColumn != 11 {
+			t.Errorf("%q: columns = %d..%d, want 5..11", src, d.Column, d.EndColumn)
+		}
+		if p := findDiag(allBlockDiagnostics(doc), "parse_error"); p != nil {
+			t.Errorf("%q: the generic parse error should be replaced, got %+v", src, p)
+		}
+	}
+}
+
+// "$n" and "(n) days" get the same fix as "n days" on a prose line.
+func TestEvaluate_SymbolAndParenOnPlainName_Warn(t *testing.T) {
+	cases := map[string]string{
+		"n = 15\n\nprice = $n\n":   `did you mean "n * $1"?`,
+		"n = 15\n\nx = (n) days\n": `did you mean "n * 1 days"?`,
+	}
+	for src, want := range cases {
+		doc, err := calcmarkDoc.NewDocument(src)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = NewEvaluator().Evaluate(doc)
+		d := findDiag(allBlockDiagnostics(doc), DiagUnitOnName)
+		if d == nil || !strings.Contains(d.Message, want) {
+			t.Errorf("%q: want a %s diagnostic containing %q, got %+v", src, DiagUnitOnName, want, allBlockDiagnostics(doc))
+		}
 	}
 }

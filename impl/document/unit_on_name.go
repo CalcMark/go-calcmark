@@ -39,57 +39,118 @@ var notUnitWords = map[string]bool{
 	"or": true, "not": true, "ago": true, "off": true,
 }
 
-// unitOnPlainName finds "name unit" pairs on line, where isPlainNumber
-// says the name holds a plain number and the next word is a known unit,
-// time unit or currency code. isDeclaredCurrency covers codes outside the
-// built-in table that the document's exchange rates name (CLP). It reports the first pair only when writing
-// every pair as "name * 1 unit" makes the whole line parse, which keeps
+// unitFix is one place on a line where a unit sits on a plain-number
+// name, as a byte range and the text that should replace it.
+type unitFix struct {
+	start, end  int    // byte range of the text to replace
+	name        string // the plain-number name
+	replacement string // e.g. "n * 1 days" or "n * $1"
+}
+
+// unitOnPlainName finds places on line where a unit is written on a name
+// that isPlainNumber says holds a plain number: "n days", "(n) days" or
+// "$n". The unit may be a known unit, time unit or currency code;
+// isDeclaredCurrency covers codes outside the built-in table that the
+// document's exchange rates name (CLP). It reports the first place only
+// when applying every fix makes the whole line parse, which keeps
 // ordinary prose quiet.
 func unitOnPlainName(line string, isPlainNumber, isDeclaredCurrency func(string) bool) (UnitOnName, bool) {
-	words := wordPattern.FindAllStringIndex(line, -1)
-	var pairs [][2][]int
-	for i := 0; i+1 < len(words); i++ {
-		name, unit := words[i], words[i+1]
-		if !isUnitAfterName(line, name, unit, isPlainNumber, isDeclaredCurrency) {
-			continue
-		}
-		pairs = append(pairs, [2][]int{name, unit})
-		i++ // a unit can't also be the next pair's name
-	}
-	if len(pairs) == 0 {
+	fixes := unitFixes(line, isPlainNumber, isDeclaredCurrency)
+	if len(fixes) == 0 {
 		return UnitOnName{}, false
 	}
 
 	rewritten := line
-	for _, pair := range slices.Backward(pairs) {
-		end := pair[0][1]
-		rewritten = rewritten[:end] + " * 1" + rewritten[end:]
+	for _, f := range slices.Backward(fixes) {
+		rewritten = rewritten[:f.start] + f.replacement + rewritten[f.end:]
 	}
 	if _, err := parser.Parse(strings.TrimSpace(rewritten) + "\n"); err != nil {
 		return UnitOnName{}, false
 	}
 
-	first := pairs[0]
-	name := line[first[0][0]:first[0][1]]
-	unit := line[first[1][0]:first[1][1]]
-	col := utf8.RuneCountInString(line[:first[0][0]]) + 1
-	text := line[first[0][0]:first[1][1]]
+	first := fixes[0]
+	text := line[first.start:first.end]
+	col := utf8.RuneCountInString(line[:first.start]) + 1
 	return UnitOnName{
-		Name:       name,
+		Name:       first.name,
 		Text:       text,
-		Suggestion: name + " * 1 " + unit,
+		Suggestion: first.replacement,
 		Column:     col,
 		EndColumn:  col + utf8.RuneCountInString(text),
 	}, true
 }
 
-// isUnitAfterName reports whether the two adjacent words are a plain-number
-// name followed, after spaces only, by a unit word. The name must not be
-// glued to a number or a dot ("15days", "a.b").
-func isUnitAfterName(line string, name, unit []int, isPlainNumber, isDeclaredCurrency func(string) bool) bool {
-	if strings.Trim(line[name[1]:unit[0]], " \t") != "" || name[1] == unit[0] {
-		return false
+// unitFixes lists every unit-on-name place on line, left to right.
+func unitFixes(line string, isPlainNumber, isDeclaredCurrency func(string) bool) []unitFix {
+	words := wordPattern.FindAllStringIndex(line, -1)
+	var fixes []unitFix
+	for i := 0; i < len(words); i++ {
+		name := words[i]
+		if f, ok := symbolOnName(line, name, isPlainNumber); ok {
+			fixes = append(fixes, f)
+			continue
+		}
+		if i+1 >= len(words) {
+			break
+		}
+		unit := words[i+1]
+		start, ok := nameStart(line, name, unit)
+		if !ok || !isUnitAfterName(line, name, unit, isPlainNumber, isDeclaredCurrency) {
+			continue
+		}
+		n := line[name[0]:name[1]]
+		fixes = append(fixes, unitFix{
+			start:       start,
+			end:         unit[1],
+			name:        n,
+			replacement: n + " * 1 " + line[unit[0]:unit[1]],
+		})
+		i++ // a unit can't also be the next pair's name
 	}
+	return fixes
+}
+
+// nameStart returns where the text to replace starts: the name itself,
+// or its opening parenthesis in "(n) days". ok is false unless only
+// spaces (after that one closing parenthesis) sit between name and unit.
+func nameStart(line string, name, unit []int) (start int, ok bool) {
+	between := line[name[1]:unit[0]]
+	if !strings.HasPrefix(between, ")") {
+		return name[0], strings.Trim(between, " \t") == "" && between != ""
+	}
+	if name[0] == 0 || line[name[0]-1] != '(' {
+		return 0, false
+	}
+	rest := between[1:]
+	return name[0] - 1, strings.Trim(rest, " \t") == "" && rest != ""
+}
+
+// currencySymbols are the symbols a money amount can start with.
+const currencySymbols = "$€£¥"
+
+// symbolOnName reports "$n": a currency symbol written straight before a
+// plain-number name. The fix is "n * $1".
+func symbolOnName(line string, name []int, isPlainNumber func(string) bool) (unitFix, bool) {
+	before := line[:name[0]]
+	r, size := utf8.DecodeLastRuneInString(before)
+	if size == 0 || !strings.ContainsRune(currencySymbols, r) {
+		return unitFix{}, false
+	}
+	start := name[0] - size
+	if start > 0 && !strings.ContainsAny(line[start-1:start], " \t(=+-*/") {
+		return unitFix{}, false
+	}
+	n := line[name[0]:name[1]]
+	if !isPlainNumber(n) {
+		return unitFix{}, false
+	}
+	return unitFix{start: start, end: name[1], name: n, replacement: n + " * " + string(r) + "1"}, true
+}
+
+// isUnitAfterName reports whether the two adjacent words are a plain-number
+// name followed by a unit word (nameStart checks what sits between them).
+// The name must not be glued to a number or a dot ("15days", "a.b").
+func isUnitAfterName(line string, name, unit []int, isPlainNumber, isDeclaredCurrency func(string) bool) bool {
 	if name[0] > 0 && strings.ContainsAny(line[name[0]-1:name[0]], "0123456789.@") {
 		return false
 	}
