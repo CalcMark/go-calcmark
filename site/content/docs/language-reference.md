@@ -703,8 +703,14 @@ checkout = today + stay
 Here `stay` is 15 days. Written as `nights days`, the line stays prose and carries a warning:
 
 ```text
-nights days    -> warning: did you mean "nights * 1 days"?
+nights days      -> warning: did you mean "nights * 1 days"?
+(nights) days    -> warning: did you mean "nights * 1 days"?
+$nights          -> warning: did you mean "nights * $1"?
+nights in days   -> error: ... to make it days, write nights * 1 days
+nights per day   -> error: ... to make it 15 per day, write nights * 1 per day
 ```
+
+Inside a ```` ```cm ```` fence, `nights days` is an error with the same suggestion.
 
 #### Rates
 

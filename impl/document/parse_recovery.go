@@ -4,6 +4,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/CalcMark/go-calcmark/v2/impl/interpreter"
 	"github.com/CalcMark/go-calcmark/v2/spec/ast"
 	"github.com/CalcMark/go-calcmark/v2/spec/document"
 	"github.com/CalcMark/go-calcmark/v2/spec/parser"
@@ -118,4 +119,40 @@ func firstNonNil(errs ...error) error {
 		}
 	}
 	return nil
+}
+
+// explainUnitOnName swaps the generic parse error on a calc-block line
+// for the unit-on-name explanation when the line writes a unit on a
+// plain-number name ("x = n days" in a cm fence). It runs during
+// evaluation, so env already holds the lines above. line is 1-indexed
+// within the block.
+func explainUnitOnName(block *document.CalcBlock, line int, env *interpreter.Environment) {
+	source := block.Source()
+	if line < 1 || line > len(source) {
+		return
+	}
+	pair, ok := unitOnPlainName(source[line-1], plainNumberIn(env), env.DeclaresCurrency)
+	if !ok {
+		return
+	}
+	msg, detailed := unitOnNameMessage(pair)
+	diags := block.Diagnostics()
+	for i, d := range diags {
+		if d.Code != "parse_error" || d.Line != line {
+			continue
+		}
+		diags[i] = document.Diagnostic{
+			BlockID:   d.BlockID,
+			Severity:  "error",
+			Code:      DiagUnitOnName,
+			Message:   msg,
+			Detailed:  detailed,
+			Line:      line,
+			Column:    pair.Column,
+			EndColumn: pair.EndColumn,
+			DocLine:   d.DocLine,
+			EndLine:   d.DocLine,
+		}
+	}
+	block.SetDiagnostics(diags)
 }
