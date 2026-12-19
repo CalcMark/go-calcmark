@@ -247,6 +247,7 @@ func toLSPDiagnostic(d specDoc.Diagnostic) protocol.Diagnostic {
 		Code:     &protocol.IntegerOrString{Value: code},
 		Source:   strPtr(serverName),
 		Message:  message,
+		Data:     d.Data,
 	}
 }
 

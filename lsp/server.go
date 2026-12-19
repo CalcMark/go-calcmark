@@ -316,6 +316,7 @@ func (s *Server) evaluateEditing(source string, editingLine int) *DocumentSnapsh
 			snap.Diagnostics = append(snap.Diagnostics, b.Diagnostics()...)
 		}
 	}
+	snap.Diagnostics = append(snap.Diagnostics, collectSuggestions(snap)...)
 
 	return snap
 }
