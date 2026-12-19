@@ -1056,6 +1056,17 @@ func (l *Lexer) Tokenize() ([]Token, error) {
 			continue
 		}
 
+		// "~" right before a value marks it as an estimate ("~1200").
+		if char == '~' {
+			tok, err := l.readTilde()
+			if err != nil {
+				return nil, err
+			}
+			tokens = append(tokens, tok)
+			l.advance()
+			continue
+		}
+
 		// Comparison and assignment operators
 		if char == '=' {
 			// Check for ==
@@ -1360,4 +1371,26 @@ func endsValue(t TokenType) bool {
 		return true
 	}
 	return false
+}
+
+// readTilde lexes the estimate prefix. It must touch the value it
+// estimates, so "~ 5" and a trailing "~" are errors, and "~~" is markdown
+// strikethrough, never a double estimate.
+func (l *Lexer) readTilde() (Token, error) {
+	next := l.peek(1)
+	if next == '~' {
+		return Token{}, &LexerError{
+			Message: "\"~~\" is strikethrough in markdown, not a calculation",
+			Line:    l.line(),
+			Column:  l.column(),
+		}
+	}
+	if next == 0 || unicode.IsSpace(next) {
+		return Token{}, &LexerError{
+			Message: "\"~\" goes right before the value it estimates, as in ~1200",
+			Line:    l.line(),
+			Column:  l.column(),
+		}
+	}
+	return l.makeToken(TILDE, "~", 1), nil
 }

@@ -248,7 +248,7 @@ func mapTokenType(tok lexer.Token) (int, int, bool) {
 
 	// Keywords
 	case lexer.AS, lexer.AT, lexer.FROM, lexer.IN, lexer.OF, lexer.PER,
-		lexer.OVER, lexer.WITH, lexer.NAPKIN, lexer.PRECISE, lexer.DOWNTIME,
+		lexer.OVER, lexer.WITH, lexer.NAPKIN, lexer.TILDE, lexer.PRECISE, lexer.DOWNTIME,
 		lexer.IF, lexer.THEN, lexer.ELSE, lexer.ELIF, lexer.END, lexer.FOR,
 		lexer.WHILE, lexer.RETURN, lexer.BREAK, lexer.CONTINUE, lexer.LET, lexer.CONST,
 		lexer.AND, lexer.OR, lexer.NOT:

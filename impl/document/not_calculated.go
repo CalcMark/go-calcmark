@@ -23,8 +23,8 @@ func notCalculatedMessage(line string, parseErr error) (msg, detail string) {
 			"Remove the list marker to calculate it: " + inner
 	}
 	if name, value, ok := approxAssignment(trimmed); ok {
-		return "\"~\" isn't supported: write \"=\" to calculate this line",
-			fmt.Sprintf("Write: %s = %s", name, value)
+		return "\"~\" can't stand for \"=\": write \"=\" to calculate this line, and \"~\" right before a value marks it as an estimate",
+			fmt.Sprintf("Write: %s = ~%s", name, value)
 	}
 	if inner, ok := strayMarkerAssignment(trimmed); ok {
 		return "\"@\" before a name isn't allowed: remove it to calculate this line",
@@ -40,9 +40,7 @@ func notCalculatedMessage(line string, parseErr error) (msg, detail string) {
 			fmt.Sprintf("Write: %s = %s", fixed, rest)
 	}
 	if strings.ContainsAny(trimmed, "~≈") {
-		fixed := strings.NewReplacer("~", "", "≈", "").Replace(trimmed)
-		return "\"~\" isn't supported: remove it to calculate this line",
-			"Write: " + strings.Join(strings.Fields(fixed), " ")
+		return looseEstimateMessage(trimmed)
 	}
 	if name, ok := digitLedName(trimmed); ok {
 		return fmt.Sprintf("names must start with a letter, and %q starts with a digit", name),
@@ -232,4 +230,25 @@ func digitLedName(trimmed string) (string, bool) {
 	}
 	hasLetter := strings.IndexFunc(name, unicode.IsLetter) >= 0
 	return name, hasLetter && isNameWord(strings.TrimLeftFunc(name, unicode.IsDigit))
+}
+
+// looseEstimateMessage explains a "~" that isn't touching its value
+// ("~ 1200") or an "≈" used for an estimate. When the line calculates
+// once the estimate is written "~1200", that's the fix; otherwise the
+// marks are removed.
+func looseEstimateMessage(trimmed string) (msg, detail string) {
+	msg = "\"~\" goes right before the value it estimates, as in ~1200"
+	if strings.Contains(trimmed, "≈") {
+		msg = "write \"~\" instead of \"≈\" right before a value to mark it as an estimate"
+	}
+	fixed := strings.ReplaceAll(trimmed, "≈", "~")
+	for strings.Contains(fixed, "~ ") {
+		fixed = strings.ReplaceAll(fixed, "~ ", "~")
+	}
+	fixed = strings.Join(strings.Fields(fixed), " ")
+	if nodes, err := parser.Parse(fixed + "\n"); err == nil && len(nodes) == 1 {
+		return msg, "Write: " + fixed
+	}
+	removed := strings.NewReplacer("~", "", "≈", "").Replace(trimmed)
+	return msg, "Write: " + strings.Join(strings.Fields(removed), " ")
 }

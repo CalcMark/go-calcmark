@@ -728,6 +728,11 @@ func (d *Detector) looksLikeCalculation(tokens []lexer.Token, knownNames map[str
 		return true
 	}
 
+	// Estimate prefix: "~1200" is calc when what follows it is.
+	if first.Type == lexer.TILDE && len(tokens) >= 2 {
+		return d.looksLikeCalculation(tokens[1:], knownNames)
+	}
+
 	// Date literals and keywords
 	if isDateToken(first.Type) {
 		return true
