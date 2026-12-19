@@ -44,7 +44,9 @@ func TestNotCalculatedLinesGetASpecificFix(t *testing.T) {
 		{"three-word name", "total bill tip = 120 * 18%", []string{"spaces", "total_bill_tip"}},
 		{"trailing note", "venue = $2400 deposit paid", []string{"deposit paid", "own line"}},
 		{"ends with an operator", "b = 3 +", []string{"ends", "+"}},
-		{"tilde", "travel = ~1200", []string{"~", "remove"}},
+		// "~1200" is an estimate (1200 as napkin); "~" must touch the value.
+		{"tilde with a space", "travel = ~ 1200", []string{"right before", "travel = ~1200"}},
+		{"approx sign", "travel = ≈1200", []string{"≈", "travel = ~1200"}},
 		{"list item", "- rent = $1800", []string{"list", "rent = $1800"}},
 		{"accented multi-word name", "café crème = 5 + 2", []string{"spaces", "café_crème"}},
 		{"name starts with a digit", "2nd_quote = 500", []string{"start with a letter", "2nd_quote"}},
@@ -54,8 +56,8 @@ func TestNotCalculatedLinesGetASpecificFix(t *testing.T) {
 		{"plus in a name", "phone+internet = $145", []string{"letters, digits and _", "phone_internet"}},
 		{"percent in a name", "B is what % cheaper = 1 - 80 / 100", []string{"letters, digits and _", "B_is_what_cheaper"}},
 		{"keyword in a name", "cost per user = $1,200 / 40", []string{"spaces", "cost_per_user"}},
-		{"tilde instead of =", "eating out ~ $250", []string{"~", "eating_out = $250"}},
-		{"tilde on a percent", "tip ~ 15%", []string{"~", "tip = 15%"}},
+		{"tilde instead of =", "eating out ~ $250", []string{"~", "eating_out = ~$250"}},
+		{"tilde on a percent", "tip ~ 15%", []string{"~", "tip = ~15%"}},
 		{"at sign before a name", "@ lunch = $12", []string{"@", "lunch = $12"}},
 		{"double equals", "x == 5", []string{"==", "x = 5"}},
 	}

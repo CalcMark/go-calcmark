@@ -1180,8 +1180,8 @@ func getKeywords() []Feature {
 			Name:        "as napkin",
 			Category:    CategoryKeyword,
 			Syntax:      "expression as napkin",
-			Description: "Round to 2 significant figures for estimates",
-			Aliases:     []Alias{{Name: "napkin", Parseable: false}},
+			Description: "Round to 2 significant figures for estimates. A ~ right before a value is shorthand: ~1200 is 1200 as napkin",
+			Aliases:     []Alias{{Name: "napkin", Parseable: false}, {Name: "~", Parseable: false}},
 			Example:     "432000 MB as napkin → ~400 GB",
 		},
 		{

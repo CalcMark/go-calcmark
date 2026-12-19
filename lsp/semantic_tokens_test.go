@@ -61,7 +61,7 @@ func TestMapTokenType_Functions(t *testing.T) {
 
 func TestMapTokenType_Keywords(t *testing.T) {
 	kwTypes := []lexer.TokenType{
-		lexer.AS, lexer.IN, lexer.OF, lexer.PER,
+		lexer.AS, lexer.IN, lexer.OF, lexer.PER, lexer.TILDE,
 		lexer.AND, lexer.OR, lexer.NOT,
 		lexer.DATE_TODAY, lexer.DATE_TOMORROW,
 	}

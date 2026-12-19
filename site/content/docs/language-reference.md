@@ -1023,9 +1023,13 @@ See the [User Guide: Natural Language Syntax](/docs/user-guide/functions/#natura
 
 The `as napkin` modifier rounds results to 2 significant figures and normalizes units. See the [User Guide: Napkin Math](/docs/user-guide/formatting/#napkin-math) for usage examples.
 
-**Syntax:** `expression as napkin`
+**Syntax:** `expression as napkin`, or `~value` as a shorthand for `value as napkin`
+
+`~` must touch the value it estimates (`~1200`, `~$5K`, `~daily_posts`, `~(a * b)`). It binds like a unary minus: `~1000 * 3` estimates only the 1000. `~ 1200` with a space and `~~` (markdown strikethrough) are not calculations.
 
 **Works with:** Number, Quantity, Currency, Duration, Rate
+
+The rounded value is the stored value: later lines that use an estimate calculate with the rounded figure.
 
 ---
 

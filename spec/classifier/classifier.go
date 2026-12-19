@@ -129,6 +129,7 @@ func containsSpecialKeywords(tokens []lexer.Token) bool {
 		lexer.PER:    true, // "50 dollars per hour"
 		lexer.AS:     true, // "1234567 as napkin"
 		lexer.NAPKIN: true, // napkin keyword
+		lexer.TILDE:  true, // "~1234567" is "1234567 as napkin"
 	}
 
 	for _, token := range tokens {

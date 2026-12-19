@@ -57,6 +57,7 @@ const (
 	COMMA   // ","
 	DOT     // "." - for qualified names
 	AT_SIGN // "@" - for directive references (@scale, @globals.name)
+	TILDE   // "~" - estimate prefix: "~1200" is "1200 as napkin"
 
 	// Reserved keywords for future control flow
 	IF
@@ -258,6 +259,8 @@ func (tt TokenType) String() string {
 		return "IN"
 	case NAPKIN:
 		return "NAPKIN"
+	case TILDE:
+		return "TILDE"
 	case PRECISE:
 		return "PRECISE"
 	case OF:

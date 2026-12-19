@@ -21,6 +21,9 @@ func (p *RecursiveDescentParser) parseExponent() (ast.Node, error) {
 	if p.match(lexer.PLUS, lexer.MINUS, lexer.NOT) {
 		return p.parsePrefix(p.previous())
 	}
+	if p.match(lexer.TILDE) {
+		return p.parseEstimate(p.previous())
+	}
 
 	left, err := p.parseUnary()
 	if err != nil {
@@ -65,6 +68,25 @@ func (p *RecursiveDescentParser) parsePrefix(op lexer.Token) (ast.Node, error) {
 		Operator: operator,
 		Operand:  operand,
 		Range:    operand.GetRange(),
+	}, nil
+}
+
+// parseEstimate parses "~value", shorthand for "value as napkin". Like a
+// minus sign, "~" takes the power that follows it: "~2^10" estimates 1024
+// and "~1000 * 3" estimates only the 1000.
+func (p *RecursiveDescentParser) parseEstimate(tilde lexer.Token) (ast.Node, error) {
+	if err := p.enterDepth(); err != nil {
+		return nil, err
+	}
+	defer p.exitDepth()
+
+	operand, err := p.parseExponent()
+	if err != nil {
+		return nil, err
+	}
+	return &ast.NapkinConversion{
+		Expression: operand,
+		Range:      p.spanFrom(tilde),
 	}, nil
 }
 
@@ -189,7 +211,7 @@ func (p *RecursiveDescentParser) startsOperand() bool {
 	case lexer.NUMBER, lexer.NUMBER_K, lexer.NUMBER_M, lexer.NUMBER_B, lexer.NUMBER_T,
 		lexer.NUMBER_PERCENT, lexer.NUMBER_SCI, lexer.FRACTION, lexer.QUANTITY, lexer.CURRENCY,
 		lexer.CURRENCY_SYM, lexer.CURRENCY_CODE, lexer.IDENTIFIER,
-		lexer.LPAREN, lexer.AT_SIGN:
+		lexer.LPAREN, lexer.AT_SIGN, lexer.TILDE:
 		return true
 	}
 	return false

@@ -100,7 +100,7 @@ Results show the digits you need to check them:
 
 The `as napkin` modifier rounds results to 2 significant figures and normalizes units. It adds a `~` prefix to signal the result is an approximation.
 
-**Syntax:** `expression as napkin`
+**Syntax:** `expression as napkin`, or `~value`
 
 **Works with:** Number, Quantity, Currency, Duration, Rate
 
@@ -111,6 +111,20 @@ $1234567 as napkin
 ```
 
 This is useful for quick back-of-the-envelope calculations where exact precision is not needed.
+
+#### The `~` shorthand {#napkin-tilde}
+
+Write `~` right before a value as a shorthand for `as napkin` on that value. `~1234567` is `1234567 as napkin`, and `~daily_posts` is `daily_posts as napkin`.
+
+```calcmark
+daily_posts = 1143000
+estimate = ~daily_posts
+budget = ~$1234567
+```
+
+The `~` must touch the value: `~ 1200` with a space is not a calculation. Like a minus sign, it applies only to the value right after it, so `~1000 * 3` estimates the 1000 and then multiplies. Wrap a whole expression in parentheses to estimate the result: `~(1000 * 3)`. A `~~` pair is markdown strikethrough, never a double estimate.
+
+Napkin rounding changes the value itself, so later lines that use an estimate work with the rounded figure.
 
 ### Precise Display {#precise-display}
 
