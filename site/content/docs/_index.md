@@ -10,7 +10,7 @@ CalcMark is a calculation language that blends seamlessly with Markdown. Write y
 
 | If you want to... | Go to... |
 |-------------------|----------|
-| Install and try CalcMark | [Getting Started](/docs/getting-started/) |
+| Try CalcMark in your browser, or install the command line tool | [Getting Started](/docs/getting-started/) |
 | Learn through a real-world scenario | [Guides](/guides/) — system sizing, budgets, recipes, unit conversion |
 | Look up a specific feature | [User Guide](/docs/user-guide/) — task-oriented sub-pages |
 | Find the exact specification | [Language Reference](/docs/language-reference/) — formal spec with deep-linkable anchors |
