@@ -124,7 +124,7 @@ func (m Model) handleEnterKey() (tea.Model, tea.Cmd) {
 		newLines = append(newLines, lines[m.cursorLine+1:]...)
 
 		content := strings.Join(newLines, "\n") + "\n"
-		newDoc, err := document.NewDocument(content)
+		newDoc, err := m.parse(content)
 		if err != nil {
 			// YAML is invalid, but Enter must still work — preserve the split
 			// in rawSource so the user can keep editing.
@@ -405,7 +405,7 @@ func (m *Model) saveCurrentLine(save bool) {
 		// Special case: empty document with content in edit buffer
 		// Create the document from the buffer content
 		if len(m.GetLines()) == 0 {
-			newDoc, err := document.NewDocument(m.editBuf)
+			newDoc, err := m.parse(m.editBuf)
 			if err == nil {
 				m.doc = newDoc
 				m.fullReEvaluate()
@@ -470,7 +470,7 @@ func (m *Model) redetectBlockTypes() {
 	content := m.getDocumentContent()
 
 	// Rebuild document with proper block detection
-	newDoc, err := document.NewDocument(content)
+	newDoc, err := m.parse(content)
 	if err != nil {
 		// Capture frontmatter errors for diagnostics — keep the old document
 		m.frontmatterErr = err
@@ -528,7 +528,7 @@ func (m *Model) updateCurrentLine(newContent string) {
 		}
 		lines[m.cursorLine] = newContent
 		content := strings.Join(lines, "\n") + "\n"
-		newDoc, err := document.NewDocument(content)
+		newDoc, err := m.parse(content)
 		if err != nil {
 			// YAML is invalid, but we must preserve the user's text.
 			// Update the raw source so GetLines()/Serialize() reflects the edit,
@@ -608,7 +608,7 @@ func (m *Model) insertLine(at int) {
 	// To preserve N lines, we need N-1 separators PLUS a trailing newline.
 	// Example: ["", ""] needs "\n\n" not "\n" to preserve 2 lines.
 	content := strings.Join(newLines, "\n") + "\n"
-	newDoc, err := document.NewDocument(content)
+	newDoc, err := m.parse(content)
 	if err != nil {
 		// Document creation failed (e.g., "---" on line 1 looks like unclosed
 		// frontmatter). Fall back to inserting the line directly into the
@@ -811,7 +811,7 @@ func (m *Model) deleteLine() {
 		newLines = append(newLines, lines[:m.cursorLine]...)
 		newLines = append(newLines, lines[m.cursorLine+1:]...)
 		content := strings.Join(newLines, "\n") + "\n"
-		newDoc, err := document.NewDocument(content)
+		newDoc, err := m.parse(content)
 		if err != nil {
 			// Document rebuild failed (e.g., removing closing --- makes invalid YAML).
 			// Preserve the user's deletion via SetRawSource so the edit is not lost.
@@ -911,7 +911,7 @@ func (m Model) insertFrontmatter() (tea.Model, tea.Cmd) {
 	content := DefaultFrontmatter + oldContent
 
 	// Rebuild document via the spec layer (parsing stays in spec/document)
-	newDoc, err := document.NewDocument(content)
+	newDoc, err := m.parse(content)
 	if err != nil {
 		m.statusMsg = "Error inserting frontmatter"
 		m.statusIsErr = true

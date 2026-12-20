@@ -25,7 +25,7 @@ type LineResult struct {
 	IsBlocked      bool     // True if this error is caused by an undefined variable from a prior error
 	IsScaled       bool     // True if this result was multiplied by the document's scale factor
 	IsConverted    bool     // True if convert_to changed this result's unit
-	Note           string   // Informational note on a successful result (e.g. "3 days = 72 hours (rate is per hour)")
+	Note           string   // Informational note or hint on a successful result (e.g. "3 days = 72 hours (rate is per hour)")
 	ReferencedVars []string // Variable names referenced by this statement (AST-derived, sorted)
 }
 
@@ -97,7 +97,10 @@ func (m *Model) GetLineResults() []LineResult {
 				if diag.Line <= 0 {
 					continue
 				}
-				if diag.Severity == "info" {
+				// A hint on a line that evaluated (the `per <word>` typo
+				// hint) rides beside the value too; a cascading error
+				// is hint-severity but means the line has no value.
+				if diag.Severity == "info" || (diag.Severity == "hint" && diag.Code != "cascading_error") {
 					noteByLine[diag.Line] = diag.Message
 					continue
 				}

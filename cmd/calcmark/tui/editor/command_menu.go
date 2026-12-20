@@ -34,6 +34,7 @@ var EditorCommands = []Command{
 	{Name: "Undo", Accelerator: "Ctrl+Z", Description: "Undo last change", Category: "edit"},
 	{Name: "Redo", Accelerator: "Ctrl+Y", Description: "Redo last change", Category: "edit"},
 	{Name: "Delete Line", Accelerator: "Ctrl+K", Description: "Delete current line", Category: "edit"},
+	{Name: "Wrap in Fence", Accelerator: "Ctrl+G", Description: "Put the line or selection in a cm fence", Category: "edit"},
 	{Name: "Insert Frontmatter", Accelerator: "Ctrl+F", Description: "Add exchange, globals, scale, and convert_to", Category: "edit"},
 
 	// View commands
@@ -153,6 +154,9 @@ func (m Model) executeCommandByName(name string) (tea.Model, tea.Cmd) {
 
 	case "Delete Line":
 		return m.handleDeleteLine()
+
+	case "Wrap in Fence":
+		return m.handleWrapInFence()
 
 	case "Insert Frontmatter":
 		return m.insertFrontmatter()

@@ -240,6 +240,12 @@ var (
 		"#60A5FA",
 	)
 
+	// SourceFence dims the ```cm and ``` lines around a calc fence.
+	SourceFence = ac(
+		"#9CA3AF",
+		"#6B7280",
+	)
+
 	// --- Editor-specific ---
 
 	EditLineBg = ac(

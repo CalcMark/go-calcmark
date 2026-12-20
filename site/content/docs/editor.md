@@ -61,6 +61,7 @@ Press **Ctrl+H** or **F1** to open the help overlay. It lists every shortcut and
 | **Ctrl+Z** / **⌘Z** | Undo |
 | **Ctrl+Y** / **⌘⇧Z** | Redo |
 | **Ctrl+K** | Delete line |
+| **Ctrl+G** | Wrap the line or selection in a `cm` fence |
 | **Ctrl+F** | Insert frontmatter template |
 | **Ctrl+C** / **⌘C** | Copy selection |
 | **Ctrl+X** / **⌘X** | Cut selection |

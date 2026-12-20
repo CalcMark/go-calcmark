@@ -146,6 +146,7 @@ func (m Model) renderSourcePaneAligned(width, height int, aligned alignedPanes) 
 	// Compute frontmatter line count for block-level syntax highlighting.
 	// Lines 0..fmCount-1 are frontmatter, then calc/markdown follows.
 	fmCount := m.frontmatterLineCount()
+	fences := fenceDelimiterLines(m.doc)
 
 	linesWritten := 0
 	for i := start; i < end && linesWritten < visibleLines; i++ {
@@ -204,12 +205,12 @@ func (m Model) renderSourcePaneAligned(width, height int, aligned alignedPanes) 
 		} else if sl.isWrapped {
 			// Wrapped continuation line — pass raw text + tint colors to selection renderer.
 			// Selection must operate on un-styled text so rune column positions are correct.
-			fg, bg := blockTintColors(sl.sourceLineIdx, fmCount, sl.isCalc, srcBg)
+			fg, bg := blockTintColors(sl.sourceLineIdx, fmCount, sl.kind(fences), srcBg)
 			lineWithSelection := m.renderLineWithSelection(sl.sourceLineIdx, sl.content, fg, bg)
 			content = padToWidth(lineWithSelection, contentWidth, srcBg)
 		} else {
 			// Normal source line — pass raw text + tint colors to selection renderer.
-			fg, bg := blockTintColors(sl.sourceLineIdx, fmCount, sl.isCalc, srcBg)
+			fg, bg := blockTintColors(sl.sourceLineIdx, fmCount, sl.kind(fences), srcBg)
 			lineWithSelection := m.renderLineWithSelection(sl.lineNum-1, sl.content, fg, bg)
 			content = padToWidth(lineWithSelection, contentWidth, srcBg)
 		}
@@ -708,13 +709,15 @@ func (m Model) renderNoteSuffix(note string, room int, bg color.Color) string {
 const noteGlyph = "ⓘ"
 
 // blockTintColors returns the foreground and background colors for a source line
-// based on the block type: frontmatter, calc, or markdown.
-func blockTintColors(sourceLineIdx, fmCount int, isCalc bool, bg color.Color) (fg, bgOut color.Color) {
+// based on its kind: frontmatter, calc, fence delimiter, or markdown.
+func blockTintColors(sourceLineIdx, fmCount int, kind lineKind, bg color.Color) (fg, bgOut color.Color) {
 	switch {
 	case sourceLineIdx < fmCount:
 		return theme.SourceFrontmatter, bg
-	case isCalc:
+	case kind == lineCalc:
 		return theme.SourceCalc, bg
+	case kind == lineFence:
+		return theme.SourceFence, bg
 	default:
 		return theme.SourceMarkdown, bg
 	}

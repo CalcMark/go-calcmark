@@ -7,7 +7,6 @@ import (
 	"slices"
 
 	tea "charm.land/bubbletea/v2"
-	"github.com/CalcMark/go-calcmark/v2/spec/document"
 )
 
 // handleUndo handles Ctrl+Z - undo last edit batch.
@@ -160,7 +159,7 @@ func (m Model) handleRedo() (tea.Model, tea.Cmd) {
 // applyDocReplace rebuilds the document from the given content string.
 // Used by OpDocReplace undo/redo to atomically replace the entire document.
 func (m *Model) applyDocReplace(content string) {
-	newDoc, err := document.NewDocument(content)
+	newDoc, err := m.parse(content)
 	if err != nil {
 		// Should not fail for content that was previously valid,
 		// but handle gracefully by keeping the current document.

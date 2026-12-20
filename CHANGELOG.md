@@ -42,16 +42,13 @@ track every release going forward.
   `embedded.ParseDocument` in `impl/embedded` also leaves island fences out
   of the shared scope. A top-level `mode:` is left to other tools.
 
-### Deprecated
-
-- **Settings inside a fence (island fences).** A `cm` fence that opens with
-  its own `---` frontmatter still evaluates on its own in embedded
-  documents, but the form is going away: one frontmatter block, at the top
-  of the document, now sets everything. `cm eval` and `cm convert` print a
-  warning with the fence's line, and the LSP adds an `island_fence` warning
-  with a quick fix that moves the settings under the top `calcmark:` key
-  (`embedded.HoistIsland`). The embedded datacenter example no longer uses
-  islands.
+- **The TUI opens markdown files.** `cm notes.md` (and Ctrl+O, which now
+  lists `.md` files) opens a markdown file in embedded mode: only its `cm`
+  fences are calculations, with or without `calcmark.mode`, and it saves
+  under its own name. Fence delimiter lines are dimmed, and **Ctrl+G** (also
+  "Wrap in Fence" in the command menu) puts the current line or the
+  selected lines in a `cm` fence, as one undo step.
+  `document.NewDocumentInMode` parses a source in a mode the caller picks.
 
 - **An amount divided by a rate is a duration.** `cash / burn` with
   `cash = $420k` and `burn = $31k/month` is 13.55 months, and
@@ -183,6 +180,10 @@ track every release going forward.
 
 ### Fixed
 
+- **A hint no longer hides a TUI result.** The `per <word>` hint arrived
+  in the TUI as an error, so `5 GB per dya` showed the message instead of
+  `5 GB/dya`. Hints now sit beside the value like other notes.
+
 - Data sizes display in decimal steps to match `in`: `100 MB/s over 1 day` shows `8.64 TB` (it showed `8.24 TB` while `in TB` said `8.64 TB`), and bit units such as `8000 Mb` are no longer rescaled into bytes.
 - **`depreciate … over 5 to $5000` parses.** With a plain period count, the
   salvage clause's `to` was read as a unit of the count.
@@ -274,6 +275,17 @@ track every release going forward.
   directly, so under the default end-year labeling `FY2027 FQ1` started a
   year after `FY2027` did. Both forms now resolve the label through the
   same convention, so `start of FY2027` and `FY2027 FQ1` agree.
+
+### Deprecated
+
+- **Settings inside a fence (island fences).** A `cm` fence that opens with
+  its own `---` frontmatter still evaluates on its own in embedded
+  documents, but the form is going away: one frontmatter block, at the top
+  of the document, now sets everything. `cm eval` and `cm convert` print a
+  warning with the fence's line, and the LSP adds an `island_fence` warning
+  with a quick fix that moves the settings under the top `calcmark:` key
+  (`embedded.HoistIsland`). The embedded datacenter example no longer uses
+  islands.
 
 ### Internal
 

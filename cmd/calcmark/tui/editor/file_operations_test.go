@@ -5,6 +5,7 @@ package editor
 import (
 	"encoding/json"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 
@@ -526,7 +527,7 @@ func TestExportViaFilePickerFlow(t *testing.T) {
 }
 
 // TestCtrlOOpensFilePicker tests Ctrl+O opens the file picker with PickerForOpen
-// and AllowedTypes restricted to CalcMark extensions.
+// and AllowedTypes restricted to CalcMark and markdown extensions.
 func TestCtrlOOpensFilePicker(t *testing.T) {
 	m := New(nil)
 	m.width = 80
@@ -545,10 +546,11 @@ func TestCtrlOOpensFilePicker(t *testing.T) {
 		t.Errorf("Expected FocusFileBrowser, got %v", m.filePickerFocus)
 	}
 
-	// File picker should only allow .cm and .calcmark files for open
+	// File picker allows CalcMark and markdown files for open (a .md file
+	// opens embedded)
 	allowed := m.filePicker.AllowedTypes
-	if len(allowed) != 2 || allowed[0] != ".cm" || allowed[1] != ".calcmark" {
-		t.Errorf("Expected AllowedTypes [.cm .calcmark], got %v", allowed)
+	if !slices.Equal(allowed, []string{".cm", ".calcmark", ".md", ".markdown"}) {
+		t.Errorf("Expected AllowedTypes [.cm .calcmark .md .markdown], got %v", allowed)
 	}
 }
 

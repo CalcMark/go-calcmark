@@ -2,7 +2,6 @@ package editor
 
 import (
 	implDoc "github.com/CalcMark/go-calcmark/v2/impl/document"
-	"github.com/CalcMark/go-calcmark/v2/spec/document"
 )
 
 // EditorState represents the core editing state of the editor.
@@ -55,7 +54,7 @@ func (m *Model) transitionToReady() {
 			if content == "" {
 				content = "\n"
 			}
-			newDoc, err := document.NewDocument(content + "\n")
+			newDoc, err := m.parse(content + "\n")
 			if err == nil {
 				m.doc = newDoc
 				m.fullReEvaluate()
@@ -65,7 +64,7 @@ func (m *Model) transitionToReady() {
 			// block iteration loops handle empty slices gracefully, and the user
 			// can fix the frontmatter to restore a valid state.
 		} else {
-			newDoc, err := document.NewDocument("\n")
+			newDoc, err := m.parse("\n")
 			if err != nil {
 				// Should never happen for a literal newline, but surface it defensively
 				m.statusMsg = "Internal error creating empty document"

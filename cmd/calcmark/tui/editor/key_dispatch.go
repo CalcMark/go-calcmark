@@ -301,6 +301,9 @@ func (m Model) handleDefaultKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	case "ctrl+k":
 		// Delete current line
 		return m.handleDeleteLine()
+	case "ctrl+g":
+		// Wrap the line or selection in a cm fence
+		return m.handleWrapInFence()
 	case "space":
 		return m.handleRuneInput([]rune{' '})
 	default:

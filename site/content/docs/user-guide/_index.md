@@ -45,6 +45,7 @@ The CalcMark editor provides keyboard shortcuts for common actions. Press **F1**
 | Ctrl+Z | Undo last change |
 | Ctrl+Y | Redo last change |
 | Ctrl+K | Delete current line |
+| Ctrl+G | Wrap the line or selection in a `cm` fence |
 | Ctrl+F | Add YAML frontmatter |
 | Ctrl+A | Select all |
 | Ctrl+C | Copy selection |

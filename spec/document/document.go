@@ -62,6 +62,20 @@ func NewDocument(source string) (*Document, error) {
 // editor does not re-classify the line on every keystroke; see
 // Detector.WithEditingLine.
 func NewDocumentEditing(source string, editingLine int) (*Document, error) {
+	return newDocument(source, editingLine, "")
+}
+
+// NewDocumentInMode is NewDocument with the mode set by the caller rather
+// than read from calcmark.mode. A tool that knows the file type passes
+// ModeEmbedded for a markdown file, which is embedded whatever its
+// frontmatter says; an empty mode reads the key as NewDocument does.
+func NewDocumentInMode(source string, mode Mode) (*Document, error) {
+	return newDocument(source, -1, mode)
+}
+
+// newDocument parses source with the caret on editingLine (-1 for none),
+// in mode, or in the mode its frontmatter declares when mode is empty.
+func newDocument(source string, editingLine int, mode Mode) (*Document, error) {
 	// Parse frontmatter first (if present)
 	fm, remaining, err := ParseFrontmatter(source)
 	if err != nil {
@@ -77,7 +91,10 @@ func NewDocumentEditing(source string, editingLine int) (*Document, error) {
 
 	// Detect blocks from remaining source (after frontmatter)
 	detector := NewDetector()
-	if fm != nil && fm.Mode == ModeEmbedded {
+	if mode == "" && fm != nil {
+		mode = fm.Mode
+	}
+	if mode == ModeEmbedded {
 		detector.WithFencesOnly()
 	}
 	if editingLine >= 0 {
