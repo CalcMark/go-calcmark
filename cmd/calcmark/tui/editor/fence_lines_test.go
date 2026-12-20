@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	tea "charm.land/bubbletea/v2"
 	"github.com/CalcMark/go-calcmark/v2/spec/document"
 )
 
@@ -76,5 +77,66 @@ func TestFenceWrapRefusal(t *testing.T) {
 				t.Errorf("refused = %v, want %v", got, tc.refused)
 			}
 		})
+	}
+}
+
+func TestFenceNeedsCloser(t *testing.T) {
+	cases := []struct {
+		name  string
+		lines []string
+		at    int
+		want  bool
+	}{
+		{"opener at the end", []string{"# A", "```cm"}, 1, true},
+		{"calcmark opener", []string{"```calcmark", "", "text"}, 0, true},
+		{"already closed", []string{"```cm", "a = 1", "```"}, 0, false},
+		{"next opener comes first", []string{"```cm", "a = 1", "```cm", "b = 2", "```"}, 0, true},
+		{"not a cm opener", []string{"```python"}, 0, false},
+		{"a closer line", []string{"```"}, 0, false},
+		{"opener with text after", []string{"```cm x"}, 0, false},
+	}
+	for _, c := range cases {
+		if got := fenceNeedsCloser(c.lines, c.at); got != c.want {
+			t.Errorf("%s: got %v, want %v", c.name, got, c.want)
+		}
+	}
+}
+
+// Typing a ```cm opener and pressing Enter closes the fence, with the
+// cursor on the empty line inside it; one undo removes both.
+func TestEnterAfterOpenerClosesTheFence(t *testing.T) {
+	doc, err := document.NewDocument("# Notes\n```cm\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var m tea.Model = New(doc)
+	m = sendKey(t, m, "down")
+	m = sendKey(t, m, "end")
+	m = sendKey(t, m, "enter")
+	got := m.(Model)
+	if content := got.getDocumentContent(); content != "# Notes\n```cm\n\n```\n" {
+		t.Errorf("content %q", content)
+	}
+	if got.cursorLine != 2 || got.cursorCol != 0 {
+		t.Errorf("cursor at %d:%d, want 2:0", got.cursorLine, got.cursorCol)
+	}
+	m = sendKey(t, m, "ctrl+z")
+	undone := m.(Model)
+	if content := undone.getDocumentContent(); content != "# Notes\n```cm\n" {
+		t.Errorf("after undo %q", content)
+	}
+}
+
+func TestEnterAfterClosedOpenerJustSplits(t *testing.T) {
+	doc, err := document.NewDocument("```cm\na = 1\n```\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var m tea.Model = New(doc)
+	m = sendKey(t, m, "end")
+	m = sendKey(t, m, "enter")
+	split := m.(Model)
+	if content := split.getDocumentContent(); content != "```cm\n\na = 1\n```\n" {
+		t.Errorf("content %q", content)
 	}
 }

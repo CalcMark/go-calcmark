@@ -159,3 +159,74 @@ func (m Model) handleWrapInFence() (tea.Model, tea.Cmd) {
 	m.statusMsg = "Wrapped in a cm fence"
 	return m, cmd
 }
+
+// isCalcOpener reports whether line opens a cm fence: ```cm or ```calcmark
+// and nothing else.
+func isCalcOpener(line string) bool {
+	switch strings.TrimSpace(line) {
+	case "```cm", "```calcmark":
+		return true
+	}
+	return false
+}
+
+// fenceNeedsCloser reports whether lines[at] is a cm opener with no closing
+// ``` before the next opener or the end of the document.
+// Complexity: O(lines below at).
+func fenceNeedsCloser(lines []string, at int) bool {
+	if at < 0 || at >= len(lines) || !isCalcOpener(lines[at]) {
+		return false
+	}
+	for _, line := range lines[at+1:] {
+		trimmed := strings.TrimSpace(line)
+		if trimmed == "```" {
+			return false
+		}
+		if strings.HasPrefix(trimmed, "```") {
+			return true
+		}
+	}
+	return true
+}
+
+// handleEnterAfterOpener closes a fence the person just opened: Enter at
+// the end of an unclosed ```cm line adds an empty line and the closing
+// ```, with the cursor on the empty line. One undo step removes both.
+func (m Model) handleEnterAfterOpener() (tea.Model, tea.Cmd) {
+	m.undoManager.ForceBoundary()
+	oldContent := m.getDocumentContent()
+	beforeLine, beforeCol, beforeScroll := m.cursorLine, m.cursorCol, m.scrollOffset
+	lines := strings.Split(strings.TrimSuffix(oldContent, "\n"), "\n")
+	closed := make([]string, 0, len(lines)+2)
+	closed = append(closed, lines[:beforeLine+1]...)
+	closed = append(closed, "", "```")
+	closed = append(closed, lines[beforeLine+1:]...)
+	content := strings.Join(closed, "\n") + "\n"
+
+	newDoc, err := m.parse(content)
+	if err != nil {
+		return m.handleEnterKeySplit()
+	}
+	m.doc = newDoc
+	m.frontmatterErr = nil
+	m.fullReEvaluate()
+	m.autoPinVariables()
+	m.cursorLine = beforeLine + 1
+	m.cursorCol = 0
+	m.editBuf = ""
+	m.editBufLoaded = false
+	m.adjustScrollForCursor()
+	m.modified = true
+	m.userIsTyping = false
+
+	cmd := m.recordEdit(EditOperation{
+		Type:         OpDocReplace,
+		OldText:      oldContent,
+		NewText:      content,
+		CursorLine:   beforeLine,
+		CursorCol:    beforeCol,
+		ScrollOffset: beforeScroll,
+	})
+	m.undoManager.ForceBoundary()
+	return m, cmd
+}
