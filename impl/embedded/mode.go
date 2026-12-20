@@ -20,8 +20,18 @@ func ModeOf(source string) specDoc.Mode {
 // adds is that an embedded source's island fences are left out of the
 // shared scope while they are being retired.
 func ParseDocument(source string, editingLine int) (*specDoc.Document, error) {
-	if ModeOf(source) == specDoc.ModeEmbedded {
+	return ParseDocumentInMode(source, editingLine, "")
+}
+
+// ParseDocumentInMode is ParseDocument with the mode set by the caller,
+// for a tool that knows the file type: a markdown file is embedded
+// whatever its frontmatter says. An empty mode reads calcmark.mode.
+func ParseDocumentInMode(source string, editingLine int, mode specDoc.Mode) (*specDoc.Document, error) {
+	if mode == "" {
+		mode = ModeOf(source)
+	}
+	if mode == specDoc.ModeEmbedded {
 		source = blankIslandLines(source)
 	}
-	return specDoc.NewDocumentEditing(source, editingLine)
+	return specDoc.NewDocumentEditingInMode(source, editingLine, mode)
 }

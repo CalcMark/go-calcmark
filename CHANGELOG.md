@@ -186,6 +186,13 @@ track every release going forward.
 
 ### Fixed
 
+- **The LSP reads a `.md` file as embedded.** A markdown file is always
+  embedded, but the language server only looked at `calcmark.mode`, so a
+  `README.md` without the key had its prose checked as calculations. The
+  file type now sets the mode, as it already did in the CLI and the TUI.
+  `document.NewDocumentEditingInMode` and `embedded.ParseDocumentInMode`
+  take the mode from the caller.
+
 - **`ToEmbedded` keeps the blank line before prose outside the fence.**
   A blank line after the last calculation of a run used to end up inside
   the new ```` ```cm ```` fence, gluing the closing fence to the next

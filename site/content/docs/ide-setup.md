@@ -331,6 +331,23 @@ cm watch --port 8080 budget.cm    # Custom port (default: 3141)
 | Suggestions | Hints that offer a clearer form for a line that already works |
 | Signature help | Parameter hints for both function-call and natural-language syntax |
 
+### Which lines are calculations
+
+The language server follows the file type. In a `.cm` file, bare calc lines and closed `cm` fences are both calculations, unless the frontmatter sets `calcmark.mode: embedded`. In a `.md` or `.markdown` file, only closed `cm` and `calcmark` fences are calculations, with or without the key, so prose in a README is never checked as math:
+
+````markdown
+# Trip budget
+
+nights = 4 is just a sentence here.
+
+```cm
+nights = 4
+hotel = nights * $180
+```
+````
+
+See [Frontmatter](/docs/user-guide/frontmatter/) for the `mode` key.
+
 ### Suggestions
 
 Some lines compute what you meant in a roundabout way. The LSP sends these

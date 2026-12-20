@@ -29,8 +29,8 @@ type islandFixData struct {
 // Freeform documents have no islands: there, a `---` inside a fence is an
 // ordinary parse error.
 // Complexity: O(lines).
-func islandDiagnostics(source string, fm *specDoc.Frontmatter) []specDoc.Diagnostic {
-	if fm == nil || fm.Mode != specDoc.ModeEmbedded {
+func islandDiagnostics(source string, mode specDoc.Mode) []specDoc.Diagnostic {
+	if mode != specDoc.ModeEmbedded {
 		return nil
 	}
 	var out []specDoc.Diagnostic

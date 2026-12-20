@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"strings"
 	"sync"
 	"time"
 
@@ -260,6 +261,22 @@ func (s *Server) evaluate(source string) *DocumentSnapshot {
 // document line, -1 for none): an unfinished assignment on that line
 // stays in its calc block (specDoc.NewDocumentEditing).
 func (s *Server) evaluateEditing(source string, editingLine int) *DocumentSnapshot {
+	return s.evaluateAs(source, editingLine, "")
+}
+
+// modeForURI is the mode a document's file type forces: a markdown file
+// is always embedded (spec: embedded and freeform modes). Any other type
+// returns "", which reads calcmark.mode from the source.
+func modeForURI(uri string) specDoc.Mode {
+	lower := strings.ToLower(uri)
+	if strings.HasSuffix(lower, ".md") || strings.HasSuffix(lower, ".markdown") {
+		return specDoc.ModeEmbedded
+	}
+	return ""
+}
+
+// evaluateAs is evaluateEditing in mode ("" reads calcmark.mode).
+func (s *Server) evaluateAs(source string, editingLine int, mode specDoc.Mode) *DocumentSnapshot {
 	snap := &DocumentSnapshot{Source: source}
 
 	defer func() {
@@ -278,7 +295,7 @@ func (s *Server) evaluateEditing(source string, editingLine int) *DocumentSnapsh
 	ctx, cancel := context.WithTimeout(context.Background(), evalTimeout)
 	defer cancel()
 
-	doc, err := embedded.ParseDocument(source, editingLine)
+	doc, err := embedded.ParseDocumentInMode(source, editingLine, mode)
 	if err != nil {
 		snap.Diagnostics = append(snap.Diagnostics, specDoc.Diagnostic{
 			Severity: "Error",
@@ -319,7 +336,10 @@ func (s *Server) evaluateEditing(source string, editingLine int) *DocumentSnapsh
 	}
 	snap.Diagnostics = append(snap.Diagnostics, collectSuggestions(snap)...)
 	snap.Diagnostics = append(snap.Diagnostics, frontmatterNamespaceDiagnostics(doc.GetFrontmatter())...)
-	snap.Diagnostics = append(snap.Diagnostics, islandDiagnostics(source, doc.GetFrontmatter())...)
+	if mode == "" {
+		mode = embedded.ModeOf(source)
+	}
+	snap.Diagnostics = append(snap.Diagnostics, islandDiagnostics(source, mode)...)
 
 	return snap
 }
