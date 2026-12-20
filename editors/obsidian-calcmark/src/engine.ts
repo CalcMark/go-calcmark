@@ -1,4 +1,5 @@
-import './wasm_exec.js';
+// Go's WebAssembly support, copied from the toolchain by build:wasm.
+import '../build/wasm_exec.js';
 import type { NoteEvaluation } from './fences';
 
 export interface EngineOptions {
