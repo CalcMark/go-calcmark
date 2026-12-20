@@ -60,6 +60,12 @@ type RegisteredKey struct {
 	// EnumValues lists accepted values when Type == FrontmatterKeyEnumString.
 	// Empty for all other types. Order is canonical (preferred form first).
 	EnumValues []string
+
+	// NamespacedOnly marks keys that are CalcMark's only under `calcmark:`.
+	// At the top level such a key (for example `mode`) belongs to other
+	// tools and passes through in Frontmatter.Extra. Keys without the flag
+	// are also read at the top level, the legacy form.
+	NamespacedOnly bool
 }
 
 // Registry lists every CalcMark-grammar frontmatter key recognized by
@@ -108,6 +114,20 @@ var Registry = []RegisteredKey{
 		Doc:        "Selects which calendar year a fiscal-year label refers to. 'before' (default) — FY label = year FY ends in (Australian government year, US tax year, most companies). 'after' — FY label = year FY starts in (some companies). Has no effect when fiscal_year_starts is January.",
 		EnumValues: []string{"before", "after"},
 	},
+	{
+		Name:           "mode",
+		Type:           FrontmatterKeyEnumString,
+		Doc:            "Which lines are calculations. 'freeform' (default for .cm) — bare calc lines and cm fences. 'embedded' (always for .md) — only cm fences; everything else is markdown.",
+		EnumValues:     []string{string(ModeEmbedded), string(ModeFreeform)},
+		NamespacedOnly: true,
+	},
+}
+
+// IsLegacyKey reports whether name is a CalcMark key that is also read at
+// the top level of the frontmatter, outside `calcmark:`. Runs in O(|Registry|).
+func IsLegacyKey(name string) bool {
+	key, ok := LookupKey(name)
+	return ok && !key.NamespacedOnly
 }
 
 // IsRegisteredKey reports whether name is a CalcMark-grammar frontmatter key.

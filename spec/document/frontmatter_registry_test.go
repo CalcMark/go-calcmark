@@ -135,8 +135,21 @@ func TestRegistry_IsRegisteredKey(t *testing.T) {
 
 func TestRegistry_HasAllKnownKeys(t *testing.T) {
 	// Bumped from 6 to 7 when calendar_year_offset was added (2026-04-30)
-	// to support `before` (default) / `after` FY-label conventions.
-	if len(Registry) != 7 {
-		t.Errorf("expected 7 registered keys, got %d", len(Registry))
+	// to support `before` (default) / `after` FY-label conventions, and to 8
+	// for `mode` (2026-12-20), the first key read only under `calcmark:`.
+	if len(Registry) != 8 {
+		t.Errorf("expected 8 registered keys, got %d", len(Registry))
+	}
+}
+
+func TestRegistry_ModeIsCalcMarksOnlyUnderTheNamespace(t *testing.T) {
+	if !IsRegisteredKey("mode") {
+		t.Error("mode should be registered")
+	}
+	if IsLegacyKey("mode") {
+		t.Error("mode should not be read at the top level")
+	}
+	if !IsLegacyKey("globals") {
+		t.Error("globals should still be read at the top level")
 	}
 }

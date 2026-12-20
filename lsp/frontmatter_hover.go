@@ -38,10 +38,12 @@ func buildFrontmatterHover(source string, position protocol.Position) *lspHover 
 	case CursorFence, CursorOutside:
 		return nil
 	}
-	if ctx.Key == "" {
-		return nil
+	if ctx.Key == specDoc.NamespaceKey && !ctx.Namespaced {
+		return &lspHover{
+			Contents: protocol.MarkupContent{Kind: protocol.MarkupKindMarkdown, Value: namespaceHoverText},
+		}
 	}
-	key, ok := specDoc.LookupKey(ctx.Key)
+	key, ok := calcMarkKeyAt(ctx)
 	if !ok {
 		return nil
 	}
@@ -52,6 +54,9 @@ func buildFrontmatterHover(source string, position protocol.Position) *lspHover 
 		},
 	}
 }
+
+// namespaceHoverText describes the `calcmark:` frontmatter key.
+const namespaceHoverText = "**calcmark** *(settings)*\n\nHolds every CalcMark setting (mode, globals, exchange, scale, convert_to, …). Other keys in the frontmatter belong to other tools, such as Hugo or Obsidian."
 
 // renderFrontmatterKeyHover formats the Markdown body for a registered key.
 func renderFrontmatterKeyHover(key specDoc.RegisteredKey) string {

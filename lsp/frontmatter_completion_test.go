@@ -18,6 +18,7 @@ var registryKeyNames = []string{
 	"fiscal_year_starts",
 	"globals",
 	"measurement",
+	"mode",
 	"scale",
 }
 
@@ -30,11 +31,11 @@ func itemLabelList(items []protocol.CompletionItem) []string {
 }
 
 // TestFrontmatterCompletion_KeyPosition_EmptyRegion — cursor inside an
-// otherwise empty frontmatter returns all registered keys, alphabetically
+// otherwise empty `calcmark:` block returns all registered keys, alphabetically
 // sorted, with Property kind and a non-empty Markdown documentation.
 func TestFrontmatterCompletion_KeyPosition_EmptyRegion(t *testing.T) {
-	src := "---\n\n---\n"
-	items := buildFrontmatterCompletions(src, protocol.Position{Line: 1, Character: 0})
+	src := "---\ncalcmark:\n  \n---\n"
+	items := buildFrontmatterCompletions(src, protocol.Position{Line: 2, Character: 2})
 	if len(items) != len(registryKeyNames) {
 		t.Fatalf("expected %d items, got %d: %v", len(registryKeyNames), len(items), itemLabelList(items))
 	}
@@ -80,8 +81,8 @@ func TestFrontmatterCompletion_KeyPosition_EmptyRegion(t *testing.T) {
 // existing top-level key (before the colon) still returns the full registered
 // list. Client performs prefix filtering; server returns all candidates.
 func TestFrontmatterCompletion_KeyPosition_WithExistingKey(t *testing.T) {
-	src := "---\nconvert_to: si\n---\n"
-	items := buildFrontmatterCompletions(src, protocol.Position{Line: 1, Character: 3})
+	src := "---\ncalcmark:\n  convert_to: si\n---\n"
+	items := buildFrontmatterCompletions(src, protocol.Position{Line: 2, Character: 5})
 	if len(items) != len(registryKeyNames) {
 		t.Fatalf("expected %d items (client-side filtering), got %d", len(registryKeyNames), len(items))
 	}
@@ -155,11 +156,11 @@ func TestFrontmatterCompletion_Fence(t *testing.T) {
 	}
 }
 
-// TestFrontmatterCompletion_BlankLine — blank line inside region → all
-// registered keys (author about to type a new key).
+// TestFrontmatterCompletion_BlankLine — blank line inside the `calcmark:`
+// block → all registered keys (author about to type a new key).
 func TestFrontmatterCompletion_BlankLine(t *testing.T) {
-	src := "---\nconvert_to: si\n\n---\n"
-	items := buildFrontmatterCompletions(src, protocol.Position{Line: 2, Character: 0})
+	src := "---\ncalcmark:\n  convert_to: si\n  \n---\n"
+	items := buildFrontmatterCompletions(src, protocol.Position{Line: 3, Character: 2})
 	if len(items) != len(registryKeyNames) {
 		t.Fatalf("expected %d items on blank line, got %d", len(registryKeyNames), len(items))
 	}
