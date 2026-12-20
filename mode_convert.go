@@ -51,14 +51,16 @@ func ToEmbedded(source string) (string, error) {
 	lines := strings.Split(source, "\n")
 	out := make([]string, 0, len(lines)+8)
 	for i := 0; i < len(lines); {
-		if kinds[i] != lineCalc {
+		if kinds[i] != lineCalc || isBlank(lines[i]) {
 			out = append(out, lines[i])
 			i++
 			continue
 		}
 		last := i
 		for j := i; j < len(lines) && (kinds[j] == lineCalc || isBlank(lines[j])); j++ {
-			if kinds[j] == lineCalc {
+			// A blank line ends up inside the fence only between two calc
+			// lines; the detector counts a trailing one as calc, too.
+			if kinds[j] == lineCalc && !isBlank(lines[j]) {
 				last = j
 			}
 		}

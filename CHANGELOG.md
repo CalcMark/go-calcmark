@@ -186,6 +186,11 @@ track every release going forward.
 
 ### Fixed
 
+- **`ToEmbedded` keeps the blank line before prose outside the fence.**
+  A blank line after the last calculation of a run used to end up inside
+  the new ```` ```cm ```` fence, gluing the closing fence to the next
+  paragraph.
+
 - **A hint no longer hides a TUI result.** The `per <word>` hint arrived
   in the TUI as an error, so `5 GB per dya` showed the message instead of
   `5 GB/dya`. Hints now sit beside the value like other notes.

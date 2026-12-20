@@ -25,6 +25,18 @@ func TestToEmbedded_WrapsRunsOfCalcLines(t *testing.T) {
 	}
 }
 
+func TestToEmbedded_BlankLineBeforeProseStaysOutsideTheFence(t *testing.T) {
+	source := "# Budget\n\nprice = 100\ntax = price * 0.1\n\nSome prose.\n"
+	got, err := ToEmbedded(source)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "# Budget\n\n```cm\nprice = 100\ntax = price * 0.1\n```\n\nSome prose.\n"
+	if got != want {
+		t.Errorf("got:\n%q\nwant:\n%q", got, want)
+	}
+}
+
 func TestToEmbedded_LeavesFencesAndOtherCodeAlone(t *testing.T) {
 	src := "```cm\na = 1\n```\n\n```python\nx = 1 + 1\n```\n\n```\ny = 2\n```\n"
 	got, err := ToEmbedded(src)
