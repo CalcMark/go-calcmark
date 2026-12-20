@@ -1,0 +1,4 @@
+public/
+resources/
+content/posts/*.md
+.hugo_build.lock
