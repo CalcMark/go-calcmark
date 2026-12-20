@@ -774,6 +774,10 @@ func (se semanticErrors) skips(node ast.Node) bool {
 func recordSemanticErrors(block *document.CalcBlock, diagnostics []semantic.Diagnostic, lineOff int) semanticErrors {
 	se := semanticErrors{lines: make(map[int]bool)}
 	for _, diag := range diagnostics {
+		if surfacedHintCodes[diag.Code] {
+			block.AddDiagnostic(blockHint(diag, lineOff))
+			continue
+		}
 		if diag.Severity != semantic.Error {
 			continue
 		}
@@ -806,6 +810,33 @@ func recordSemanticErrors(block *document.CalcBlock, diagnostics []semantic.Diag
 		}
 	}
 	return se
+}
+
+// surfacedHintCodes are the non-error semantic diagnostics a block carries
+// to the editor. A hint never fails the block. Other non-error diagnostics
+// (mixed data-size bases, unknown currency codes, literal division by zero)
+// are not surfaced yet; each joins this list when it has been reviewed.
+var surfacedHintCodes = map[string]bool{
+	semantic.DiagPerNonTimeUnit: true,
+}
+
+// blockHint converts a semantic hint into a block diagnostic with
+// document-absolute line numbers.
+func blockHint(diag semantic.Diagnostic, lineOff int) document.Diagnostic {
+	d := document.Diagnostic{
+		Severity: strings.ToLower(diag.Severity.String()),
+		Code:     diag.Code,
+		Message:  diag.Message,
+		Detailed: diag.Detailed,
+	}
+	if diag.Range != nil {
+		d.Line = diag.Range.Start.Line
+		d.Column = diag.Range.Start.Column
+		d.DocLine = diag.Range.Start.Line + lineOff
+		d.EndLine = diag.Range.End.Line + lineOff
+		d.EndColumn = diag.Range.End.Column
+	}
+	return d
 }
 
 // hasErrorDiagnostic reports whether any diagnostic is error severity.

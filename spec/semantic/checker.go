@@ -451,7 +451,9 @@ func (c *Checker) checkRateLiteral(r *ast.RateLiteral) {
 	if r.Amount != nil {
 		c.checkExpression(r.Amount)
 	}
-	// Rate time unit is validated at parse time
+	if d := perNonTimeUnitHint(r); d != nil {
+		c.addDiagnostic(*d)
+	}
 }
 
 // checkUnitConversion validates unit conversion expressions (e.g., "10 meters in feet").

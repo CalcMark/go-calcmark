@@ -97,7 +97,7 @@ Convert either side of a ratio with `in` or `as`:
 strength = 2 mol/L in mmol/mL
 ```
 
-After a slash, a word must be a known unit (`g/mol`, `$/kg`), so `total/count` stays a division. After `per`, any word works (`8 people per table`). Where a symbol is both a time unit and another unit, time wins: `kg/m` is per minute. Molarity's `M` is not a unit, because `M` means million (`2M` is 2,000,000); write `mol/L`.
+After a slash, a word must be a known unit (`g/mol`, `$/kg`), so `total/count` stays a division. After `per`, any word works (`8 people per table`). If that word looks like a misspelled time unit (`per dya`) or names a span CalcMark has no unit for (`per fortnight`), the result is still a ratio, and the editor shows a hint suggesting the time rate you probably meant. Where a symbol is both a time unit and another unit, time wins: `kg/m` is per minute. Molarity's `M` is not a unit, because `M` means million (`2M` is 2,000,000); write `mol/L`.
 
 `AVOGADRO` is the number of particles in one mole, exactly 6.02214076e23 per mol:
 
