@@ -283,7 +283,7 @@ func getFunctions() []Feature {
 			Syntax:      "sum(value1, value2, ...) or sum(table.column)",
 			Description: "Calculate the sum of values, or of a named table's column",
 			Aliases:     []Alias{{Name: "sum of", Parseable: true, Example: "sum of $100, $200, $300"}, {Name: "total", Parseable: false}},
-			Example:     "sum($100, $200, $300) → $600",
+			Example:     "sum($100, $200, $300) → $600.00",
 			NLExample:   "sum of total_a, total_b, total_c",
 		},
 		{
@@ -373,7 +373,7 @@ func getFunctions() []Feature {
 			Syntax:      "accumulate(rate, duration)",
 			Description: "Total from a rate over time: rate × duration. Use for bandwidth, request volume, or throughput planning.",
 			Aliases:     nil,
-			Example:     "accumulate(100 req/s, 1 hour) → 360000 req",
+			Example:     "accumulate(100 req/s, 1 hour) → 360,000 req",
 			NLExample:   "100 MB/s over 1 day",
 		},
 		{
@@ -390,9 +390,9 @@ func getFunctions() []Feature {
 				"Supported units: second, minute, hour, day, week, month, quarter, year, " +
 				"and sub-second nanosecond (ns), microsecond (μs/us), millisecond (ms).",
 			Aliases: []Alias{
-				{Name: "per", Parseable: true, Example: "d per year"},
+				{Name: "per", Parseable: true, Example: "1000 req/s per minute"},
 			},
-			Example:   "convert_rate(1000 req/s, minute) → 60000 req/min",
+			Example:   "convert_rate(1000 req/s, minute) → 60,000 req/min",
 			NLExample: "5 MB/s per minute",
 		},
 		{
@@ -402,7 +402,7 @@ func getFunctions() []Feature {
 			Syntax:      "capacity(demand, capacity_per_unit, unit, buffer?)",
 			Description: "How many units to handle a load: ceil(demand / capacity_per_unit). Optional buffer adds headroom.",
 			Aliases:     []Alias{{Name: "requires", Parseable: false}},
-			Example:     "capacity(10000 req/s, 500 req/s, server) → 20 servers",
+			Example:     "capacity(10000 req/s, 500 req/s, server) → 20 server",
 			NLExample:   "10 TB at 2 TB per disk",
 		},
 		{
@@ -412,7 +412,7 @@ func getFunctions() []Feature {
 			Syntax:      "downtime(availability, duration)",
 			Description: "Downtime from an SLA: (1 - availability) × time_period. E.g., 99.9% over a month → 43 minutes.",
 			Aliases:     nil,
-			Example:     "downtime(99.9%, month) → 43.2 minutes",
+			Example:     "downtime(99.9%, month) → 43.8 minutes",
 			NLExample:   "99.9% downtime per month",
 		},
 		{
@@ -422,7 +422,7 @@ func getFunctions() []Feature {
 			Syntax:      "rtt(scope)",
 			Description: "Typical network round-trip latency: local ~0.5ms, regional ~10ms, continental ~50ms, global ~150ms.",
 			Aliases:     []Alias{{Name: "round trip time", Parseable: false}},
-			Example:     "rtt(regional) → 10 ms",
+			Example:     "rtt(regional) in ms → 10 milliseconds",
 		},
 		{
 			Name:        "throughput",
@@ -458,7 +458,7 @@ func getFunctions() []Feature {
 			Syntax:      "seek(storage_type)",
 			Description: "Random access latency: NVMe ~0.1ms, SSD ~0.1ms, HDD ~10ms.",
 			Aliases:     nil,
-			Example:     "seek(hdd) → 10 ms",
+			Example:     "seek(hdd) in ms → 10 milliseconds",
 		},
 		{
 			Name:        "compress",
@@ -944,16 +944,16 @@ type networkTypeMeta struct {
 }
 
 var networkScopes = map[string]networkScopeMeta{
-	"local":       {Description: "Same datacenter latency (~0.5ms)", Example: "rtt(local) → 0.5 ms"},
-	"regional":    {Description: "Same region latency (~10ms)", Example: "rtt(regional) → 10 ms"},
-	"continental": {Description: "Cross-continent latency (~50ms)", Example: "rtt(continental) → 50 ms"},
-	"global":      {Description: "Global latency (~150ms)", Example: "rtt(global) → 150 ms"},
+	"local":       {Description: "Same datacenter latency (~0.5ms)", Example: "rtt(local) in ms → 0.5 milliseconds"},
+	"regional":    {Description: "Same region latency (~10ms)", Example: "rtt(regional) in ms → 10 milliseconds"},
+	"continental": {Description: "Cross-continent latency (~50ms)", Example: "rtt(continental) in ms → 50 milliseconds"},
+	"global":      {Description: "Global latency (~150ms)", Example: "rtt(global) in ms → 150 milliseconds"},
 }
 
 var networkTypes = map[string]networkTypeMeta{
 	"gigabit":     {Description: "1 Gbps network (~125 MB/s)", Example: "throughput(gigabit) → 125 MB/s"},
-	"ten_gig":     {Description: "10 Gbps network (~1.25 GB/s)", Example: "throughput(ten_gig) → 1250 MB/s"},
-	"hundred_gig": {Description: "100 Gbps network (~12.5 GB/s)", Example: "throughput(hundred_gig) → 12500 MB/s"},
+	"ten_gig":     {Description: "10 Gbps network (~1.25 GB/s)", Example: "throughput(ten_gig) → 1.25 GB/s"},
+	"hundred_gig": {Description: "100 Gbps network (~12.5 GB/s)", Example: "throughput(hundred_gig) → 12.5 GB/s"},
 	"wifi":        {Description: "Typical WiFi (~12.5 MB/s)", Example: "throughput(wifi) → 12.5 MB/s"},
 	"four_g":      {Description: "4G mobile network (~2.5 MB/s)", Example: "throughput(four_g) → 2.5 MB/s"},
 	"five_g":      {Description: "5G mobile network (~50 MB/s)", Example: "throughput(five_g) → 50 MB/s"},
@@ -1000,7 +1000,7 @@ var storageTypes = map[string]storageMeta{
 	"ssd":      {Description: "SATA SSD (~550 MB/s, 0.1ms seek)", Example: "read(1 GB, ssd)"},
 	"nvme":     {Description: "NVMe SSD (~3.5 GB/s, 0.01ms seek)", Example: "read(1 GB, nvme)"},
 	"pcie_ssd": {Description: "PCIe Gen4 SSD (~7 GB/s, 0.01ms seek)", Example: "read(1 GB, pcie_ssd)"},
-	"hdd":      {Description: "7200 RPM HDD (~150 MB/s, 10ms seek)", Example: "seek(hdd) → 10 ms"},
+	"hdd":      {Description: "7200 RPM HDD (~150 MB/s, 10ms seek)", Example: "seek(hdd) in ms → 10 milliseconds"},
 }
 
 // getStorageFeatures returns storage-related features derived from canonical identifiers.
@@ -1080,10 +1080,10 @@ func getGrowthFeatures() []Feature {
 			// default — the canonical completion shouldn't surface it
 			// as a placeholder the user has to consciously skip past.
 			Aliases: []Alias{
-				{Name: "compound...by...over", Parseable: true, Example: "compound $1000 by 5% over 10 years"},
+				{Name: "compound...by...over", Parseable: true, Example: "compound $1000 by 5% over 10"},
 			},
-			Example:   "compound(1000, 5%, 10 years, monthly) → 1647.01",
-			NLExample: "compound $1000 by 5% over 10 years",
+			Example:   "compound(1000, 5%, 10 years, monthly) → 1,647.01",
+			NLExample: "compound $1000 by 5% over 10",
 		},
 		{
 			Name:        "grow",
@@ -1099,7 +1099,7 @@ func getGrowthFeatures() []Feature {
 				// shouldn't suggest that's the canonical shape.
 				{Name: "grow...by...over", Parseable: true, Example: "grow 100 by 20 over 5"},
 			},
-			Example: "grow(100, 20 GB, 5) → 200 GB",
+			Example: "grow(100 GB, 20 GB, 5) → 200 GB",
 		},
 		{
 			Name:        "depreciate",
@@ -1108,9 +1108,9 @@ func getGrowthFeatures() []Feature {
 			Syntax:      "depreciate(value, rate, periods, salvage?)",
 			Description: "Declining balance depreciation: value × (1 - rate)^periods. Optional salvage sets a floor value.",
 			Aliases: []Alias{
-				{Name: "depreciate...by...over...to", Parseable: true, Example: "depreciate $50000 by 15% over 5 years to $5000"},
+				{Name: "depreciate...by...over...to", Parseable: true, Example: "depreciate $50000 by 15% over 5 to $5000"},
 			},
-			Example: "depreciate(10000, 20%, 5) → 3276.80",
+			Example: "depreciate(10000, 20%, 5) → 3,276.8",
 		},
 	}
 
@@ -1188,7 +1188,7 @@ func getKeywords() []Feature {
 			Syntax:      "expression as napkin",
 			Description: "Keep exactly 2 significant figures, whatever the size (1234567 → ~1.2M, 0.012345 → ~0.012), pick a friendlier unit, and mark the result approximate. The rounded value is stored, so later lines use it. Unlike round, ceil and floor (fixed decimal places), the precision scales with the value. A ~ right before a value is shorthand: ~1200 is 1200 as napkin",
 			Aliases:     []Alias{{Name: "napkin", Parseable: false}, {Name: "~", Parseable: false}},
-			Example:     "432000 MB as napkin → ~400 GB",
+			Example:     "432000 MB as napkin → ~430 GB",
 		},
 		{
 			Name:        "as precise",
@@ -1216,7 +1216,7 @@ func getKeywords() []Feature {
 			Syntax:      "demand at capacity per unit [with N% buffer]",
 			Description: "Capacity planning: calculate how many units needed",
 			Aliases:     nil,
-			Example:     "10 TB at 2 TB per disk → 5 disks",
+			Example:     "10 TB at 2 TB per disk → 5 disk",
 		},
 	}
 }
@@ -1262,7 +1262,7 @@ func getOperators() []Feature {
 			Syntax:      "a ^ b",
 			Description: "Exponentiation",
 			Aliases:     []Alias{{Name: "power", Parseable: false}, {Name: "to the power of", Parseable: false}},
-			Example:     "2 ^ 10 → 1024",
+			Example:     "2 ^ 10 → 1,024",
 		},
 		{
 			Name:        "%",
@@ -1339,6 +1339,15 @@ func getFrontmatterFeatures() []Feature {
 				"'after' — FY label = year FY starts in (some companies). " +
 				"Has no effect when fiscal_year_starts is January.",
 			Example: "calendar_year_offset: after",
+		},
+		{
+			Name:     "mode",
+			Category: CategoryFrontmatter,
+			Syntax:   "mode: freeform|embedded",
+			Description: "Which lines are calculations. 'freeform' (default for .cm files) reads bare calc lines and cm fences as calculations. " +
+				"'embedded' (always for .md files) reads only closed ```cm and ```calcmark fences as calculations; everything else is markdown. " +
+				"Read only under the calcmark: key, because a top-level mode: belongs to other tools.",
+			Example: "mode: embedded",
 		},
 		{
 			Name:        "@scale",

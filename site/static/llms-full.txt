@@ -1,0 +1,1372 @@
+# CalcMark: every feature, with results
+
+> Generated from the CalcMark feature registry by `go run ./cmd/docgen`. Do not edit by hand.
+> Each example was evaluated by the CalcMark engine when this file was generated, and the result after → is what it printed.
+> Read https://calcmark.org/llms.txt first: it has the rules that trip agents. Dated examples show no result because it depends on today's date.
+
+Some examples use names defined earlier in a document. They were evaluated after this context:
+
+```text
+---
+calcmark:
+  fiscal_year_starts: October 1
+  exchange:
+    USD_EUR: 0.92
+  globals:
+    tax_rate: 0.32
+  scale: 2
+---
+<!-- table: rates (role, rate, hc) -->
+| Role   | Rate | Headcount |
+|--------|------|-----------|
+| Senior | $250 | 2         |
+| Junior | $150 | 5         |
+
+income = $100000
+total_cost = $20
+total_a = $100
+total_b = $200
+total_c = $300
+```
+
+## Operators
+
+### %
+Modulo or percentage
+Syntax: `a % b or N%`
+
+    10 % 3 → 1
+    50% → 50%
+    100 + 20% → 120
+
+### *
+Multiplication
+Syntax: `a * b`
+
+    10 * 5 → 50
+
+### +
+Addition
+Syntax: `a + b`
+
+    10 + 5 → 15
+
+### -
+Subtraction
+Syntax: `a - b`
+
+    10 - 5 → 5
+
+### /
+Division
+Syntax: `a / b`
+
+    10 / 5 → 2
+
+### ^
+Exponentiation
+Syntax: `a ^ b`
+
+    2 ^ 10 → 1,024
+
+### fraction arithmetic
+Exact rational arithmetic. Results are automatically simplified to lowest terms.
+Syntax: `1/3 + 1/4`
+
+    1/3 + 1/3 + 1/3 → 1
+
+### fraction literal
+Exact rational number. Write numerator/denominator without spaces to create a fraction.
+Syntax: `1/3`
+
+    1/3 → 1/3
+
+### mixed number
+Mixed number combining an integer and a fraction.
+Syntax: `11 3/8`
+
+    11 3/8 inch → 11.4 in
+
+## Keywords
+
+### @globals
+Reference a named global variable from frontmatter in expressions. Resolves to the typed value of the global.
+Syntax: `@globals.name`
+
+    tax = income * @globals.tax_rate → $32,000.00
+
+### @scale
+Reference the scale factor from frontmatter in expressions. Resolves to a number.
+
+    per_loaf = total_cost / @scale → $10.00
+
+### as
+Convert to a different unit (alias for 'in')
+Syntax: `value as unit`
+
+    1 mile as km → 1.609 km
+
+### as % of
+Compute the ratio of two same-type values as a percentage. Both operands must be the same type (e.g., both currency, both quantities). The inverse of '% of': 20% of $500 = $100, $100 as % of $500 = 20%.
+Syntax: `value as % of total`
+
+    $100 as % of $500 → 20%
+
+### as napkin
+Keep exactly 2 significant figures, whatever the size (1234567 → ~1.2M, 0.012345 → ~0.012), pick a friendlier unit, and mark the result approximate. The rounded value is stored, so later lines use it. Unlike round, ceil and floor (fixed decimal places), the precision scales with the value. A ~ right before a value is shorthand: ~1200 is 1200 as napkin
+Syntax: `expression as napkin`
+
+    432000 MB as napkin → ~430 GB
+
+### as precise
+Show full float precision, skipping display rounding
+Syntax: `expression as precise`
+
+    1 second as hour as precise → 2.778e-4 hours
+
+### at
+Capacity planning: calculate how many units needed
+Syntax: `demand at capacity per unit [with N% buffer]`
+
+    10 TB at 2 TB per disk → 5 disk
+
+### in
+Convert to a different unit
+Syntax: `value in unit`
+
+    100 cm in inches → 39.37 inches
+
+### of
+Calculate percentage of a value
+Syntax: `X% of value`
+
+    15% of 200 → 30
+
+### over
+Accumulate a rate over time
+Syntax: `rate over duration`
+
+    100 MB/s over 1 day → 8.64 TB
+
+### per
+Create a rate: an amount per a time unit or any other unit (18 g per mol, 8 people per table)
+Syntax: `value per unit`
+
+    1000 requests per second → 1,000 requests/s
+
+### rate widening
+When a rate is the right operand of / and the left is a plain number, its time denominator is dropped and only the amount is used. An amount over a rate gives the denominator back instead: 36 g / (18 g/mol) → 2 mol. Multiplication is commutative and keeps the rate: 3 * rate scales it exactly like rate * 3.
+Syntax: `number / rate`
+
+    100 / (10/second) → 10
+
+### {{variable}}
+Embed a calculated value in prose. After evaluation, {{var}} tags in text blocks are replaced with display-formatted values. Supports forward references — a summary at the top can reference results computed below.
+Syntax: `{{variable_name}}`
+
+    Total: {{revenue}}
+
+## Functions
+
+### abs
+The value without its sign. Keeps the unit or currency.
+Syntax: `abs(value)`
+
+    abs($100 - $250) → $150.00
+
+### accumulate
+Total from a rate over time: rate × duration. Use for bandwidth, request volume, or throughput planning.
+Syntax: `accumulate(rate, duration)`
+
+    accumulate(100 req/s, 1 hour) → 360,000 req
+    100 MB/s over 1 day → 8.64 TB
+
+### avg
+Calculate the average of values
+Syntax: `avg(value1, value2, ...)`
+Also written: `average of`
+
+    avg(10, 20, 30) → 20
+    average of 1 kg, 2 kg, 3 kg → 2 kg
+    average of 1, 2, 3 → 2
+
+### capacity
+How many units to handle a load: ceil(demand / capacity_per_unit). Optional buffer adds headroom.
+Syntax: `capacity(demand, capacity_per_unit, unit, buffer?)`
+
+    capacity(10000 req/s, 500 req/s, server) → 20 server
+    10 TB at 2 TB per disk → 5 disk
+
+### ceil
+Round up: the smallest whole number (or number with that many decimal places) not below the value. Keeps the unit or currency.
+Syntax: `ceil(value) or ceil(value, places)`
+
+    ceil(1700 / 300) → 6
+
+### compound
+Compound growth: principal × (1 + rate)^periods. Add period for monthly/quarterly compounding.
+Syntax: `compound(principal, rate, periods, period?)`
+Also written: `compound...by...over`
+
+    compound(1000, 5%, 10 years, monthly) → 1,647.01
+    compound $1000 by 5% over 10 → $1,628.89
+    compound $1000 by 5% over 10 → $1,628.89
+
+### compress
+Compressed output size using typical ratios: gzip ~3x, lz4 ~2x, zstd ~3.5x, snappy ~1.5x.
+Syntax: `compress(size, compression_type)`
+Also written: `compress...using`
+
+    compress 1 GB using gzip → 333 MB
+    compress 1 GB using gzip → 333 MB
+
+### convert_rate
+Convert a rate to a different time unit. Use the 'per' keyword as a natural-language synonym: d per year is equivalent to convert_rate(d, year). Works with literal rates (5 MB/s per minute) and variables holding rates (r per hour). The target period can also be a variable or duration literal: `p = 1 day; r per p` and `r per 1 day` both convert r to per-day. Supported units: second, minute, hour, day, week, month, quarter, year, and sub-second nanosecond (ns), microsecond (μs/us), millisecond (ms).
+Syntax: `convert_rate(rate, time_unit)`
+Also written: `per`
+
+    convert_rate(1000 req/s, minute) → 60,000 req/min
+    5 MB/s per minute → 300 MB/min
+    1000 req/s per minute → 60,000 req/min
+
+### count
+How many values there are — the number of rows in a named table's column
+Syntax: `count(table.column) or count(value1, value2, ...)`
+
+    count(rates.role) → 2
+
+### depreciate
+Declining balance depreciation: value × (1 - rate)^periods. Optional salvage sets a floor value.
+Syntax: `depreciate(value, rate, periods, salvage?)`
+Also written: `depreciate...by...over...to`
+
+    depreciate(10000, 20%, 5) → 3,276.8
+    depreciate $50000 by 15% over 5 to $5000 → $22,185.27
+
+### downtime
+Downtime from an SLA: (1 - availability) × time_period. E.g., 99.9% over a month → 43 minutes.
+Syntax: `downtime(availability, duration)`
+
+    downtime(99.9%, month) → 43.8 minutes
+    99.9% downtime per month → 43.8 minutes
+
+### floor
+Round down: the largest whole number (or number with that many decimal places) not above the value. Keeps the unit or currency.
+Syntax: `floor(value) or floor(value, places)`
+
+    floor(7.9 m) → 7 m
+
+### grow
+Linear growth: amount + (increment × periods). Use for additive scaling like hiring or storage growth.
+Syntax: `grow(amount, increment, periods)`
+Also written: `grow...by...over`
+
+    grow(100 GB, 20 GB, 5) → 200 GB
+    grow 100 by 20 over 5 → 200
+
+### max
+The largest of the values, or of a named table's column
+Syntax: `max(value1, value2, ...) or max(table.column)`
+
+    max(4, 9, 1) → 9
+
+### min
+The smallest of the values, or of a named table's column
+Syntax: `min(value1, value2, ...) or min(table.column)`
+
+    min(4, 9, 1) → 1
+
+### number
+Strip the unit or currency from a typed value, returning a plain number. Use when you need a dimensionless ratio from two typed values: number($500) / number($1000) → 0.5. Only wrap what's needed — if a value is already a plain number, don't wrap it again. Which side you wrap matters: $100 / number($50) → $2.00 (currency), number($100) / number($50) → 2 (plain number).
+Syntax: `number(value)`
+
+    number($500) / number($1000) → 0.5
+
+### read
+Sequential read time: size / read speed. NVMe ~3 GB/s, SSD ~500 MB/s, HDD ~100 MB/s.
+Syntax: `read(size, storage_type)`
+Also written: `read...from`
+
+    read 100 MB from ssd → 0.1818 seconds
+    read 100 MB from ssd → 0.1818 seconds
+
+### round
+Round to the nearest whole number, or to a number of decimal places (negative places round to tens, hundreds, ...). Halves round away from zero. Keeps the unit or currency. For an estimate that keeps 2 significant figures at any size, use as napkin.
+Syntax: `round(value) or round(value, places)`
+
+    round($12.345, 2) → $12.35
+
+### rtt
+Typical network round-trip latency: local ~0.5ms, regional ~10ms, continental ~50ms, global ~150ms.
+Syntax: `rtt(scope)`
+
+    rtt(regional) in ms → 10 milliseconds
+
+### seek
+Random access latency: NVMe ~0.1ms, SSD ~0.1ms, HDD ~10ms.
+Syntax: `seek(storage_type)`
+
+    seek(hdd) in ms → 10 milliseconds
+
+### sqrt
+Calculate the square root
+Syntax: `sqrt(value)`
+Also written: `square root of`
+
+    sqrt(16) → 4
+    square root of 16 → 4
+
+### sum
+Calculate the sum of values, or of a named table's column
+Syntax: `sum(value1, value2, ...) or sum(table.column)`
+Also written: `sum of`
+
+    sum($100, $200, $300) → $600.00
+    sum of total_a, total_b, total_c → $600.00
+    sum of $100, $200, $300 → $600.00
+
+### throughput
+Network bandwidth by type: wifi ~6 MB/s, gigabit ~125 MB/s, ten_gig ~1.25 GB/s.
+Syntax: `throughput(network_type)`
+
+    throughput(gigabit) → 125 MB/s
+
+### transfer_time
+Time to transfer data: size / throughput(network_type) + rtt(scope).
+Syntax: `transfer_time(size, scope, network_type)`
+Also written: `transfer...across`
+
+    transfer 1 GB across regional gigabit → 8.01 seconds
+    transfer 1 GB across regional gigabit → 8.01 seconds
+
+## Dates
+
+### CY
+Specific calendar year start (Jan 1 of that year). Two-digit forms (CY26) interpreted as 2000+NN.
+Syntax: `CY<NNNN>`
+
+    end of CY2026
+
+### FQ1
+First day of fiscal quarter 1 (per fiscal_year_starts frontmatter)
+
+    end of FQ1
+
+### FQ2
+First day of fiscal quarter 2 (3 months after fiscal_year_starts)
+
+    end of FQ2
+
+### FQ3
+First day of fiscal quarter 3 (6 months after fiscal_year_starts)
+
+    end of FQ3
+
+### FQ4
+First day of fiscal quarter 4 (9 months after fiscal_year_starts; requires fiscal_year_starts frontmatter)
+
+    end of FQ4
+
+### FY
+Specific fiscal year start. Default labeling is by the year the FY ENDS in (matches the Australian government year, US tax year, and most publicly traded companies): FY2027 with July start = Jul 1 2026 -> Jun 30 2027. Set 'calendar_year_offset: after' in frontmatter to label by start year instead. Requires fiscal_year_starts frontmatter.
+Syntax: `FY<NNNN>`
+
+    end of FY2027
+
+### Q1
+First day of calendar quarter 1 (Jan 1 of the current year)
+
+    end of Q1
+
+### Q2
+First day of calendar quarter 2 (Apr 1 of the current year)
+
+    end of Q2
+
+### Q3
+First day of calendar quarter 3 (Jul 1 of the current year)
+
+    end of Q3
+
+### Q4
+First day of calendar quarter 4 (Oct 1 of the current year)
+
+    end of Q4
+
+### ago
+Date/time in the past
+Syntax: `N units ago`
+
+    2 weeks ago
+
+### between
+Construct a custom Period spanning two dates (closed interval, inclusive). end >= start required.
+Syntax: `between <date1> and <date2>`
+Also written: `from A to B`
+
+    between Apr 15 2026 and Jul 4 2026
+    from Apr 15 2026 to Jul 4 2026
+
+### days
+Duration in days
+Syntax: `N days`
+Also written: `day`
+
+    today + 30 days
+
+### days in
+Number of days in a period (integer count, closed-interval). Returns Number for use in arithmetic.
+Syntax: `days in <period>`
+
+    days in April
+
+### fiscal quarter
+First day of the current fiscal quarter (requires fiscal_year_starts frontmatter)
+Syntax: `this fiscal quarter`
+Also written: `next fiscal quarter`, `last fiscal quarter`, `this FQ`, `next FQ`, `last FQ`
+
+    this fiscal quarter
+
+### fiscal year
+First day of the current fiscal year (requires fiscal_year_starts frontmatter)
+Syntax: `this fiscal year`
+Also written: `next fiscal year`, `last fiscal year`, `this FY`, `next FY`, `last FY`
+
+    this fiscal year
+
+### from
+Calculate date offset
+Syntax: `N units from date`
+
+    7 days from Dec 25
+
+### length of
+Length of a period as a Duration in days (closed-interval, inclusive). Composes with duration arithmetic.
+Syntax: `length of <period>`
+
+    length of Q1
+
+### months
+Duration in months
+Syntax: `N months`
+Also written: `month`
+
+    Dec 25 + 1 month
+
+### next month name
+First day of the next occurrence of a named month
+Syntax: `next <month>`
+Also written: `this month name`, `last month name`
+
+    next April
+
+### next weekday
+The soonest future occurrence of a weekday
+Syntax: `next <weekday>`
+Also written: `this weekday`, `last weekday`
+
+    next Friday
+
+### this month
+First day of the current calendar month
+Also written: `next month`, `last month`
+
+    this month + 14 days
+
+### this quarter
+First day of the current calendar quarter
+Also written: `next quarter`, `last quarter`, `this CQ`, `next CQ`, `last CQ`
+
+    this quarter + 30 days
+
+### this week
+First day of the current week (Monday)
+Also written: `next week`, `last week`
+
+    this week + 2 days
+
+### this year
+First day of the current calendar year
+Also written: `next year`, `last year`, `this CY`, `next CY`, `last CY`
+
+    this year + 6 months
+
+### today
+Current date
+
+    today + 7 days
+
+### tomorrow
+Tomorrow's date
+
+    tomorrow + 1 week
+
+### weeks
+Duration in weeks
+Syntax: `N weeks`
+Also written: `week`
+
+    2 weeks from today
+
+### years
+Duration in years
+Syntax: `N years`
+Also written: `year`, `yr`, `yrs`
+
+    today + 1 year
+
+### yesterday
+Yesterday's date
+
+    yesterday - 3 days
+
+## Network presets
+
+### continental
+Cross-continent latency (~50ms)
+Syntax: `rtt(continental)`
+
+    rtt(continental) in ms → 50 milliseconds
+
+### five_g
+5G mobile network (~50 MB/s)
+Syntax: `throughput(five_g)`
+
+    throughput(five_g) → 50 MB/s
+
+### four_g
+4G mobile network (~2.5 MB/s)
+Syntax: `throughput(four_g)`
+
+    throughput(four_g) → 2.5 MB/s
+
+### gigabit
+1 Gbps network (~125 MB/s)
+Syntax: `throughput(gigabit)`
+
+    throughput(gigabit) → 125 MB/s
+
+### global
+Global latency (~150ms)
+Syntax: `rtt(global)`
+
+    rtt(global) in ms → 150 milliseconds
+
+### hundred_gig
+100 Gbps network (~12.5 GB/s)
+Syntax: `throughput(hundred_gig)`
+
+    throughput(hundred_gig) → 12.5 GB/s
+
+### local
+Same datacenter latency (~0.5ms)
+Syntax: `rtt(local)`
+
+    rtt(local) in ms → 0.5 milliseconds
+
+### regional
+Same region latency (~10ms)
+Syntax: `rtt(regional)`
+
+    rtt(regional) in ms → 10 milliseconds
+
+### ten_gig
+10 Gbps network (~1.25 GB/s)
+Syntax: `throughput(ten_gig)`
+
+    throughput(ten_gig) → 1.25 GB/s
+
+### wifi
+Typical WiFi (~12.5 MB/s)
+Syntax: `throughput(wifi)`
+
+    throughput(wifi) → 12.5 MB/s
+
+## Storage presets
+
+### hdd
+7200 RPM HDD (~150 MB/s, 10ms seek)
+Syntax: `read(size, hdd) or seek(hdd)`
+
+    seek(hdd) in ms → 10 milliseconds
+
+### nvme
+NVMe SSD (~3.5 GB/s, 0.01ms seek)
+Syntax: `read(size, nvme) or seek(nvme)`
+
+    read(1 GB, nvme) → 0.2857 seconds
+
+### pcie_ssd
+PCIe Gen4 SSD (~7 GB/s, 0.01ms seek)
+Syntax: `read(size, pcie_ssd) or seek(pcie_ssd)`
+
+    read(1 GB, pcie_ssd) → 0.1429 seconds
+
+### ssd
+SATA SSD (~550 MB/s, 0.1ms seek)
+Syntax: `read(size, ssd) or seek(ssd)`
+Also written: `sata_ssd`
+
+    read(1 GB, ssd) → 1.818 seconds
+
+## Compression presets
+
+### bzip2
+Bzip2 compression (~4:1 ratio, slow)
+Syntax: `compress(size, bzip2)`
+
+    compress(1 GB, bzip2) → 250 MB
+
+### gzip
+Gzip compression (~3:1 ratio)
+Syntax: `compress(size, gzip)`
+
+    compress(1 GB, gzip) → 333 MB
+
+### lz4
+LZ4 fast compression (~2:1 ratio)
+Syntax: `compress(size, lz4)`
+
+    compress(1 GB, lz4) → 500 MB
+
+### none
+No compression (1:1 ratio)
+Syntax: `compress(size, none)`
+
+    compress(1 GB, none) → 1 GB
+
+### snappy
+Snappy fast compression (~2.5:1 ratio)
+Syntax: `compress(size, snappy)`
+
+    compress(1 GB, snappy) → 400 MB
+
+### zstd
+Zstandard compression (~3.5:1 ratio)
+Syntax: `compress(size, zstd)`
+
+    compress(1 GB, zstd) → 286 MB
+
+## Units
+
+### acre
+Area. 4,047 square meters
+Syntax: `ac`
+Also written: `acre`, `acres`, `ac`
+
+    5 acres in hectares → 2.023 hectares
+
+### atmosphere
+Pressure. Standard atmosphere, 101,325 pascals
+Syntax: `atm`
+Also written: `atmosphere`, `atmospheres`, `atm`
+
+    1 atmosphere in psi → 14.7 psi
+
+### bar
+Pressure. 100,000 pascals
+Also written: `bar`, `bars`
+
+    1 bar in psi → 14.5 psi
+
+### calorie
+Energy. Thermochemical calorie, 1 cal = 4.184 J
+Syntax: `cal`
+Also written: `calorie`, `calories`, `cal`
+
+    100 calories in joules → 418.4 joules
+
+### celsius
+Temperature. Celsius temperature scale, 0°C = freezing point of water
+Syntax: `C`
+Also written: `celsius`, `c`, `°c`, `degc`
+
+    100 celsius in fahrenheit → 212 fahrenheit
+
+### centimeter
+Length. 0.01 meters
+Syntax: `cm`
+Also written: `centimeter`, `centimeters`, `centimetre`, `centimetres`, `cm`
+
+    30 cm in inches → 11.81 inches
+
+### cm/s^2
+Acceleration. CGS unit of acceleration
+Syntax: `cm/s²`
+Also written: `cm/s^2`, `centimeters per second squared`
+
+
+### cup
+Volume. US legal cup, 240 milliliters
+Also written: `cup`, `cups`, `us cup`
+
+    2 cups in ml → 480 ml
+
+### day
+Time. 86400 seconds
+Also written: `day`, `days`, `d`
+
+    10 day → 10 days
+
+### dyne
+Force. CGS unit of force, 1 dyne = 10⁻⁵ N
+Syntax: `dyn`
+Also written: `dyne`, `dynes`
+
+    100000 dynes in newtons → 1 newtons
+
+### fahrenheit
+Temperature. Fahrenheit temperature scale, 32°F = freezing point of water
+Syntax: `F`
+Also written: `fahrenheit`, `f`, `°f`, `degf`
+
+    72 fahrenheit in celsius → 22.22 celsius
+
+### fluid ounce
+Volume. US fluid ounce, 29.5735 milliliters
+Syntax: `fl oz`
+Also written: `fluid ounce`, `fluid ounces`, `fl oz`, `us fl oz`
+
+    8 fl oz in ml → 236.59 ml
+
+### foot
+Length. 12 inches, 0.3048 meters
+Syntax: `ft`
+Also written: `foot`, `feet`, `ft`
+
+    6 feet in meters → 1.829 meters
+
+### ft/s^2
+Acceleration. Imperial unit of acceleration
+Syntax: `ft/s²`
+Also written: `ft/s^2`, `feet per second squared`
+
+
+### gallon
+Volume. US liquid gallon, 4 quarts, 3.785411784 liters
+Syntax: `gal`
+Also written: `gallon`, `gallons`, `gal`, `us gal`
+
+    1 gallon in liters → 3.785 liters
+
+### gigahertz
+Frequency. 1 billion hertz
+Syntax: `GHz`
+Also written: `gigahertz`, `ghz`
+
+    2.4 gigahertz in megahertz → 2,400 megahertz
+
+### gram
+Mass. 0.001 kilograms
+Syntax: `g`
+Also written: `gram`, `grams`, `g`
+
+    500 grams in ounces → 17.64 ounces
+
+### hectare
+Area. 10,000 square meters
+Syntax: `ha`
+Also written: `hectare`, `hectares`, `ha`
+
+    100 hectares in acres → 247.11 acres
+
+### hertz
+Frequency. SI unit of frequency, 1 Hz = 1 cycle per second
+Syntax: `Hz`
+Also written: `hertz`, `hz`
+
+    440 hertz → 440 hertz
+
+### horsepower
+Power. Mechanical horsepower, 1 hp = 745.7 W
+Syntax: `hp`
+Also written: `horsepower`, `hp`
+
+    300 hp in kilowatts → 223.71 kilowatts
+
+### hour
+Time. 3600 seconds
+Syntax: `h`
+Also written: `hour`, `hours`, `h`, `hr`
+
+    10 h → 10 hours
+
+### imperial cup
+Volume. Imperial cup, 284.131 milliliters
+Syntax: `imp cup`
+Also written: `imperial cup`, `imperial cups`, `imp cup`
+
+    1 imp cup in ml → 284.13 ml
+
+### imperial fluid ounce
+Volume. Imperial fluid ounce, 28.4131 milliliters
+Syntax: `imp fl oz`
+Also written: `imperial fluid ounce`, `imperial fluid ounces`, `imp fl oz`
+
+
+### imperial gallon
+Volume. Imperial gallon, 4.54609 liters
+Syntax: `imp gal`
+Also written: `imperial gallon`, `imperial gallons`, `imp gal`
+
+    1 imp gal in liters → 4.546 liters
+
+### imperial pint
+Volume. Imperial pint, 568.261 milliliters
+Syntax: `imp pt`
+Also written: `imperial pint`, `imperial pints`, `imp pt`
+
+    1 imp pt in ml → 568.26 ml
+
+### imperial quart
+Volume. Imperial quart, 1.13652 liters
+Syntax: `imp qt`
+Also written: `imperial quart`, `imperial quarts`, `imp qt`
+
+    1 imp qt in ml → 1,136.52 ml
+
+### inch
+Length. 1/12 foot, 0.0254 meters
+Syntax: `in`
+Also written: `inch`, `inches`, `in`
+
+    12 inches in cm → 30.48 cm
+
+### inch of mercury
+Pressure. Commonly used in aviation and weather, approximately 3386.39 Pa
+Syntax: `inHg`
+Also written: `inch of mercury`, `inches of mercury`, `inhg`
+
+    30 inhg in atmospheres → 1.003 atmospheres
+
+### joule
+Energy. SI unit of energy, 1 joule = 1 newton-meter
+Syntax: `J`
+Also written: `joule`, `joules`, `j`
+
+    1000 joules in kj → 1 kj
+
+### kelvin
+Temperature. Absolute temperature scale, 0 K = absolute zero
+Syntax: `K`
+Also written: `kelvin`, `k`
+
+    273 kelvin in celsius → -0.15 celsius
+
+### kilocalorie
+Energy. Food calorie (Calorie), 1 kcal = 4184 J
+Syntax: `kcal`
+Also written: `kilocalorie`, `kilocalories`, `kcal`
+
+    2000 kcal → 2,000 kcal
+
+### kilogram
+Mass. SI base unit of mass, 1000 grams
+Syntax: `kg`
+Also written: `kilogram`, `kilograms`, `kg`
+
+    80 kg in pounds → 176.37 pounds
+
+### kilogram-force
+Force. Force exerted by 1 kg under standard gravity, 9.80665 N
+Syntax: `kgf`
+Also written: `kilogram-force`, `kilopond`, `kiloponds`, `kgf`
+
+    1 kilogram-force in newtons → 9.807 newtons
+
+### kilohertz
+Frequency. 1000 hertz
+Syntax: `kHz`
+Also written: `kilohertz`, `khz`
+
+    100 kilohertz in megahertz → 0.1 megahertz
+
+### kilojoule
+Energy. 1000 joules
+Syntax: `kJ`
+Also written: `kilojoule`, `kilojoules`, `kj`
+
+    500 kj in kcal → 119.5 kcal
+
+### kilometer
+Length. 1000 meters
+Syntax: `km`
+Also written: `kilometer`, `kilometers`, `kilometre`, `kilometres`, `km`
+
+    5 km in miles → 3.107 miles
+
+### kilomole
+Amount. 1000 moles
+Syntax: `kmol`
+Also written: `kilomole`, `kilomoles`, `kmol`
+
+    1.5 kmol in mol → 1,500 mol
+
+### kilonewton
+Force. 1000 newtons
+Syntax: `kN`
+Also written: `kilonewton`, `kilonewtons`
+
+    1 kilonewton in newtons → 1,000 newtons
+
+### kilopascal
+Pressure. 1000 pascals
+Syntax: `kPa`
+Also written: `kilopascal`, `kilopascals`, `kpa`
+
+    100 kpa in bar → 1 bar
+
+### kilowatt
+Power. 1000 watts
+Syntax: `kW`
+Also written: `kilowatt`, `kilowatts`, `kw`
+
+    1.5 kw in watts → 1,500 watts
+
+### km/h
+Speed. Kilometers per hour
+Also written: `km/h`, `kph`, `kmh`, `kilometers per hour`, `kilometres per hour`
+
+    100 kph in mph → 62.14 mph
+
+### knot
+Speed. Nautical mile per hour, 1 knot = 1.852 km/h
+Also written: `knot`, `knots`
+
+    30 knots in kph → 55.56 kph
+
+### kwh
+Energy. Kilowatt-hour, commonly used for electricity, 1 kWh = 3.6 MJ
+Syntax: `kWh`
+Also written: `kwh`, `kilowatt-hour`, `kilowatt-hours`
+
+    1 kwh in joules → 3,600,000 joules
+
+### liter
+Volume. SI base unit of volume, 1 cubic decimeter
+Syntax: `l`
+Also written: `liter`, `liters`, `litre`, `litres`, `l`
+
+    2 liters in gallons → 0.5283 gallons
+
+### long ton
+Mass. Imperial long ton, 2240 pounds, 1016.047 kg
+Also written: `long ton`, `long tons`
+
+    1 long ton in kg → 1,016.05 kg
+
+### m/s
+Speed. Meters per second, SI unit of speed
+Also written: `m/s`, `mps`, `meters per second`, `metres per second`
+
+    100 kph in mps → 27.78 mps
+
+### m/s^2
+Acceleration. SI unit of acceleration
+Syntax: `m/s²`
+Also written: `m/s^2`, `meters per second squared`
+
+
+### megahertz
+Frequency. 1 million hertz
+Syntax: `MHz`
+Also written: `megahertz`, `mhz`
+
+    2.4 megahertz → 2.4 megahertz
+
+### megapascal
+Pressure. 1 million pascals
+Syntax: `MPa`
+Also written: `megapascal`, `megapascals`, `mpa`
+
+    1 mpa in psi → 145.04 psi
+
+### megawatt
+Power. 1 million watts
+Syntax: `MW`
+Also written: `megawatt`, `megawatts`, `mw`
+
+    1 mw in kilowatts → 1,000 kilowatts
+
+### meter
+Length. SI base unit of length
+Syntax: `m`
+Also written: `meter`, `meters`, `metre`, `metres`, `m`
+
+    100 meters in feet → 328.08 feet
+
+### metric ton
+Mass. 1000 kilograms
+Syntax: `t`
+Also written: `metric ton`, `metric tons`, `tonne`, `tonnes`, `t`
+
+    1 tonne in pounds → 2,204.62 pounds
+
+### micromole
+Amount. 0.000001 moles
+Syntax: `umol`
+Also written: `micromole`, `micromoles`, `umol`, `µmol`, `μmol`
+
+    1500 umol in mmol → 1.5 mmol
+
+### microsecond
+Time. 0.000001 seconds (10⁻⁶ s)
+Syntax: `μs`
+Also written: `microsecond`, `microseconds`, `μs`, `us`
+
+    10 μs → 10 μs
+
+### mile
+Length. 5280 feet, 1609.344 meters
+Syntax: `mi`
+Also written: `mile`, `miles`, `mi`
+
+    26.2 miles in km → 42.16 km
+
+### millibar
+Pressure. 100 pascals, commonly used in meteorology
+Syntax: `mbar`
+Also written: `millibar`, `millibars`, `mbar`
+
+    1013 millibars in atmospheres → 0.9998 atmospheres
+
+### milligram
+Mass. 0.000001 kilograms
+Syntax: `mg`
+Also written: `milligram`, `milligrams`, `mg`
+
+    200 mg → 200 mg
+
+### milliliter
+Volume. 0.001 liters, 1 cubic centimeter
+Syntax: `ml`
+Also written: `milliliter`, `milliliters`, `millilitre`, `millilitres`, `ml`
+
+    500 ml in cups → 2.083 cups
+
+### millimeter
+Length. 0.001 meters
+Syntax: `mm`
+Also written: `millimeter`, `millimeters`, `millimetre`, `millimetres`, `mm`
+
+    10 mm in inches → 0.3937 inches
+
+### millimole
+Amount. 0.001 moles
+Syntax: `mmol`
+Also written: `millimole`, `millimoles`, `mmol`
+
+    2 mol in mmol → 2,000 mmol
+
+### millisecond
+Time. 0.001 seconds (10⁻³ s)
+Syntax: `ms`
+Also written: `millisecond`, `milliseconds`, `ms`
+
+    10 ms → 10 milliseconds
+
+### minute
+Time. 60 seconds
+Syntax: `min`
+Also written: `minute`, `minutes`, `min`, `mins`
+
+    10 min → 10 minutes
+
+### mole
+Amount. SI base unit of amount of substance, 6.02214076e23 particles
+Syntax: `mol`
+Also written: `mole`, `moles`, `mol`, `mols`
+
+    250 mmol in mol → 0.25 mol
+
+### month
+Time. One twelfth of a year: 730 hours (about 30.42 days)
+Also written: `month`, `months`, `mo`
+
+    10 month → 10 months
+
+### mph
+Speed. Miles per hour
+Also written: `mph`, `miles per hour`
+
+    60 mph in kph → 96.56 kph
+
+### nanomole
+Amount. 0.000000001 moles
+Syntax: `nmol`
+Also written: `nanomole`, `nanomoles`, `nmol`
+
+    500 nmol in umol → 0.5 umol
+
+### nanosecond
+Time. 0.000000001 seconds (10⁻⁹ s)
+Syntax: `ns`
+Also written: `nanosecond`, `nanoseconds`, `ns`
+
+    10 ns → 10 ns
+
+### nautical mile
+Length. 1852 meters (international standard)
+Syntax: `nmi`
+Also written: `nautical mile`, `nautical miles`, `nmi`
+
+    1 nautical mile in km → 1.852 km
+
+### newton
+Force. SI unit of force, 1 N = 1 kg·m/s²
+Syntax: `N`
+Also written: `newton`, `newtons`
+
+    10 newtons in pound-force → 2.248 pound-force
+
+### newton-second
+Impulse. SI unit of impulse (force × time)
+Syntax: `N·s`
+Also written: `newton-second`, `newton-seconds`
+
+    110 pound-force-seconds in newton-seconds → 489.3 newton-seconds
+
+### ounce
+Mass. Standard (avoirdupois) ounce, 1/16 pound, 28.349523125 grams
+Syntax: `oz`
+Also written: `ounce`, `ounces`, `oz`, `us oz`
+
+    8 oz in grams → 226.8 grams
+
+### pascal
+Pressure. SI unit of pressure, 1 Pa = 1 N/m²
+Syntax: `Pa`
+Also written: `pascal`, `pascals`, `pa`
+
+    101325 pascals in atmospheres → 1 atmospheres
+
+### pint
+Volume. US liquid pint, 2 cups, 473.176 milliliters
+Syntax: `pt`
+Also written: `pint`, `pints`, `pt`, `us pt`
+
+    1 pint in ml → 473.18 ml
+
+### pound
+Mass. Standard (avoirdupois) pound, 453.59237 grams
+Syntax: `lb`
+Also written: `pound`, `pounds`, `lb`, `lbs`, `us lb`
+
+    150 pounds in kg → 68.04 kg
+
+### pound-force
+Force. Force exerted by 1 avoirdupois pound under standard gravity, 4.448222 N
+Syntax: `lbf`
+Also written: `pound-force`, `pound-forces`, `lbf`
+
+    5 pound-force in newtons → 22.24 newtons
+
+### pound-force-second
+Impulse. Imperial unit of impulse, 4.448222 N·s
+Syntax: `lbf·s`
+Also written: `pound-force-second`, `pound-force-seconds`
+
+    110 pound-force-seconds in newton-seconds → 489.3 newton-seconds
+
+### poundal
+Force. Imperial absolute unit of force, 0.138255 N
+Syntax: `pdl`
+Also written: `poundal`, `poundals`, `pdl`
+
+    10 poundals in newtons → 1.383 newtons
+
+### psi
+Pressure. Pounds per square inch, approximately 6894.76 Pa
+Also written: `psi`, `pounds per square inch`
+
+    14.7 psi in atmospheres → 1 atmospheres
+
+### quart
+Volume. US liquid quart, 2 pints, 946.353 milliliters
+Syntax: `qt`
+Also written: `quart`, `quarts`, `qt`, `us qt`
+
+    1 quart in liters → 0.9464 liters
+
+### second
+Time. SI base unit of time
+Syntax: `s`
+Also written: `second`, `seconds`, `s`, `sec`
+
+    10 s → 10 seconds
+
+### short ton
+Mass. US short ton, 2000 pounds, 907.185 kg
+Also written: `short ton`, `short tons`
+
+    1 short ton in kg → 907.18 kg
+
+### square centimeter
+Area. 0.0001 square meters
+Syntax: `cm2`
+Also written: `square centimeter`, `square centimeters`, `square centimetre`, `square centimetres`, `cm²`, `cm2`, `sq cm`, `sqcm`
+
+    500 sq cm → 500 sq cm
+
+### square foot
+Area. 0.0929 square meters
+Syntax: `ft2`
+Also written: `square foot`, `square feet`, `ft²`, `ft2`, `sq ft`, `sqft`
+
+    1500 sq ft in sq m → 139.35 sq m
+
+### square inch
+Area. 0.000645 square meters
+Syntax: `in2`
+Also written: `square inch`, `square inches`, `in²`, `in2`, `sq in`, `sqin`
+
+
+### square kilometer
+Area. 1,000,000 square meters
+Syntax: `km2`
+Also written: `square kilometer`, `square kilometers`, `square kilometre`, `square kilometres`, `km²`, `km2`, `sq km`, `sqkm`
+
+    1 sq km in acres → 247.11 acres
+
+### square meter
+Area. SI unit of area
+Syntax: `m2`
+Also written: `square meter`, `square meters`, `square metre`, `square metres`, `m²`, `m2`, `sq m`, `sqm`
+
+    200 sq m → 200 sq m
+
+### square mile
+Area. 2.59 million square meters
+Syntax: `mi2`
+Also written: `square mile`, `square miles`, `mi²`, `mi2`, `sq mi`, `sqmi`
+
+    1 sq mi in sq km → 2.59 sq km
+
+### square yard
+Area. 0.836 square meters
+Syntax: `yd2`
+Also written: `square yard`, `square yards`, `yd²`, `yd2`, `sq yd`, `sqyd`
+
+    100 sq yd → 100 sq yd
+
+### standard-gravity
+Acceleration. Standard acceleration due to gravity, 9.80665 m/s²
+Syntax: `g₀`
+Also written: `standard-gravity`, `standard gravity`, `standard gravities`
+
+    1 standard-gravity → 1 standard-gravity
+
+### tablespoon
+Volume. 3 teaspoons, approximately 14.787 milliliters
+Syntax: `tbsp`
+Also written: `tablespoon`, `tablespoons`, `tbsp`
+
+    2 tbsp in ml → 29.57 ml
+
+### teaspoon
+Volume. 1/3 tablespoon, approximately 4.929 milliliters
+Syntax: `tsp`
+Also written: `teaspoon`, `teaspoons`, `tsp`
+
+    3 tsp in tbsp → 1 tbsp
+
+### terahertz
+Frequency. 1 trillion hertz
+Syntax: `THz`
+Also written: `terahertz`, `thz`
+
+    1 terahertz in gigahertz → 1,000 gigahertz
+
+### torr
+Pressure. 1/760 of an atmosphere, approximately 133.322 Pa
+Syntax: `Torr`
+Also written: `torr`, `torrs`
+
+    760 torr in atmospheres → 1 atmospheres
+
+### troy ounce
+Mass. Troy ounce, used for precious metals, 31.1035 grams
+Syntax: `troy oz`
+Also written: `troy ounce`, `troy ounces`, `troy oz`
+
+    1 troy oz in grams → 31.1 grams
+
+### troy pound
+Mass. Troy pound, 12 troy ounces, 373.2417 grams
+Syntax: `troy lb`
+Also written: `troy pound`, `troy pounds`, `troy lb`
+
+    1 troy lb in grams → 373.24 grams
+
+### watt
+Power. SI unit of power, 1 watt = 1 joule/second
+Syntax: `W`
+Also written: `watt`, `watts`, `w`
+
+    100 watts in horsepower → 0.1341 horsepower
+
+### week
+Time. 604800 seconds (7 days)
+Also written: `week`, `weeks`, `wk`, `w`
+
+    10 week → 10 weeks
+
+### yard
+Length. 3 feet, 0.9144 meters
+Syntax: `yd`
+Also written: `yard`, `yards`, `yd`
+
+    100 yards in meters → 91.44 meters
+
+### year
+Time. 365 days (31,536,000 seconds)
+Also written: `year`, `years`, `yr`, `y`
+
+    10 year → 10 years
+
+## Frontmatter keys (under `calcmark:`)
+
+### calendar_year_offset
+Selects which calendar year a fiscal-year label refers to. 'before' (default) — FY label = year FY ends in (Australian government year, US tax year, most publicly traded companies). 'after' — FY label = year FY starts in (some companies). Has no effect when fiscal_year_starts is January.
+
+    calendar_year_offset: after
+
+### convert_to
+Convert quantity results to a measurement system (si or imperial). Accepts a system name or a map with system and unit_categories. Valid categories: Acceleration, Amount, Area, Currency, Custom, DataSize, Energy, Force, Frequency, Impulse, Length, Mass, Number, Power, Pressure, Speed, Temperature, Time, Volume.
+
+    convert_to: si
+
+### exchange
+Define currency conversion rates. Keys use FROM_TO format with 3-letter ISO 4217 codes (e.g., USD_EUR).
+
+    exchange:
+      USD_EUR: 0.92
+
+### fiscal_year_starts
+Anchors fiscal-period expressions (FQ1, FY26, 'this fiscal quarter') to a calendar start. Accepts a month name (january through december, or short forms jul/oct), optionally followed by a day of the month (defaults to 1). Without this key, all fiscal expressions error out.
+
+    fiscal_year_starts: July 1
+
+### globals
+Define document-wide variables. Values are CalcMark expressions evaluated before the document body.
+
+    globals:
+      tax_rate: 0.32
+      base_price: $100
+
+### measurement
+Configure how ambiguous unit names are interpreted. Each axis is independent. Only axes that differ from US Customary defaults need to be specified. "standard" mass means avoirdupois (everyday weight: 1 oz = 28.35g). "troy" mass is for precious metals (1 troy oz = 31.10g). Optional strict: true/false controls whether formatter annotates bare ambiguous units in output.
+
+    measurement:
+      volume: imperial
+      mass: troy
+
+### mode
+Which lines are calculations. 'freeform' (default for .cm files) reads bare calc lines and cm fences as calculations. 'embedded' (always for .md files) reads only closed ```cm and ```calcmark fences as calculations; everything else is markdown. Read only under the calcmark: key, because a top-level mode: belongs to other tools.
+
+    mode: embedded
+
+### scale
+Multiply quantity results by a factor. Accepts a number or a map with factor and unit_categories. Currency scales only when Currency is listed in unit_categories. Valid categories: Acceleration, Amount, Area, Currency, Custom, DataSize, Energy, Force, Frequency, Impulse, Length, Mass, Number, Power, Pressure, Speed, Temperature, Time, Volume. Temperature excluded by default.
+
+    scale: 2

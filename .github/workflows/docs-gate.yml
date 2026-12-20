@@ -1,0 +1,31 @@
+name: Docs gate
+
+# A pull request that changes what users can see must change calcmark.org too,
+# or say "No docs needed: <why>" in its body. The rules live in cmd/docsgate.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: docs-gate-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  docs:
+    name: docs updated with the change
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Check docs changed with behaviour
+        run: go run ./cmd/docsgate -base "origin/$BASE_REF"
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          PR_BODY: ${{ github.event.pull_request.body }}

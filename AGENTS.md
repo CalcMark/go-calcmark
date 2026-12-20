@@ -48,6 +48,16 @@ You are an expert language designer and implementer for the go-calcmark language
     - Running and regenerating test expectations
 - Security is part of every feature, not an afterthought. See SECURITY.md for details.
 
+## Documentation ships with the change
+
+calcmark.org must always describe the language as it is on `main`, with an example of how to do pretty much everything, written so an LLM can learn the language from it (Dylan, 2026-12-20). A change to what users can see is not done until its docs are in the same PR:
+
+- **A page under `site/content/`** with a runnable ` ```calcmark ` example for every new feature, keyword, unit, function, frontmatter key or CLI flag. `TestSiteSnippetsCalculate` fails on any snippet that errors or turns into prose.
+- **`spec/features/registry.go`** for anything autocomplete, hover or the site's feature tables should know about. Every `Example`, `NLExample` and alias example must calculate, and any `→ result` must be what the engine prints (`cmd/docgen` tests).
+- **`go run ./cmd/docgen`** after a registry or display change, to regenerate `site/static/llms-full.txt` (every feature with its real result). `TestLLMsFullIsCurrent` fails until you do.
+- **`site/static/llms.txt`** when agents need a new rule, and a line for every new page. `TestLLMsTxtListsEveryPage` fails on an unlisted page; `TestQuotedAgentFactsHold` pins the facts it quotes.
+- **The `Docs gate` workflow** (`cmd/docsgate`) fails a PR that changes non-test code under `spec/`, `impl/`, `format/`, `lsp/`, `cmd/calcmark/` or the root package without touching `site/content/` or `site/static/`. A change users cannot see (a refactor, a speed-up) says why in the PR body with a line `No docs needed: <why>`. Never use the opt-out for a change in results, syntax, diagnostics or CLI behaviour.
+
 ## Tools
 
 - The project using Taskfile.yml to simplify building, testing, and deployment.

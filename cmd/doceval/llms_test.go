@@ -60,6 +60,7 @@ func TestQuotedAgentFactsHold(t *testing.T) {
 		{"$300 / $100", "3"},
 		{"3 x 4", "12"},
 		{"10% off $200", "$180.00"},
+		{"~432000 MB", "~430 GB"},
 	}
 	df := display.DefaultFormatter()
 	for _, f := range facts {
@@ -88,5 +89,48 @@ func TestQuotedAgentFactsHold(t *testing.T) {
 		if problems := checkBlock(Block{Source: line}); len(problems) == 0 {
 			t.Errorf("%q should error or fall back to prose, but calculated cleanly", line)
 		}
+	}
+}
+
+// pagesNotForAgents are site pages llms.txt deliberately leaves out: section
+// landing pages that only link elsewhere, and pages about the project rather
+// than the language.
+var pagesNotForAgents = map[string]bool{
+	"_index.md":                 true,
+	"larky.md":                  true,
+	"docs/_index.md":            true,
+	"docs/contributing.md":      true,
+	"docs/user-guide/_index.md": true,
+	"guides/_index.md":          true,
+}
+
+// Every docs page, guide and worked example is listed in llms.txt, so a new
+// page cannot ship without agents being able to find it.
+func TestLLMsTxtListsEveryPage(t *testing.T) {
+	data, err := os.ReadFile(filepath.Join("..", "..", "site", "static", "llms.txt"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	llms := string(data)
+	content := filepath.Join("..", "..", "site", "content")
+	err = filepath.WalkDir(content, func(path string, d os.DirEntry, err error) error {
+		if err != nil || d.IsDir() || !strings.HasSuffix(path, ".md") {
+			return err
+		}
+		rel, _ := filepath.Rel(content, path)
+		rel = filepath.ToSlash(rel)
+		if pagesNotForAgents[rel] || strings.HasSuffix(rel, "/full.md") {
+			return nil
+		}
+		if !strings.Contains(llms, "Source: "+rel+"\n") {
+			t.Errorf("site/content/%s is not listed in site/static/llms.txt; add it under the section that fits", rel)
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(llms, "https://calcmark.org/llms-full.txt") {
+		t.Error("llms.txt must point at llms-full.txt")
 	}
 }

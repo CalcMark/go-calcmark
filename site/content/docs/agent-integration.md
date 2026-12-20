@@ -515,7 +515,7 @@ The text travels in the URL fragment, so it is never sent to a server until the 
 
 The [CalcMark Agent Skill](https://github.com/CalcMark/agent-skill) packages the rules on this page as an offline cheat sheet for Claude Code, Cursor, GitHub Copilot CLI and Gemini CLI. Each platform installs with a single `curl` command; see the [agent-skill README](https://github.com/CalcMark/agent-skill#install).
 
-A plain-text index of these docs for language models is at [/llms.txt](/llms.txt).
+A plain-text index of these docs for language models is at [/llms.txt](/llms.txt). Every function, keyword, unit, date form and frontmatter key, each with an example and the result the engine gives, is at [/llms-full.txt](/llms-full.txt). It is generated from the feature registry, and a test keeps it in step with the engine on `main`.
 
 ## Source Code
 

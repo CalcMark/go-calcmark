@@ -283,14 +283,20 @@ task quality
 task build && echo "<name>(<test_input>)" | ./cm --format json
 ```
 
-### Step 15: Validate doceval and site build
+### Step 15: Document it on calcmark.org (required)
 
-If the feature is referenced in any site documentation:
+Every feature ships with its docs in the same PR; the `Docs gate` workflow fails otherwise. See "Documentation ships with the change" in AGENTS.md.
+
+1. Add a runnable ` ```calcmark ` example to the user-guide page that fits (and the language reference for new syntax).
+2. Regenerate the every-feature reference and check it:
 
 ```bash
-go run ./cmd/doceval
+go run ./cmd/docgen          # rewrites site/static/llms-full.txt
+go test ./cmd/docgen ./cmd/doceval
 task site:build
 ```
+
+3. If agents could trip on the feature, add a rule to `site/static/llms.txt` and pin its facts in `TestQuotedAgentFactsHold`.
 
 ## NL Function Variant (when adding NL aliases)
 
@@ -347,4 +353,4 @@ Use this checklist to verify completeness before running `task test`:
 - [ ] Smoke test with `./cm --format json` works
 - [ ] (If NL) Multi-token lexer, NL parser, aliases all added
 - [ ] (If type coercion) Both operand orderings implemented and tested
-- [ ] (If site docs changed) `go run ./cmd/doceval` and `task site:build` pass
+- [ ] Site page has a runnable example; `go run ./cmd/docgen` rerun; `go test ./cmd/docgen ./cmd/doceval` and `task site:build` pass
