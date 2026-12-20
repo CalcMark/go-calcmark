@@ -28,6 +28,22 @@ jobs:
       - name: Test
         run: xvfb-run -a go test ./...
 
+  hugo:
+    name: Hugo builds an embedded page
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: peaceiris/actions-hugo@v3
+        with:
+          hugo-version: "0.156.0"
+      - name: Convert and build testdata/hugo
+        run: go test -run Hugo .
+        env:
+          CALCMARK_REQUIRE_HUGO: "1"
+
   quality:
     name: gofmt, vet, staticcheck, modernize
     runs-on: ubuntu-latest

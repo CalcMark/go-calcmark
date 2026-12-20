@@ -1,0 +1,6 @@
+baseURL = "https://example.org/"
+title = "CalcMark embedded-mode check"
+disableKinds = ["taxonomy", "term", "RSS", "sitemap", "robotsTXT", "404"]
+
+[markup.goldmark.renderer]
+unsafe = false
