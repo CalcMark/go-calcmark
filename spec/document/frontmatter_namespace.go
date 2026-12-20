@@ -247,3 +247,103 @@ func (f *Frontmatter) IsCalcMarkKey(name string) bool {
 	}
 	return slices.Contains(f.namespacedKeys, name) || slices.Contains(f.LegacyKeys, name)
 }
+
+// SetMode rewrites source so that its frontmatter's `calcmark.mode` is mode,
+// creating the frontmatter or the `calcmark:` key when needed. An empty mode
+// removes the key, then an emptied `calcmark:` key, then an emptied
+// frontmatter. Everything else is kept as written. Returns an error when the
+// existing frontmatter doesn't parse.
+//
+// Complexity: O(frontmatter lines).
+func SetMode(source string, mode Mode) (string, error) {
+	fm, _, err := ParseFrontmatter(source)
+	if err != nil {
+		return source, err
+	}
+	if mode != "" {
+		if _, err := parseMode(string(mode)); err != nil {
+			return source, err
+		}
+	}
+	if fm == nil {
+		if mode == "" {
+			return source, nil
+		}
+		return "---\n" + NamespaceKey + ":\n  mode: " + string(mode) + "\n---\n" + source, nil
+	}
+
+	lines := strings.Split(source, "\n")
+	closeIdx := frontmatterCloseLine(lines)
+	root := parseYAMLMapping(strings.Join(lines[1:closeIdx], "\n"))
+	nsLine, modeLine, childIndent := -1, -1, ""
+	nsEnd := closeIdx // exclusive end of the calcmark: block
+	if root != nil {
+		for i := 0; i+1 < len(root.Content); i += 2 {
+			key, value := root.Content[i], root.Content[i+1]
+			if key.Value == NamespaceKey {
+				nsLine = key.Line // yaml line N is source line N (line 0 is ---)
+				if i+2 < len(root.Content) {
+					nsEnd = root.Content[i+2].Line
+				}
+				for j := 0; j+1 < len(value.Content); j += 2 {
+					if childIndent == "" {
+						childIndent = strings.Repeat(" ", value.Content[j].Column-1)
+					}
+					if value.Content[j].Value == "mode" {
+						modeLine = value.Content[j].Line
+					}
+				}
+			}
+		}
+	}
+	if childIndent == "" {
+		childIndent = "  "
+	}
+	modeText := childIndent + "mode: " + string(mode)
+
+	switch {
+	case mode != "" && modeLine >= 0:
+		lines[modeLine] = modeText
+	case mode != "" && nsLine >= 0:
+		lines = slices.Insert(lines, nsLine+1, modeText)
+	case mode != "":
+		lines = slices.Insert(lines, closeIdx, NamespaceKey+":", modeText)
+	case modeLine < 0:
+		return source, nil
+	default:
+		lines = slices.Delete(lines, modeLine, modeLine+1)
+		nsEnd--
+		if namespaceIsEmpty(lines[nsLine+1 : nsEnd]) {
+			lines = slices.Delete(lines, nsLine, nsEnd)
+		}
+	}
+	out := strings.Join(lines, "\n")
+	if mode == "" {
+		out = dropEmptyFrontmatter(out)
+	}
+	return out, nil
+}
+
+// namespaceIsEmpty reports whether the lines under `calcmark:` hold no key.
+func namespaceIsEmpty(lines []string) bool {
+	for _, l := range lines {
+		if t := strings.TrimSpace(l); t != "" && !strings.HasPrefix(t, "#") {
+			return false
+		}
+	}
+	return true
+}
+
+// dropEmptyFrontmatter removes a frontmatter block with nothing between its
+// delimiters.
+func dropEmptyFrontmatter(source string) string {
+	lines := strings.Split(source, "\n")
+	if len(lines) < 2 || strings.TrimSpace(lines[0]) != "---" {
+		return source
+	}
+	closeIdx := frontmatterCloseLine(lines)
+	if closeIdx >= len(lines) || !namespaceIsEmpty(lines[1:closeIdx]) {
+		return source
+	}
+	return strings.Join(lines[closeIdx+1:], "\n")
+}
