@@ -70,6 +70,17 @@ func (m Model) handleRuneInput(runes []rune) (tea.Model, tea.Cmd) {
 }
 
 func (m Model) handleEnterKey() (tea.Model, tea.Cmd) {
+	if !m.HasSelection() && m.cursorLine >= m.frontmatterLineCount() {
+		m.loadCurrentLineIntoEditBuffer()
+		if m.cursorCol == runeLen(m.editBuf) && fenceNeedsCloser(m.GetLines(), m.cursorLine) {
+			return m.handleEnterAfterOpener()
+		}
+	}
+	return m.handleEnterKeySplit()
+}
+
+// handleEnterKeySplit splits the current line at the cursor.
+func (m Model) handleEnterKeySplit() (tea.Model, tea.Cmd) {
 	var cmds []tea.Cmd
 
 	// Enter replaces selection: delete selected text first

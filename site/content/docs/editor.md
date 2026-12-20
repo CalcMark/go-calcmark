@@ -68,6 +68,8 @@ Press **Ctrl+H** or **F1** to open the help overlay. It lists every shortcut and
 | **Ctrl+V** / **⌘V** | Paste |
 | **⌘A** | Select all |
 
+Typing ```` ```cm ```` (or ```` ```calcmark ````) on a line and pressing **Enter** closes the fence for you: the editor adds an empty line and the closing ```` ``` ````, and puts the cursor inside. A single **Ctrl+Z** takes both lines back out. If the fence already has a closing line, **Enter** just splits the line as usual.
+
 ### Navigation
 
 | Shortcut | Action |

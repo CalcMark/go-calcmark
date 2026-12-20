@@ -12,6 +12,11 @@ track every release going forward.
 
 ### Added
 
+- **TUI closes a fence you open.** Pressing Enter at the end of a
+  ```` ```cm ```` or ```` ```calcmark ```` line with no closing ```` ``` ````
+  adds an empty line and the closer, with the cursor inside. One undo
+  removes both.
+
 - **Obsidian plugin.** `editors/obsidian-calcmark` shows results beside each
   cm fence of a note, evaluating the whole note top to bottom with the
   engine compiled to WebAssembly (`cmd/calcmark-wasm`). Nothing is written
