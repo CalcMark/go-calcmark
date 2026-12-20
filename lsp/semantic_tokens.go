@@ -93,6 +93,11 @@ func lineIsProse(snap *DocumentSnapshot) map[int]bool {
 		line = fm.LineCount()
 	}
 	for _, node := range snap.Document.GetBlocks() {
+		// Embedded documents place each block on its host line: fence
+		// delimiters belong to no block.
+		if node.HostLineOffset > 0 {
+			line = node.HostLineOffset
+		}
 		_, isText := node.Block.(*specDoc.TextBlock)
 		for range node.Block.Source() {
 			out[line] = isText

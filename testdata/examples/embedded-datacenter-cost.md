@@ -6,6 +6,10 @@ description: >
   Should you build a small dedicated datacenter or rent space in
   someone else's? This document models the full lifecycle cost using
   CalcMark's embedded mode.
+calcmark:
+  exchange:
+    EUR_USD: 1.09
+    GBP_USD: 1.27
 ---
 
 # Build vs. Buy: Datacenter Cost Analysis
@@ -59,10 +63,6 @@ power_capex = load_frac * mw_cost
 Specialized cooling equipment from a European vendor, quoted in euros:
 
 ```cm
----
-exchange:
-  EUR_USD: 1.09
----
 eu_cooling = €45000
 cooling_usd = eu_cooling in USD
 ```
@@ -108,10 +108,6 @@ Colocation means renting space in a third-party facility. A typical
 10-cabinet setup runs about £2,200/month:
 
 ```cm
----
-exchange:
-  GBP_USD: 1.27
----
 colo_monthly_gbp = £2200
 colo_monthly_usd = colo_monthly_gbp in USD
 colo_3yr = $2794/month over 3 years
@@ -123,7 +119,6 @@ Compare 3-year total cost of ownership:
 
 ```calcmark
 build_tco = capex + (opex * 3)
-colo_3yr = $2794/month over 3 years
 savings = colo_3yr - build_tco
 build_is_cheaper = build_tco < colo_3yr
 ```
@@ -148,14 +143,9 @@ modular_savings = 25% of capex
 What if you're planning a fleet of 1,000 identical facilities?
 
 ```cm
----
-scale:
-  factor: 1000
-  unit_categories: [Currency]
----
-capex = $875000
-opex = $75000
-build_tco = capex + (opex * 3)
+facilities = 1000
+fleet_capex = capex * facilities
+fleet_tco = build_tco * facilities
 ```
 
 ---

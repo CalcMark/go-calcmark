@@ -26,7 +26,7 @@ CalcMark scans for ` ```cm ` and ` ```calcmark ` fenced code blocks, evaluates t
 
 ## Sharing Between Blocks
 
-Blocks are evaluated top to bottom, and a block can use any variable defined in a block above it. A block that opens with its own frontmatter is a self-contained island: it neither sees earlier variables nor shares its own.
+Blocks are evaluated top to bottom, and a block can use any variable defined in a block above it.
 
 ````text
 ```cm
@@ -40,46 +40,34 @@ Some prose in between...
 ```cm
 yearly_server_cost = monthly_server_cost * 12
 ```
-
-```cm
----
-exchange:
-  EUR_USD: 1.09
----
-eu_cooling = €45000
-cooling_usd = eu_cooling in USD
-```
 ````
 
-The second block reads `monthly_server_cost` from the first. The third block has its own frontmatter, so it knows nothing about `servers`, and the blocks after it know nothing about `eu_cooling`.
+The second block reads `monthly_server_cost` from the first.
 
 ---
 
-## Block Frontmatter vs. Document Frontmatter
+## CalcMark Settings in the Document Frontmatter
 
-The file's YAML frontmatter (title, date, tags) belongs to Hugo — CalcMark never touches it. CalcMark frontmatter (`exchange`, `scale`, `convert_to`) goes *inside* each block:
+The file has one YAML frontmatter block. Hugo reads its title, date and tags, and CalcMark reads only what sits under the `calcmark:` key. CalcMark settings such as `exchange` apply to every block in the file:
 
 ````text
 ---
 title: "My Blog Post"      ← Hugo's — passed through unchanged
 date: 2026-03-18
+calcmark:                  ← CalcMark's — applies to every block
+  exchange:
+    EUR_USD: 1.09
 ---
 
 # My Post
 
 ```cm
----
-scale:                      ← CalcMark's — applies to this block only
-  factor: 1000
-  unit_categories: [Currency]
----
-capex = $875000
-opex = $75000
-build_tco = capex + (opex * 3)
+eu_cooling = €45000
+cooling_usd = eu_cooling in USD
 ```
 ````
 
-With `scale` applied, the block above shows `$875M` capex and `$1.1B` TCO — modeling a fleet of 1,000 facilities.
+Older documents put settings inside a block, after a `---` line. Those blocks still evaluate on their own, but the form is going away: `cm convert` prints a warning with the block's line, and the CalcMark editor offers a quick fix that moves the settings to the top.
 
 ---
 
@@ -130,11 +118,11 @@ cm convert content/cost-analysis.md --embedded -o content/cost-analysis.md
 ## Features Demonstrated
 
 - **Embedded mode** — ` ```cm ` and ` ```calcmark ` blocks inside standard Markdown
-- **Block independence** — no shared state between blocks
-- **Block frontmatter** — exchange rates and scale directives per-block
+- **Shared scope** — each block sees the variables defined in the blocks above it
+- **Document frontmatter** — exchange rates under `calcmark:`, next to Hugo's own keys
 - **Currency conversion** — EUR→USD, GBP→USD via `in` keyword
 - **Growth functions** — `compound`, `depreciate`, `grow`
-- **Scale directive** — fleet-level modeling with `unit_categories`
+- **Fleet modeling** — multiplying earlier results by a facility count
 - **Error tolerance** — inline error blockquotes, non-zero exit code
 
 ---

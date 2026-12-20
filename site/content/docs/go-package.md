@@ -232,7 +232,9 @@ if err := eval.Evaluate(doc); err != nil {
 
 `NewDocumentEmbedded` projects each `cm`/`calcmark` fence as one `*specDoc.CalcBlock` (source = the fence's inner content) and each passthrough markdown segment as one `*specDoc.TextBlock`. A leading `---...---` region is parsed as the document's frontmatter via `spec/document.ParseFrontmatter`.
 
-All `CalcBlock`s land in the same `*specDoc.Document`, so the existing evaluator naturally resolves variables across fences and into passthrough interpolation (`{{ varName }}`). This intentionally diverges from `Convert(Mode: Embedded)`'s rendering pipeline, which evaluates each fence in isolation. Use `NewDocumentEmbedded` when you want cross-fence variable resolution and structured access to blocks; use `Convert` when you just want a rendered HTML/Markdown string with per-fence-isolated evaluation.
+All `CalcBlock`s land in the same `*specDoc.Document`, so the existing evaluator naturally resolves variables across fences and into passthrough interpolation (`{{ varName }}`). `Convert(Mode: Embedded)` renders through the same shared document. Use `NewDocumentEmbedded` when you want structured access to blocks; use `Convert` when you want a rendered HTML or Markdown string.
+
+To parse a `.cm` source in the mode it declares, use `embedded.ParseDocument(source, -1)` from `impl/embedded`: a source whose frontmatter sets `calcmark.mode: embedded` reads only its fences, and any other source goes through the freeform detector. `Convert(Mode: CM)` does the same.
 
 #### Static-Rendering Escape Hatch
 

@@ -12,6 +12,7 @@ import (
 
 	"github.com/CalcMark/go-calcmark/v2/format"
 	implDoc "github.com/CalcMark/go-calcmark/v2/impl/document"
+	"github.com/CalcMark/go-calcmark/v2/impl/embedded"
 	"github.com/CalcMark/go-calcmark/v2/spec/document"
 	"github.com/spf13/cobra"
 )
@@ -91,7 +92,10 @@ func runEval(args []string) error {
 	}
 
 	// Parse and evaluate
-	doc, err := document.NewDocument(input)
+	if embedded.ModeOf(input) == document.ModeEmbedded {
+		warnIslandFences(os.Stderr, input)
+	}
+	doc, err := embedded.ParseDocument(input, -1)
 	if err != nil {
 		return returnError("parse error: %w", err)
 	}

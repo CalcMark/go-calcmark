@@ -165,9 +165,9 @@ cm convert content/post.md --embedded -o content/post.processed.md
 
 - `--to md` is implied — other output formats are not supported with `--embedded`
 - Blocks share variables top-down: a block sees what earlier blocks defined, never what later blocks define
-- A block that opens with its own `---` frontmatter is a self-contained island: it neither sees nor shares variables
-- Block-level CalcMark frontmatter (e.g., `scale`, `exchange`) works inside each block but does not appear in output
-- Outer document frontmatter (Hugo YAML/TOML) passes through untouched
+- CalcMark settings (`exchange`, `globals`, `scale`, ...) go under the `calcmark:` key of the document's frontmatter and apply to every block
+- The rest of the document frontmatter (Hugo's title, date, tags) passes through untouched
+- A block that opens with its own `---` frontmatter is still evaluated on its own, as an island, but islands are going away: `cm` prints a warning with the line, and the editor offers to move the settings to the top frontmatter
 - On block error: an inline error blockquote replaces the block and processing continues
 - Exit code is 1 if any block had errors; output is always produced
 - Backtick (`` ` ``) and tilde (`~`) fences are both supported per CommonMark spec
