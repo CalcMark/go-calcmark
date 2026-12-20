@@ -73,6 +73,12 @@ func NewDocumentInMode(source string, mode Mode) (*Document, error) {
 	return newDocument(source, -1, mode)
 }
 
+// NewDocumentEditingInMode is NewDocumentEditing with the mode set by the
+// caller, as NewDocumentInMode; an empty mode reads calcmark.mode.
+func NewDocumentEditingInMode(source string, editingLine int, mode Mode) (*Document, error) {
+	return newDocument(source, editingLine, mode)
+}
+
 // newDocument parses source with the caret on editingLine (-1 for none),
 // in mode, or in the mode its frontmatter declares when mode is empty.
 func newDocument(source string, editingLine int, mode Mode) (*Document, error) {

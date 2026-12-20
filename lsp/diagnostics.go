@@ -61,7 +61,7 @@ func (s *Server) textDocumentDidOpen(ctx *glsp.Context, params *protocol.DidOpen
 		return nil
 	}
 
-	snap := s.evaluate(source)
+	snap := s.evaluateAs(source, -1, modeForURI(uri))
 	snap.Version = params.TextDocument.Version
 	debugLog("didOpen: evaluated, diagnostics=%d", len(snap.Diagnostics))
 
@@ -135,7 +135,7 @@ func (s *Server) scheduleEvaluation(ctx *glsp.Context, uri string, ds *documentS
 		ds.mu.RLock()
 		source, version := ds.source, ds.version
 		ds.mu.RUnlock()
-		snap := s.evaluateEditing(source, ds.editingLine())
+		snap := s.evaluateAs(source, ds.editingLine(), modeForURI(uri))
 		snap.Version = version
 		snap.HTML = s.renderHTML(snap)
 		ds.setSnapshot(snap)
