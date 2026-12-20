@@ -22,6 +22,21 @@ func (p *RecursiveDescentParser) parseMultiplicative() (ast.Node, error) {
 		// Special case: Check if DIVIDE might be a rate (e.g., "100 MB/s")
 		// Use helper to try parsing as a rate first
 		if op.Type == lexer.DIVIDE {
+			// A unit binds tighter than arithmetic: in "2 mol * 18 g/mol"
+			// and "36 g / 18 g/mol" the "/mol" belongs to "18 g", not to
+			// the whole product or quotient on its left.
+			if bin, ok := left.(*ast.BinaryOp); ok && isArithmeticOp(bin.Operator) && hasUnitLiteral(bin.Right) {
+				if rate, ok := p.tryParseRateFromDivision(bin.Right, op); ok {
+					left = &ast.BinaryOp{
+						Operator: bin.Operator,
+						Spelled:  bin.Spelled,
+						Left:     bin.Left,
+						Right:    rate,
+						Range:    ast.SpanNodes(bin.Left, rate),
+					}
+					continue
+				}
+			}
 			if rate, ok := p.tryParseRateFromDivision(left, op); ok {
 				left = rate
 				// Continue to allow further operations: (100 MB/s * 3600)
@@ -109,18 +124,17 @@ func (p *RecursiveDescentParser) parseMultiplicative() (ast.Node, error) {
 				}, nil
 			}
 
-			// Rate creation: `5 GB per day`. RHS must be a bare time unit.
+			// Rate creation: `5 GB per day`, `18 g per mol`, `8 people per table`.
+			// The RHS is a bare unit word: a time unit, a standard unit, or
+			// a custom one, since "per" states the intent outright.
 			if !p.match(lexer.IDENTIFIER) {
-				return nil, p.error("expected time unit after 'per'")
+				return nil, p.error(fmt.Sprintf("expected a unit after 'per' (e.g. %s, or mol, L, kg)", joinedTimeUnits()))
 			}
-			timeUnit := string(p.previous().Value)
-			if !isTimeUnit(timeUnit) {
-				return nil, p.error(fmt.Sprintf("'%s' is not a valid time unit (try %s, or use `<rate> per <unit>` for conversion)", timeUnit, joinedTimeUnits()))
-			}
+			perUnit := string(p.previous().Value)
 
 			left = &ast.RateLiteral{
 				Amount:     left,
-				PerUnit:    timeUnit,
+				PerUnit:    perUnit,
 				ViaPer:     true,
 				SourceText: "",
 				Range:      p.spanFromNode(left),
@@ -299,28 +313,24 @@ func (p *RecursiveDescentParser) parseMultiplicative() (ast.Node, error) {
 			}
 		}
 
-		// Check for rate target unit: "in inch/s" or "in inch per second"
+		// Check for rate target unit: "in inch/s", "in inch per second", "in mmol/mL"
 		var targetTimeUnit string
 		if p.match(lexer.DIVIDE) {
-			// Rate syntax: "in inch/s"
+			// Rate syntax: "in inch/s", "in mmol/mL"
 			if !p.match(lexer.IDENTIFIER) {
-				return nil, p.error("expected time unit after '/' in rate conversion")
+				return nil, p.error("expected a unit after '/' in rate conversion")
 			}
-			timeUnit := string(p.previous().Value)
-			if !isTimeUnit(timeUnit) {
-				return nil, p.error(fmt.Sprintf("'%s' is not a valid time unit for rate conversion", timeUnit))
+			perUnit := string(p.previous().Value)
+			if !isRatioDenominator(perUnit) {
+				return nil, p.error(fmt.Sprintf("'%s' is not a unit a rate can be per (try a time unit like hour, or a unit like mol, L, kg)", perUnit))
 			}
-			targetTimeUnit = timeUnit
+			targetTimeUnit = perUnit
 		} else if p.match(lexer.PER) {
-			// Natural syntax: "in inch per second"
+			// Natural syntax: "in inch per second", "in g per mmol"
 			if !p.match(lexer.IDENTIFIER) {
-				return nil, p.error("expected time unit after 'per' in rate conversion")
+				return nil, p.error("expected a unit after 'per' in rate conversion")
 			}
-			timeUnit := string(p.previous().Value)
-			if !isTimeUnit(timeUnit) {
-				return nil, p.error(fmt.Sprintf("'%s' is not a valid time unit for rate conversion", timeUnit))
-			}
-			targetTimeUnit = timeUnit
+			targetTimeUnit = string(p.previous().Value)
 		}
 
 		// Resolve time unit abbreviations for duration-only conversions (e.g., "ms" → "millisecond")
@@ -339,6 +349,22 @@ func (p *RecursiveDescentParser) parseMultiplicative() (ast.Node, error) {
 	}
 
 	return left, nil
+}
+
+// isArithmeticOp reports whether op is multiplication or division, the two
+// operators a trailing "/unit" must not swallow.
+func isArithmeticOp(op string) bool {
+	return op == "*" || op == "/"
+}
+
+// hasUnitLiteral reports whether node is a literal carrying a unit
+// ("18 g", "$4"), the only operand a trailing "/unit" re-attaches to.
+func hasUnitLiteral(node ast.Node) bool {
+	switch node.(type) {
+	case *ast.QuantityLiteral, *ast.CurrencyLiteral:
+		return true
+	}
+	return false
 }
 
 // parsePerRHS parses the right-hand side of the NL `<rate> per <period>`

@@ -98,7 +98,9 @@ func TestSameKindDivisionIsARatio(t *testing.T) {
 			assertNear(t, c.src, numericOf(t, v), c.want)
 		})
 	}
-	for _, src := range []string{"6 km / 2 kg", "$100 / 20 EUR"} {
+	// Different kinds have no plain ratio. (A standard unit divisor gives an
+	// amount per unit instead: 6 km / 2 kg = 3 km/kg; see impl/interpreter/ratio_units_test.go.)
+	for _, src := range []string{"6 apples / 2 oranges", "$100 / 20 EUR"} {
 		if _, err := Eval(src); err == nil {
 			t.Errorf("Eval(%q) succeeded, want an error", src)
 		}

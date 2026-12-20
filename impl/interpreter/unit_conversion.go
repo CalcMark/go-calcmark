@@ -19,11 +19,16 @@ func evalQuantityOperation(left, right *types.Quantity, operator string) (types.
 		case "/":
 			// Same-kind amounts divide to a plain ratio: 1 km / 250 m = 4.
 			converted, err := convertQuantity(right, left.Unit)
-			if err != nil {
-				return nil, fmt.Errorf("can't divide %s by %s: they measure different things, so there is no ratio",
-					left.String(), right.String())
+			if err == nil {
+				return evalNumberOperation(&types.Number{Value: left.Value}, &types.Number{Value: converted.Value}, "/")
 			}
-			return evalNumberOperation(&types.Number{Value: left.Value}, &types.Number{Value: converted.Value}, "/")
+			// Different kinds divide to an amount per unit when the
+			// divisor is a standard unit: 0.5 mol / 0.25 L = 2 mol/L.
+			if isStandardUnit(right.Unit) {
+				return quantityPerQuantity(left, right)
+			}
+			return nil, fmt.Errorf("can't divide %s by %s: they measure different things, so there is no ratio",
+				left.String(), right.String())
 		default:
 			return nil, fmt.Errorf("unsupported quantity operation: %s", operator)
 		}
@@ -46,6 +51,24 @@ func evalQuantityOperation(left, right *types.Quantity, operator string) (types.
 
 	// Result is in left's unit (first-unit-wins)
 	return &types.Quantity{Value: result, Unit: left.Unit}, nil
+}
+
+// isStandardUnit reports whether unit is one CalcMark knows how to convert
+// (mol, L, kg), as opposed to a custom word (apples) or no unit at all.
+func isStandardUnit(unit string) bool {
+	category := categoryOf(unit)
+	return category != "" && category != "time" && category != units.CategoryCustom
+}
+
+// quantityPerQuantity divides two amounts of different kinds into an amount
+// per unit of the divisor: 10 g / 2 mL = 5 g/mL.
+func quantityPerQuantity(left, right *types.Quantity) (types.Type, error) {
+	ratio, err := evalNumberOperation(&types.Number{Value: left.Value}, &types.Number{Value: right.Value}, "/")
+	if err != nil {
+		return nil, err
+	}
+	value := ratio.(*types.Number).Value
+	return types.NewRate(&types.Quantity{Value: value, Unit: left.Unit}, right.Unit), nil
 }
 
 // convertQuantity converts a quantity to the target unit.

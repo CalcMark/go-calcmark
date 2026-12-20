@@ -46,10 +46,11 @@ var (
 	eValue  = decimal.RequireFromString("2.71828182845904523536028747135266249775724709369995")
 )
 
-// addConstants adds built-in mathematical constants (PI, E).
+// addConstants adds built-in constants (PI, E, AVOGADRO).
 func (e *Environment) addConstants() {
 	e.vars["PI"] = types.NewNumber(piValue)
 	e.vars["E"] = types.NewNumber(eValue)
+	e.vars["AVOGADRO"] = types.AvogadroConstant()
 }
 
 // Set stores a variable binding.

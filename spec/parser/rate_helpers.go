@@ -3,7 +3,17 @@ package parser
 import (
 	"github.com/CalcMark/go-calcmark/v2/spec/ast"
 	"github.com/CalcMark/go-calcmark/v2/spec/lexer"
+	"github.com/CalcMark/go-calcmark/v2/spec/units"
 )
+
+// isRatioDenominator reports whether name can follow a slash as the unit a
+// rate is per: a time unit ("MB/s") or any standard unit ("g/mol", "mol/L",
+// "$/kg"). Custom words are left alone after a slash, so "total/count"
+// stays a division; "per" accepts them instead ("8 people per table").
+// Time wins where a symbol is both ("m" is minute after a slash).
+func isRatioDenominator(name string) bool {
+	return isTimeUnit(name) || units.CategoryForUnit(name) != units.CategoryCustom
+}
 
 // parseCapacityValue parses a capacity value for "at ... per UNIT" syntax.
 // This handles quantities (2 TB) and slash-rates (450 req/s) but does NOT consume "per".
@@ -78,7 +88,8 @@ func (p *RecursiveDescentParser) parseCapacityValue() (ast.Node, error) {
 	return left, nil
 }
 
-// tryParseRateFromDivision attempts to parse a rate from a division operator followed by a time unit.
+// tryParseRateFromDivision attempts to parse a rate from a division operator
+// followed by a denominator unit (see isRatioDenominator).
 // Returns (rateNode, true) if successful, (nil, false) otherwise.
 // This is a pure function that doesn't modify parser state except for advancing tokens if successful.
 //
@@ -87,13 +98,13 @@ func (p *RecursiveDescentParser) parseCapacityValue() (ast.Node, error) {
 // Tight slash syntax ("weekly_posts/week") is still parsed as a rate even with
 // an identifier on the left — the lack of whitespace signals rate intent.
 func (p *RecursiveDescentParser) tryParseRateFromDivision(left ast.Node, divideOp lexer.Token) (*ast.RateLiteral, bool) {
-	// Check if next token is a time unit identifier (e.g., "s" in "100 MB/s")
+	// Check if next token is a denominator unit ("s" in "100 MB/s", "mol" in "18 g/mol")
 	if !p.check(lexer.IDENTIFIER) {
 		return nil, false
 	}
 
-	timeUnit := string(p.peek().Value)
-	if !isTimeUnit(timeUnit) {
+	perUnit := string(p.peek().Value)
+	if !isRatioDenominator(perUnit) {
 		return nil, false
 	}
 
@@ -106,11 +117,11 @@ func (p *RecursiveDescentParser) tryParseRateFromDivision(left ast.Node, divideO
 		}
 	}
 
-	// Success - consume the time unit and create rate
+	// Success - consume the denominator unit and create rate
 	p.advance()
 	return &ast.RateLiteral{
 		Amount:     left,
-		PerUnit:    timeUnit,
+		PerUnit:    perUnit,
 		SourceText: "",
 		Range:      p.spanFromNode(left),
 	}, true

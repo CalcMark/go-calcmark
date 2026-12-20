@@ -507,6 +507,46 @@ func amountOverTimeRate(left, right types.Type) (result types.Type, applies bool
 	return &types.Duration{Value: n.Value, Unit: types.NormalizeTimeUnit(rate.PerUnit)}, true, nil
 }
 
+// amountOverRatio divides an amount by a rate per some other unit, giving
+// that unit back:
+//
+//	36 g / (18 g/mol) → 2 mol
+//	600 km / (15 km/L) → 40 L
+//
+// applies is false unless the right side is a rate whose denominator is
+// not a unit of time (those go through amountOverTimeRate) and the left
+// side is money or a quantity, or a plain number over a plain count per
+// unit (1.2e24 / AVOGADRO → 2 mol).
+func amountOverRatio(left, right types.Type) (result types.Type, applies bool, err error) {
+	rate, ok := right.(*types.Rate)
+	if !ok || rate.IsTimeRate() || rate.Amount == nil {
+		return nil, false, nil
+	}
+	switch left.(type) {
+	case *types.Currency, *types.Quantity:
+		if rate.Amount.Unit == "" {
+			return nil, false, nil
+		}
+	case *types.Number:
+		// A plain count over a count per unit: particles / AVOGADRO → mol.
+		if rate.Amount.Unit != "" {
+			return nil, false, nil
+		}
+	default:
+		return nil, false, nil
+	}
+
+	ratio, err := evalBinaryOperation(left, rateAmountValue(rate), "/")
+	if err != nil {
+		return nil, true, amountOverRateError(left, rate, err)
+	}
+	n, ok := ratio.(*types.Number)
+	if !ok {
+		return nil, true, amountOverRateError(left, rate, nil)
+	}
+	return &types.Quantity{Value: n.Value, Unit: rate.PerUnit}, true, nil
+}
+
 // timeRateOf returns right as a rate per unit of time. A speed quantity
 // ("65 mph") counts as its rate (65 mi/hour), unless the left side is a
 // speed too: "100 kph / 50 kph" stays a plain ratio.

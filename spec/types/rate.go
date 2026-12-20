@@ -7,8 +7,9 @@ import (
 	"github.com/shopspring/decimal"
 )
 
-// Rate represents a rate type: quantity per time period.
-// Examples: 100 MB/s, $0.10/hour, 5 GB/day, 60 meters per second
+// Rate represents an amount per one of some unit. Most rates are per unit of
+// time (100 MB/s, $0.10/hour, 5 GB/day); a rate can also be per any other
+// unit, which makes it a ratio: 18 g/mol, 0.5 mol/L, $4/kg, 8 people/table.
 //
 // Rate syntax:
 //   - Slash (no spaces): "100 MB/s", "5 GB/day"
@@ -23,17 +24,33 @@ type Rate struct {
 	// Can be any Quantity type (GB, requests, dollars, etc.)
 	Amount *Quantity
 
-	// PerUnit is the time unit denominator
-	// Valid units: "second", "minute", "hour", "day", "week", "month", "year"
+	// PerUnit is the denominator unit. Time units are stored in canonical
+	// form ("second", "hour", "month"); any other unit keeps its typed
+	// spelling ("mol", "L", "table") so it displays the way it was written.
 	PerUnit string
 }
 
-// NewRate creates a new Rate from a quantity and time unit.
+// NewRate creates a new Rate from a quantity and a denominator unit.
+// Time units are normalised ("s" → "second"); other units are kept as typed.
 func NewRate(amount *Quantity, perUnit string) *Rate {
 	return &Rate{
 		Amount:  amount,
-		PerUnit: NormalizeTimeUnit(perUnit),
+		PerUnit: normalizePerUnit(perUnit),
 	}
+}
+
+// normalizePerUnit canonicalises a time denominator and leaves any other
+// unit as typed, so "L" stays "L" rather than becoming "l".
+func normalizePerUnit(perUnit string) string {
+	if IsTimeUnit(perUnit) {
+		return NormalizeTimeUnit(perUnit)
+	}
+	return strings.TrimSpace(perUnit)
+}
+
+// IsTimeRate reports whether the rate's denominator is a unit of time.
+func (r *Rate) IsTimeRate() bool {
+	return r != nil && IsTimeUnit(r.PerUnit)
 }
 
 // String returns the string representation of the rate.
