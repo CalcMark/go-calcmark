@@ -7,6 +7,8 @@ import (
 	"github.com/CalcMark/go-calcmark/v2"
 	"github.com/CalcMark/go-calcmark/v2/cmd/calcmark/config"
 	"github.com/CalcMark/go-calcmark/v2/format"
+	"github.com/CalcMark/go-calcmark/v2/impl/embedded"
+	"github.com/CalcMark/go-calcmark/v2/spec/document"
 	"github.com/spf13/cobra"
 )
 
@@ -140,6 +142,10 @@ func runConvert(filename string) error {
 
 	if convertRaw {
 		return convertSource(string(content), formatName)
+	}
+
+	if mode == calcmark.Embedded || embedded.ModeOf(string(content)) == document.ModeEmbedded {
+		warnIslandFences(os.Stderr, string(content))
 	}
 
 	// Resolve template content.

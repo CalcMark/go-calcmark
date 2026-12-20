@@ -106,6 +106,11 @@ func Convert(input string, opts Options) (string, error) {
 
 	switch opts.Mode {
 	case CM:
+		// A .cm that declares calcmark.mode: embedded renders its markdown
+		// like any embedded document.
+		if (opts.Format == "md" || opts.Format == "html") && embedded.ModeOf(input) == document.ModeEmbedded {
+			return convertEmbedded(input, opts)
+		}
 		return convertCM(input, opts)
 	case Embedded:
 		return convertEmbedded(input, opts)
@@ -116,7 +121,7 @@ func Convert(input string, opts Options) (string, error) {
 
 // convertCM handles the pure CalcMark conversion pipeline.
 func convertCM(input string, opts Options) (string, error) {
-	doc, err := document.NewDocument(input)
+	doc, err := embedded.ParseDocument(input, -1)
 	if err != nil {
 		return "", fmt.Errorf("parse error: %w", err)
 	}
@@ -176,7 +181,7 @@ func convertEmbedded(input string, opts Options) (string, error) {
 	segments := embedded.Scan(input)
 	df := localeFormatterWithFormats(opts.Locale, opts.DateFormat, opts.PeriodDateFormat)
 
-	doc, err := embedded.BuildDocument(blankIslandFences(segments))
+	doc, err := embedded.BuildDocument(embedded.BlankIslands(segments))
 	if err != nil {
 		return "", fmt.Errorf("parse error: %w", err)
 	}
@@ -261,7 +266,7 @@ func assembleEmbedded(segments []embedded.Segment, doc *document.Document, df di
 			out.WriteString(interpolatedSegmentText(tb, text))
 		case embedded.CalcMarkBlock:
 			cb, _ := takeBlock().(*document.CalcBlock)
-			if isIslandFence(seg.Text) {
+			if embedded.IsIsland(seg.Text) {
 				br := evalEmbeddedBlock(seg.Text, seg.OpenLine, df)
 				out.WriteString(br.text)
 				if br.isErr {
@@ -286,36 +291,6 @@ func assembleEmbedded(segments []embedded.Segment, doc *document.Document, df di
 		}
 	}
 	return out.String(), errCount
-}
-
-// isIslandFence reports whether a fence carries its own frontmatter.
-func isIslandFence(inner string) bool {
-	return strings.HasPrefix(inner, "---\n") || strings.HasPrefix(inner, "---\r\n")
-}
-
-// blankIslandFences rebuilds the host source with every island fence's
-// inner lines replaced by blank lines, so the shared document neither
-// evaluates them nor shifts any later line number.
-func blankIslandFences(segments []embedded.Segment) string {
-	var b strings.Builder
-	for _, seg := range segments {
-		switch seg.Kind {
-		case embedded.Passthrough:
-			b.WriteString(seg.Text)
-		case embedded.CalcMarkBlock:
-			inner := seg.Text
-			if isIslandFence(inner) {
-				inner = strings.Repeat("\n", strings.Count(inner, "\n"))
-			}
-			b.WriteString("```cm\n")
-			b.WriteString(inner)
-			if !strings.HasSuffix(inner, "\n") && inner != "" {
-				b.WriteString("\n")
-			}
-			b.WriteString("```\n")
-		}
-	}
-	return b.String()
 }
 
 // embeddedBlockResult holds the output of evaluating a single CalcMark block.

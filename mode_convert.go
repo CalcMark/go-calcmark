@@ -146,7 +146,7 @@ func fromEmbedded(source string, keepFences bool) []fromEntry {
 		}
 		open := seg.OpenLine - 1
 		n := strings.Count(seg.Text, "\n")
-		keep := keepFences || isIslandFence(seg.Text)
+		keep := keepFences || embedded.IsIsland(seg.Text)
 		for i := open; i <= open+n+1 && i < len(lines); i++ {
 			switch {
 			case keep:

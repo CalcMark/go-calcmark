@@ -36,9 +36,22 @@ track every release going forward.
   the nested form.
 
 - **`calcmark.mode`** (`freeform` or `embedded`) records which lines of a
-  document are calculations. It is parsed and exposed as `Frontmatter.Mode`;
-  the CLI, LSP and TUI start honouring it in a follow-up change. A top-level
-  `mode:` is left to other tools.
+  document are calculations. A `.cm` with `mode: embedded` reads only its
+  closed `cm` fences: `cm eval`, `cm convert` and the LSP all honour it
+  (`embedded.ParseDocument` in `impl/embedded` parses a source in its
+  declared mode). The TUI still reads every `.cm` as freeform; it follows
+  with the fence-aware view. A top-level `mode:` is left to other tools.
+
+### Deprecated
+
+- **Settings inside a fence (island fences).** A `cm` fence that opens with
+  its own `---` frontmatter still evaluates on its own in embedded
+  documents, but the form is going away: one frontmatter block, at the top
+  of the document, now sets everything. `cm eval` and `cm convert` print a
+  warning with the fence's line, and the LSP adds an `island_fence` warning
+  with a quick fix that moves the settings under the top `calcmark:` key
+  (`embedded.HoistIsland`). The embedded datacenter example no longer uses
+  islands.
 
 - **An amount divided by a rate is a duration.** `cash / burn` with
   `cash = $420k` and `burn = $31k/month` is 13.55 months, and

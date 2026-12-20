@@ -9,6 +9,7 @@ import (
 
 	"github.com/CalcMark/go-calcmark/v2/format"
 	implDoc "github.com/CalcMark/go-calcmark/v2/impl/document"
+	"github.com/CalcMark/go-calcmark/v2/impl/embedded"
 	specDoc "github.com/CalcMark/go-calcmark/v2/spec/document"
 	"github.com/gorilla/websocket"
 	"github.com/tliron/commonlog"
@@ -277,7 +278,7 @@ func (s *Server) evaluateEditing(source string, editingLine int) *DocumentSnapsh
 	ctx, cancel := context.WithTimeout(context.Background(), evalTimeout)
 	defer cancel()
 
-	doc, err := specDoc.NewDocumentEditing(source, editingLine)
+	doc, err := embedded.ParseDocument(source, editingLine)
 	if err != nil {
 		snap.Diagnostics = append(snap.Diagnostics, specDoc.Diagnostic{
 			Severity: "Error",
@@ -318,6 +319,7 @@ func (s *Server) evaluateEditing(source string, editingLine int) *DocumentSnapsh
 	}
 	snap.Diagnostics = append(snap.Diagnostics, collectSuggestions(snap)...)
 	snap.Diagnostics = append(snap.Diagnostics, frontmatterNamespaceDiagnostics(doc.GetFrontmatter())...)
+	snap.Diagnostics = append(snap.Diagnostics, islandDiagnostics(source, doc.GetFrontmatter())...)
 
 	return snap
 }
