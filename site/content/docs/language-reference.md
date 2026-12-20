@@ -1021,7 +1021,7 @@ See the [User Guide: Natural Language Syntax](/docs/user-guide/functions/#natura
 
 ## Napkin Math {#as-napkin}
 
-The `as napkin` modifier rounds results to 2 significant figures and normalizes units. See the [User Guide: Napkin Math](/docs/user-guide/formatting/#napkin-math) for usage examples.
+The `as napkin` modifier keeps exactly **2 significant figures** of a value, whatever its size (`1234567` → `~1.2M`, `8734` → `~8.7K`, `0.012345` → `~0.012`), picks a friendlier unit for quantities, and marks numbers, quantities and currencies with a leading `~`. Unlike `round`, `ceil` and `floor`, which round to a fixed number of decimal places, napkin's precision scales with the value. See the [User Guide: Napkin Math](/docs/user-guide/formatting/#napkin-math) for examples.
 
 **Syntax:** `expression as napkin`, or `~value` as a shorthand for `value as napkin`
 
@@ -1029,7 +1029,7 @@ The `as napkin` modifier rounds results to 2 significant figures and normalizes 
 
 **Works with:** Number, Quantity, Currency, Duration, Rate
 
-The rounded value is the stored value: later lines that use an estimate calculate with the rounded figure.
+**The rounded value is the stored value**: later lines that use an estimate calculate with the rounded figure. With `rough = 1234567 as napkin`, `rough * 2` is `2.4M`, not `2.469M`.
 
 ---
 
