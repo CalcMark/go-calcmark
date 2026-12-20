@@ -4,6 +4,8 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/CalcMark/go-calcmark/v2/spec/document"
 )
 
 // TestLoadDocumentWithEvalErrors verifies that loadDocument returns a valid
@@ -96,4 +98,26 @@ func writeTempCM(t *testing.T, content string) string {
 	f.Close()
 
 	return f.Name()
+}
+
+// `cm notes.md` opens a markdown file in the editor, embedded: only its cm
+// fences are calc.
+func TestLoadDocumentMarkdownIsEmbedded(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "notes.md")
+	if err := os.WriteFile(path, []byte("# Notes\n\nrent = 40 * 25\n\n```cm\na = 2\n```\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	doc, err := loadDocument(path)
+	if err != nil {
+		t.Fatalf("loadDocument: %v", err)
+	}
+	calc := 0
+	for _, node := range doc.GetBlocks() {
+		if _, ok := node.Block.(*document.CalcBlock); ok {
+			calc++
+		}
+	}
+	if calc != 1 {
+		t.Errorf("calc blocks = %d, want 1 (the fence)", calc)
+	}
 }

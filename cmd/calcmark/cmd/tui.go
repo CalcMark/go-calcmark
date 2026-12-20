@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 
+	"github.com/CalcMark/go-calcmark/v2/cmd/calcmark/filecheck"
 	"github.com/CalcMark/go-calcmark/v2/spec/document"
 
 	tea "charm.land/bubbletea/v2"
@@ -65,7 +66,12 @@ func runTUIApp(app *tui.App) {
 // Only file-system and parse errors are fatal — evaluation errors are
 // diagnostic and handled by the editor's preview pane.
 func loadDocument(path string) (*document.Document, error) {
-	if err := validateReadFilePath(path); err != nil {
+	markdown := filecheck.IsMarkdownExtension(path)
+	validate := validateReadFilePath
+	if markdown {
+		validate = validateReadFilePathEmbedded
+	}
+	if err := validate(path); err != nil {
 		return nil, err
 	}
 
@@ -79,7 +85,12 @@ func loadDocument(path string) (*document.Document, error) {
 		return nil, err
 	}
 
-	doc, err := document.NewDocument(string(content))
+	// A markdown file is always embedded: only its cm fences are calc.
+	mode := document.Mode("")
+	if markdown {
+		mode = document.ModeEmbedded
+	}
+	doc, err := document.NewDocumentInMode(string(content), mode)
 	if err != nil {
 		return nil, fmt.Errorf("parse document: %w", err)
 	}

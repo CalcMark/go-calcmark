@@ -42,6 +42,7 @@ func dispatchedCommandNames() map[string]bool {
 		"Undo":               true,
 		"Redo":               true,
 		"Delete Line":        true,
+		"Wrap in Fence":      true,
 		"Insert Frontmatter": true,
 		"Toggle Preview":     true,
 		"Word Left":          true,

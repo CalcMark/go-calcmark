@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"strings"
 
 	"github.com/CalcMark/go-calcmark/v2/cmd/calcmark/filecheck"
 	"github.com/CalcMark/go-calcmark/v2/format"
@@ -29,8 +28,8 @@ func (m *Model) saveFile(filename string) {
 	// Expand tilde to home directory
 	filename = expandTilde(filename)
 
-	// Ensure .cm extension
-	if !strings.HasSuffix(filename, ".cm") {
+	// Ensure a document extension (.cm unless it is already .cm or .md)
+	if !hasDocumentExtension(filename) {
 		filename = filename + ".cm"
 	}
 
@@ -181,8 +180,8 @@ func (m *Model) openFile(filename string) {
 		return
 	}
 
-	// Parse document
-	doc, err := document.NewDocument(string(content))
+	// Parse document in its file's mode
+	doc, err := parseFor(absPath, string(content))
 	if err != nil {
 		m.statusMsg = fmt.Sprintf("Parse error: %v", err)
 		m.statusIsErr = true

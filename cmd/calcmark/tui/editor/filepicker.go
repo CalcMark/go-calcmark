@@ -27,8 +27,8 @@ const (
 )
 
 // initFilePicker creates and configures a new filepicker for the editor.
-// Starts in the current working directory. For open, only .cm/.calcmark files
-// are selectable; for save/export, all files are selectable.
+// Starts in the current working directory. For open, only CalcMark and
+// markdown files are selectable; for save/export, all files are selectable.
 func initFilePicker(purpose FilePickerPurpose) filepicker.Model {
 	fp := filepicker.New()
 
@@ -39,9 +39,10 @@ func initFilePicker(purpose FilePickerPurpose) filepicker.Model {
 		fp.CurrentDirectory = home
 	}
 
-	// For open, restrict to CalcMark files; for save/export, allow all
+	// For open, restrict to CalcMark and markdown files (a markdown file
+	// opens embedded); for save/export, allow all
 	if purpose == PickerForOpen {
-		fp.AllowedTypes = []string{".cm", ".calcmark"}
+		fp.AllowedTypes = []string{".cm", ".calcmark", ".md", ".markdown"}
 	} else {
 		fp.AllowedTypes = []string{} // Empty = show all files
 	}

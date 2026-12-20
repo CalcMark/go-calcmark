@@ -55,3 +55,25 @@ func TestDetector_FencesOnlyKeepsBareCalcAsText(t *testing.T) {
 		t.Errorf("first block is calc %q, want text", cb.Source())
 	}
 }
+
+// A markdown file is always embedded, whether or not its frontmatter says
+// so: NewDocumentInMode lets the caller, who knows the file type, decide.
+func TestNewDocumentInMode_EmbeddedWithoutTheKey(t *testing.T) {
+	doc, err := NewDocumentInMode("# Notes\n\nrent = 40 * 25\n\n```cm\na = 2\n```\n", ModeEmbedded)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := calcSourcesOf(doc); len(got) != 1 || got[0][0] != "a = 2" {
+		t.Fatalf("calc blocks = %q, want only the fence", got)
+	}
+}
+
+func TestNewDocumentInMode_EmptyModeUsesTheKey(t *testing.T) {
+	doc, err := NewDocumentInMode("rent = 40 * 25\n", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := calcSourcesOf(doc); len(got) != 1 {
+		t.Fatalf("calc blocks = %q, want rent (freeform)", got)
+	}
+}

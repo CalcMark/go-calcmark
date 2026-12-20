@@ -5,7 +5,6 @@ import (
 	"unicode/utf8"
 
 	tea "charm.land/bubbletea/v2"
-	"github.com/CalcMark/go-calcmark/v2/spec/document"
 )
 
 // HasSelection returns true if there is an active text selection.
@@ -219,7 +218,7 @@ func (m *Model) DeleteSelection() (deletedText string, cmd tea.Cmd) {
 		newLines = append(newLines, lines[endLine+1:]...)
 
 		content := strings.Join(newLines, "\n") + "\n"
-		newDoc, err := document.NewDocument(content)
+		newDoc, err := m.parse(content)
 		if err != nil {
 			// YAML became invalid — preserve edits via SetRawSource
 			m.frontmatterErr = err
