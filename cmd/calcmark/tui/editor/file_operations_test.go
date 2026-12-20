@@ -1181,3 +1181,24 @@ func TestExportFileLocale(t *testing.T) {
 		}
 	})
 }
+
+// A .cm whose frontmatter sets calcmark.mode: embedded reads only its cm
+// fences in the TUI too: the bare rent line is prose, the fence is calc.
+func TestOpenFileHonoursEmbeddedMode(t *testing.T) {
+	tmpFile := t.TempDir() + "/embedded.cm"
+	content := "---\ncalcmark:\n  mode: embedded\n---\n# Budget\n\nrent = 40 * 25\n\n```cm\na = 2\n```\n"
+	if err := os.WriteFile(tmpFile, []byte(content), 0644); err != nil {
+		t.Fatal(err)
+	}
+	m := New(nil)
+	m.openFile(tmpFile)
+	if m.statusIsErr {
+		t.Fatalf("open: %s", m.statusMsg)
+	}
+	if m.pinnedVars["rent"] {
+		t.Error("rent is prose in embedded mode, but it was evaluated")
+	}
+	if !m.pinnedVars["a"] {
+		t.Error("a, inside the fence, should be evaluated")
+	}
+}

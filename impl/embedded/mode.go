@@ -14,15 +14,14 @@ func ModeOf(source string) specDoc.Mode {
 	return fm.Mode
 }
 
-// ParseDocument parses source in the mode it declares. Embedded
-// sources read only cm fences (BuildDocument), leaving island fences
-// out of the shared scope; freeform sources go
-// through the flat detector, holding editingLine (0-based, -1 for
-// none) steady for editors. Fence lines are always strict, so the
-// editing hold has nothing to do in embedded mode.
+// ParseDocument parses source in the mode it declares, holding
+// editingLine (0-based, -1 for none) steady for editors. The flat
+// detector reads the mode itself (specDoc.NewDocumentEditing); what this
+// adds is that an embedded source's island fences are left out of the
+// shared scope while they are being retired.
 func ParseDocument(source string, editingLine int) (*specDoc.Document, error) {
 	if ModeOf(source) == specDoc.ModeEmbedded {
-		return BuildDocument(BlankIslands(Scan(source)))
+		source = blankIslandLines(source)
 	}
 	return specDoc.NewDocumentEditing(source, editingLine)
 }

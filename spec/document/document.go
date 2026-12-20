@@ -50,6 +50,8 @@ type BlockNode struct {
 }
 
 // NewDocument creates a new document from CalcMark source and eagerly parses it.
+// A source whose frontmatter sets calcmark.mode: embedded reads only its
+// closed cm fences as calc; any other source reads bare calc lines too.
 func NewDocument(source string) (*Document, error) {
 	return NewDocumentEditing(source, -1)
 }
@@ -75,6 +77,9 @@ func NewDocumentEditing(source string, editingLine int) (*Document, error) {
 
 	// Detect blocks from remaining source (after frontmatter)
 	detector := NewDetector()
+	if fm != nil && fm.Mode == ModeEmbedded {
+		detector.WithFencesOnly()
+	}
 	if editingLine >= 0 {
 		// The detector sees the source after the frontmatter.
 		detector.WithEditingLine(editingLine - fm.LineCount())

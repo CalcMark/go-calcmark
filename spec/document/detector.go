@@ -36,6 +36,17 @@ type Detector struct {
 	// DetectBlocks) that holds the caret, or -1 when nobody is editing.
 	// Only that line may stay calc as an unfinished assignment.
 	editingLine int
+	// fencesOnly makes closed cm fences the only calc lines: bare lines
+	// are always text (calcmark.mode: embedded).
+	fencesOnly bool
+}
+
+// WithFencesOnly returns the detector reading only closed ```cm and
+// ```calcmark fences as calc, as an embedded document does. Every other
+// line is text, however much it looks like a calculation.
+func (d *Detector) WithFencesOnly() *Detector {
+	d.fencesOnly = true
+	return d
 }
 
 // WithEditingLine returns the detector with the caret on the given
@@ -200,10 +211,14 @@ func (d *Detector) DetectBlocks(source string) ([]Block, error) {
 			// later `x * 5` line can be promoted to calc when `x`
 			// was previously defined; without context, leading-
 			// identifier-then-operator lines demote to prose.
-			isCalc, err := d.classifyLine(line, knownNames, lineIdx == d.editingLine)
-			if err != nil {
-				// Lexer error on calc-like line - propagate immediately
-				return nil, err
+			isCalc := false
+			if !d.fencesOnly {
+				var err error
+				isCalc, err = d.classifyLine(line, knownNames, lineIdx == d.editingLine)
+				if err != nil {
+					// Lexer error on calc-like line - propagate immediately
+					return nil, err
+				}
 			}
 			if isCalc {
 				if name := assignmentTargetOf(line); name != "" {

@@ -37,10 +37,10 @@ track every release going forward.
 
 - **`calcmark.mode`** (`freeform` or `embedded`) records which lines of a
   document are calculations. A `.cm` with `mode: embedded` reads only its
-  closed `cm` fences: `cm eval`, `cm convert` and the LSP all honour it
-  (`embedded.ParseDocument` in `impl/embedded` parses a source in its
-  declared mode). The TUI still reads every `.cm` as freeform; it follows
-  with the fence-aware view. A top-level `mode:` is left to other tools.
+  closed `cm` fences: `document.NewDocument` honours it (the detector's new
+  `WithFencesOnly`), so `cm eval`, `cm convert`, the LSP and the TUI all do.
+  `embedded.ParseDocument` in `impl/embedded` also leaves island fences out
+  of the shared scope. A top-level `mode:` is left to other tools.
 
 ### Deprecated
 

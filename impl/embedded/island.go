@@ -53,6 +53,29 @@ func BlankIslands(segments []Segment) string {
 	return b.String()
 }
 
+// blankIslandLines blanks the inner lines of every island fence in
+// source, keeping its delimiter lines and every line number.
+func blankIslandLines(source string) string {
+	islands := IslandFences(source)
+	if len(islands) == 0 {
+		return source
+	}
+	lines := strings.Split(source, "\n")
+	for _, open := range islands {
+		// The opening ``` is on 0-based line open-1; blank up to the close.
+		for i := open; i < len(lines) && !isFenceClose(lines[i]); i++ {
+			lines[i] = ""
+		}
+	}
+	return strings.Join(lines, "\n")
+}
+
+// isFenceClose reports whether line closes a backtick or tilde fence.
+func isFenceClose(line string) bool {
+	t := strings.TrimSpace(line)
+	return len(t) >= 3 && (strings.Trim(t, "`") == "" || strings.Trim(t, "~") == "")
+}
+
 // HoistIsland moves the settings of the island fence that opens on
 // openLine (1-based) into the document's top frontmatter, under
 // `calcmark:`, creating the frontmatter if there is none. The settings
