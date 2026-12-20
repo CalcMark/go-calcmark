@@ -197,6 +197,16 @@ var timeUnitAliases = map[string]string{
 	"yearly": "year",
 }
 
+// TimeUnitWords returns every spelling CalcMark reads as a time unit
+// ("s", "sec", "hours", "monthly", ...), for typo suggestions.
+func TimeUnitWords() []string {
+	words := make([]string, 0, len(timeUnitAliases))
+	for w := range timeUnitAliases {
+		words = append(words, w)
+	}
+	return words
+}
+
 // periodsPerYear maps canonical time units to periods per year.
 var periodsPerYear = map[string]int{
 	"year":    1,

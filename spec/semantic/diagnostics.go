@@ -78,6 +78,9 @@ const (
 	// Data size unit hints
 	DiagMixedBaseUnits = "mixed_base_units"
 
+	// Rate hints
+	DiagPerNonTimeUnit = "per_non_time_unit" // "per fortnight": a ratio where a time rate was likely meant
+
 	// Directive diagnostics
 	DiagInvalidDirective   = "invalid_directive"
 	DiagUndefinedGlobal    = "undefined_global"
