@@ -3,6 +3,7 @@ package lsp
 import (
 	"strings"
 
+	specDoc "github.com/CalcMark/go-calcmark/v2/spec/document"
 	protocol "github.com/tliron/glsp/protocol_3_16"
 )
 
@@ -23,6 +24,13 @@ type FrontmatterRegion struct {
 	StartLine int            // line of opening `---`
 	EndLine   int            // line of closing `---`
 	KeyLines  map[int]string // line index → top-level key name
+	// NamespaceKeyLines maps line index → key name for keys one level
+	// under the top-level `calcmark:` key.
+	NamespaceKeyLines map[int]string
+	// namespaceStart and namespaceEnd bound the `calcmark:` block: its key
+	// line through the line before the next top-level key (or the closing
+	// fence). Both are 0 when there is no such block.
+	namespaceStart, namespaceEnd int
 	// lines is the verbatim content of the region (StartLine..EndLine inclusive)
 	// indexed by absolute line number. Used by ClassifyCursor; unexported because
 	// callers should treat the region as opaque.
@@ -34,6 +42,9 @@ type CursorContext struct {
 	InRegion bool
 	Position CursorPosition
 	Key      string // name of the key the cursor relates to ("" when unknown)
+	// Namespaced is true when the cursor sits inside the `calcmark:` block,
+	// where every registered key is CalcMark's.
+	Namespaced bool
 }
 
 // DetectRegion finds the YAML frontmatter region in source. It is mid-edit
@@ -68,10 +79,11 @@ func DetectRegion(source string) (FrontmatterRegion, bool) {
 	}
 
 	region := FrontmatterRegion{
-		StartLine: 0,
-		EndLine:   endLine,
-		KeyLines:  make(map[int]string),
-		lines:     make(map[int]string, endLine+1),
+		StartLine:         0,
+		EndLine:           endLine,
+		KeyLines:          make(map[int]string),
+		NamespaceKeyLines: make(map[int]string),
+		lines:             make(map[int]string, endLine+1),
 	}
 	for i := 0; i <= endLine; i++ {
 		region.lines[i] = lines[i]
@@ -81,7 +93,65 @@ func DetectRegion(source string) (FrontmatterRegion, bool) {
 			region.KeyLines[i] = name
 		}
 	}
+	region.findNamespace()
 	return region, true
+}
+
+// findNamespace locates the `calcmark:` block and the keys one level inside
+// it. The first indented key line sets that level's indentation; deeper lines
+// are values of the key above them.
+func (r *FrontmatterRegion) findNamespace() {
+	start := -1
+	for i := r.StartLine + 1; i < r.EndLine; i++ {
+		if r.KeyLines[i] == specDoc.NamespaceKey {
+			start = i
+			break
+		}
+	}
+	if start < 0 {
+		return
+	}
+	end := r.EndLine - 1
+	for i := start + 1; i < r.EndLine; i++ {
+		if _, ok := r.KeyLines[i]; ok {
+			end = i - 1
+			break
+		}
+	}
+	r.namespaceStart, r.namespaceEnd = start, end
+
+	indent := -1
+	for i := start + 1; i <= end; i++ {
+		name, lineIndent, ok := indentedKey(r.lines[i])
+		if !ok {
+			continue
+		}
+		if indent < 0 {
+			indent = lineIndent
+		}
+		if lineIndent == indent {
+			r.NamespaceKeyLines[i] = name
+		}
+	}
+}
+
+// inNamespace reports whether line falls inside the `calcmark:` block, below
+// its key line.
+func (r FrontmatterRegion) inNamespace(line int) bool {
+	return r.namespaceStart > 0 && line > r.namespaceStart && line <= r.namespaceEnd
+}
+
+// indentedKey extracts `name` and its indentation from an indented
+// `name: ...` line. Returns ok=false for unindented, comment or blank lines.
+func indentedKey(line string) (string, int, bool) {
+	trimmed := strings.TrimRight(line, "\r")
+	body := strings.TrimLeft(trimmed, " \t")
+	indent := len(trimmed) - len(body)
+	if indent == 0 || body == "" || body[0] == '#' {
+		return "", 0, false
+	}
+	name, ok := topLevelKey(body)
+	return name, indent, ok
 }
 
 // topLevelKey extracts the key name from a `key: ...` line at zero indentation.
@@ -141,6 +211,10 @@ func ClassifyCursor(region FrontmatterRegion, position protocol.Position) Cursor
 		return CursorContext{InRegion: true, Position: CursorValue, Key: name}
 	}
 
+	if region.inNamespace(line) {
+		return classifyInNamespace(region, line, col, text)
+	}
+
 	// Blank line → key-position with no name (author about to type a key).
 	if strings.TrimSpace(text) == "" {
 		return CursorContext{InRegion: true, Position: CursorKey, Key: ""}
@@ -154,6 +228,28 @@ func ClassifyCursor(region FrontmatterRegion, position protocol.Position) Cursor
 	// Fallback: a non-blank, non-indented line we didn't classify as a top-level
 	// key (e.g., garbled mid-edit input). Treat as key-position with no name.
 	return CursorContext{InRegion: true, Position: CursorKey, Key: ""}
+}
+
+// classifyInNamespace classifies a line inside the `calcmark:` block: a key
+// one level in, a blank line (about to type a key), or a deeper value line
+// belonging to the nearest namespaced key above.
+func classifyInNamespace(region FrontmatterRegion, line, col int, text string) CursorContext {
+	if name, ok := region.NamespaceKeyLines[line]; ok {
+		colon := strings.IndexByte(strings.TrimRight(text, "\r"), ':')
+		if colon < 0 || col <= colon {
+			return CursorContext{InRegion: true, Position: CursorKey, Key: name, Namespaced: true}
+		}
+		return CursorContext{InRegion: true, Position: CursorValue, Key: name, Namespaced: true}
+	}
+	if strings.TrimSpace(text) == "" {
+		return CursorContext{InRegion: true, Position: CursorKey, Namespaced: true}
+	}
+	for i := line - 1; i > region.namespaceStart; i-- {
+		if name, ok := region.NamespaceKeyLines[i]; ok {
+			return CursorContext{InRegion: true, Position: CursorValue, Key: name, Namespaced: true}
+		}
+	}
+	return CursorContext{InRegion: true, Position: CursorKey, Namespaced: true}
 }
 
 // parentKey scans backward from line-1 to find the nearest top-level key in

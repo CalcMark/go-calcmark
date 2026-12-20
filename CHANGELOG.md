@@ -12,6 +12,24 @@ track every release going forward.
 
 ### Added
 
+- **One `calcmark:` key holds every CalcMark setting.** Frontmatter can now
+  nest `globals`, `exchange`, `scale`, `convert_to`, `measurement`,
+  `fiscal_year_starts`, `calendar_year_offset` and the new `mode` under a
+  single top-level `calcmark:` key, so a markdown file's frontmatter can be
+  shared with Hugo, Jekyll or Obsidian without name collisions. The old
+  top-level form still works; the LSP marks each such key with a
+  `frontmatter_legacy_key` hint and a quick fix that moves it, and
+  `document.MoveLegacyKeys` does the same for other tools. A key set in both
+  places is an error, and an unknown key under `calcmark:` gets a
+  `frontmatter_unknown_key` warning. Completion at the top level now offers
+  only `calcmark`; inside it, every setting. `Frontmatter.Serialize` writes
+  the nested form.
+
+- **`calcmark.mode`** (`freeform` or `embedded`) records which lines of a
+  document are calculations. It is parsed and exposed as `Frontmatter.Mode`;
+  the CLI, LSP and TUI start honouring it in a follow-up change. A top-level
+  `mode:` is left to other tools.
+
 - **An amount divided by a rate is a duration.** `cash / burn` with
   `cash = $420k` and `burn = $31k/month` is 13.55 months, and
   `635 miles / 65 mph` is 9.77 hours. Money or a quantity divided by a rate

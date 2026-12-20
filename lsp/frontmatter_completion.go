@@ -38,12 +38,14 @@ func buildFrontmatterCompletions(source string, position protocol.Position) []pr
 	case CursorFence, CursorOutside:
 		return nil
 	case CursorKey:
+		if !ctx.Namespaced {
+			// New settings go under `calcmark:`; legacy top-level keys still
+			// work but aren't offered.
+			return []protocol.CompletionItem{namespaceCompletion()}
+		}
 		return registeredKeyCompletions()
 	case CursorValue:
-		if ctx.Key == "" {
-			return nil
-		}
-		key, found := specDoc.LookupKey(ctx.Key)
+		key, found := calcMarkKeyAt(ctx)
 		if !found {
 			return nil
 		}
@@ -54,6 +56,37 @@ func buildFrontmatterCompletions(source string, position protocol.Position) []pr
 		return enumValueCompletions(key)
 	}
 	return nil
+}
+
+// namespaceCompletion is the one key offered at the top level: the
+// `calcmark:` namespace that holds every CalcMark setting.
+func namespaceCompletion() protocol.CompletionItem {
+	kind := protocol.CompletionItemKindModule
+	detail := "CalcMark settings"
+	insert := specDoc.NamespaceKey + ":\n  "
+	return protocol.CompletionItem{
+		Label:      specDoc.NamespaceKey,
+		Kind:       &kind,
+		Detail:     &detail,
+		InsertText: &insert,
+		Documentation: protocol.MarkupContent{
+			Kind:  protocol.MarkupKindMarkdown,
+			Value: namespaceHoverText,
+		},
+	}
+}
+
+// calcMarkKeyAt returns the registered key the cursor context names, if that
+// key is CalcMark's where it sits: anywhere under `calcmark:`, and at the top
+// level only for legacy keys (so a top-level `mode:` stays another tool's).
+func calcMarkKeyAt(ctx CursorContext) (specDoc.RegisteredKey, bool) {
+	if ctx.Key == "" {
+		return specDoc.RegisteredKey{}, false
+	}
+	if !ctx.Namespaced && !specDoc.IsLegacyKey(ctx.Key) {
+		return specDoc.RegisteredKey{}, false
+	}
+	return specDoc.LookupKey(ctx.Key)
 }
 
 // registeredKeyCompletions returns one CompletionItem per entry in the

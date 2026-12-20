@@ -368,9 +368,9 @@ func TestFrontmatterHover_Acceptance_VariableStillWorks(t *testing.T) {
 // TestFrontmatterCompletion_Acceptance_KeyPosition — end-to-end completion
 // at a key position in a frontmatter region returns every registered key.
 func TestFrontmatterCompletion_Acceptance_KeyPosition(t *testing.T) {
-	source := "---\n\n---\n"
+	source := "---\ncalcmark:\n  \n---\n"
 	s, uri := prepareServerDoc(t, source)
-	items := completionAt(t, s, uri, 1, 0)
+	items := completionAt(t, s, uri, 2, 2)
 
 	labels := itemLabels(items)
 	for _, want := range []string{"convert_to", "exchange", "fiscal_year_starts", "globals", "measurement", "scale"} {
@@ -554,13 +554,14 @@ func TestFrontmatter_Unit9_ConsolidatedSession(t *testing.T) {
 	s, uri := prepareServerDoc(t, source)
 
 	// R1 — Registry shape and membership.
-	// Bumped from 6 to 7 when calendar_year_offset was added (2026-04-30).
-	if got := len(document.Registry); got != 7 {
-		t.Errorf("R1: Registry has %d entries, want 7", got)
+	// Bumped from 6 to 7 when calendar_year_offset was added (2026-04-30),
+	// and to 8 for mode (2026-12-20).
+	if got := len(document.Registry); got != 8 {
+		t.Errorf("R1: Registry has %d entries, want 8", got)
 	}
 	for _, name := range []string{
 		"exchange", "globals", "scale", "convert_to", "measurement",
-		"fiscal_year_starts", "calendar_year_offset",
+		"fiscal_year_starts", "calendar_year_offset", "mode",
 	} {
 		if !document.IsRegisteredKey(name) {
 			t.Errorf("R1: IsRegisteredKey(%q) = false, want true", name)
@@ -580,13 +581,11 @@ func TestFrontmatter_Unit9_ConsolidatedSession(t *testing.T) {
 		t.Errorf("R3: expected nil hover on Extra key 'title', got %+v", h)
 	}
 
-	// R4 — completion at a blank key-position line returns every registered key.
+	// R4 — completion at a blank top-level key position offers only the
+	// `calcmark:` namespace; legacy top-level keys still work but aren't offered.
 	keyItems := completionAt(t, s, uri, 8, 0)
-	keyLabels := itemLabels(keyItems)
-	for _, want := range []string{"convert_to", "exchange", "fiscal_year_starts", "globals", "measurement", "scale"} {
-		if !slices.Contains(keyLabels, want) {
-			t.Errorf("R4: key-position completion missing %q: %v", want, keyLabels)
-		}
+	if keyLabels := itemLabels(keyItems); !slices.Equal(keyLabels, []string{"calcmark"}) {
+		t.Errorf("R4: top-level key-position completion = %v, want [calcmark]", keyLabels)
 	}
 	// R4 — completion at the value position of `convert_to: si` returns exactly
 	// the two EnumString values. col 12 = just past "convert_to: ".

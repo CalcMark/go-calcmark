@@ -3,6 +3,7 @@ package document
 
 import (
 	"fmt"
+	"maps"
 	"math"
 	"sort"
 	"strconv"
@@ -110,6 +111,22 @@ type Frontmatter struct {
 	// when FiscalYearStarts is non-nil and the start month is not
 	// January.
 	CalendarYearOffset CalendarYearOffset
+
+	// Mode is the document's calc mode from `calcmark.mode`, or empty when
+	// the frontmatter doesn't set one (the file type then decides).
+	Mode Mode
+
+	// LegacyKeys lists CalcMark keys written at the top level instead of
+	// under `calcmark:`, in source order. They still work; tooling uses this
+	// list to offer moving them.
+	LegacyKeys []string
+
+	// UnknownKeys lists keys under `calcmark:` that CalcMark doesn't know,
+	// in source order. Usually a typo; they are otherwise ignored.
+	UnknownKeys []string
+
+	// namespacedKeys lists the registered keys found under `calcmark:`.
+	namespacedKeys []string
 
 	// exchangeKeys preserves insertion order of exchange rate keys.
 	// Go maps have non-deterministic iteration order; frontmatter variables
@@ -361,6 +378,7 @@ type frontmatterYAML struct {
 	Measurement        any                `yaml:"measurement"`
 	FiscalYearStarts   string             `yaml:"fiscal_year_starts"`
 	CalendarYearOffset string             `yaml:"calendar_year_offset"`
+	Mode               string             `yaml:"mode"`
 }
 
 // CalendarYearOffset enumerates the FY-label conventions a document
@@ -646,23 +664,45 @@ func ParseFrontmatter(source string) (*Frontmatter, string, error) {
 	// Extract YAML content (between the delimiters)
 	yamlContent := strings.Join(lines[1:closeIdx], "\n")
 
-	// Parse into typed struct (unknown keys are silently ignored by yaml.Unmarshal)
+	// Reject malformed YAML up front, with yaml.v3's line-numbered message.
+	var probe any
+	if err := yaml.Unmarshal([]byte(yamlContent), &probe); err != nil {
+		return nil, "", formatYAMLError(err)
+	}
+
+	// Gather CalcMark's keys from under `calcmark:` and from the legacy
+	// top level into one mapping, then decode that into the typed struct.
+	ck, err := collectCalcMarkKeys(parseYAMLMapping(yamlContent), 1)
+	if err != nil {
+		return nil, "", err
+	}
 	var raw frontmatterYAML
-	if err := yaml.Unmarshal([]byte(yamlContent), &raw); err != nil {
+	if err := ck.effective.Decode(&raw); err != nil {
 		return nil, "", formatYAMLError(err)
 	}
 
 	// Convert to Frontmatter with decimal values
 	fm := &Frontmatter{
-		Exchange:  make(map[string]decimal.Decimal),
-		Globals:   make(map[string]string),
-		rawSource: strings.Join(lines[0:closeIdx+1], "\n") + "\n",
+		Exchange:       make(map[string]decimal.Decimal),
+		Globals:        make(map[string]string),
+		rawSource:      strings.Join(lines[0:closeIdx+1], "\n") + "\n",
+		LegacyKeys:     ck.legacy,
+		namespacedKeys: ck.nested,
+		UnknownKeys:    ck.unknown,
+	}
+
+	if raw.Mode != "" {
+		mode, err := parseMode(raw.Mode)
+		if err != nil {
+			return nil, "", err
+		}
+		fm.Mode = mode
 	}
 
 	// Process exchange rates — use YAML node order for deterministic ordering.
 	// yaml.v3 preserves key order when unmarshaling into a map, but Go map
 	// iteration is non-deterministic. We extract order from the YAML AST.
-	exchangeOrder := extractYAMLKeyOrder(yamlContent, "exchange")
+	exchangeOrder := keyOrderIn(ck.effective, "exchange")
 	for _, key := range exchangeOrder {
 		rate, ok := raw.Exchange[key]
 		if !ok {
@@ -696,7 +736,7 @@ func ParseFrontmatter(source string) (*Frontmatter, string, error) {
 	}
 
 	// Copy globals — use YAML node order for deterministic ordering.
-	globalsOrder := extractYAMLKeyOrder(yamlContent, "globals")
+	globalsOrder := keyOrderIn(ck.effective, "globals")
 	for _, name := range globalsOrder {
 		expr, ok := raw.Globals[name]
 		if !ok {
@@ -768,6 +808,7 @@ func ParseFrontmatter(source string) (*Frontmatter, string, error) {
 	// Lines are document-relative (1-based); the YAML body starts on line 2
 	// because line 1 is the opening "---" fence, hence yamlLineOffset = 1.
 	fm.KeyRanges = collectKeyRanges(yamlContent, 1)
+	maps.Copy(fm.KeyRanges, ck.ranges)
 
 	// Capture non-CalcMark frontmatter keys in document order. The Registry
 	// (frontmatter_registry.go) is the source of truth for which keys carry
@@ -787,7 +828,7 @@ func ParseFrontmatter(source string) (*Frontmatter, string, error) {
 		}
 	}
 	for _, key := range extraOrder {
-		if IsRegisteredKey(key) {
+		if key == NamespaceKey || IsLegacyKey(key) {
 			continue
 		}
 		if val, ok := rawMap[key]; ok {
@@ -881,29 +922,6 @@ func parseYAMLMapping(yamlContent string) *yaml.Node {
 		return nil
 	}
 	return m
-}
-
-// extractYAMLKeyOrder extracts the key ordering for a nested map under a
-// top-level key from YAML content. Uses yaml.v3's Node API which preserves
-// document order. Returns keys in the order they appear in the YAML source.
-func extractYAMLKeyOrder(yamlContent string, topKey string) []string {
-	mapping := parseYAMLMapping(yamlContent)
-	if mapping == nil {
-		return nil
-	}
-
-	for i := 0; i < len(mapping.Content)-1; i += 2 {
-		keyNode := mapping.Content[i]
-		valueNode := mapping.Content[i+1]
-		if keyNode.Value == topKey && valueNode.Kind == yaml.MappingNode {
-			var keys []string
-			for j := 0; j < len(valueNode.Content)-1; j += 2 {
-				keys = append(keys, valueNode.Content[j].Value)
-			}
-			return keys
-		}
-	}
-	return nil
 }
 
 // collectKeyRanges walks the top-level keys of a YAML mapping and returns each
@@ -1034,20 +1052,26 @@ func (f *Frontmatter) Serialize() string {
 		return f.rawSource + "\n" // Add CommonMark blank line
 	}
 
-	if len(f.Exchange) == 0 && len(f.Globals) == 0 && f.Scale == nil && f.ConvertTo == nil {
+	if len(f.Exchange) == 0 && len(f.Globals) == 0 && f.Scale == nil && f.ConvertTo == nil && f.Mode == "" {
 		return ""
 	}
 
-	// Fall back to reconstruction (programmatically created frontmatter)
+	// Fall back to reconstruction (programmatically created frontmatter).
+	// Every CalcMark setting goes under the `calcmark:` namespace.
 	var sb strings.Builder
 	sb.WriteString("---\n")
+	sb.WriteString(NamespaceKey + ":\n")
+
+	if f.Mode != "" {
+		fmt.Fprintf(&sb, "  mode: %s\n", f.Mode)
+	}
 
 	// Serialize exchange rates in insertion order (falls back to sorted)
 	if len(f.Exchange) > 0 {
-		sb.WriteString("exchange:\n")
+		sb.WriteString("  exchange:\n")
 		for _, key := range f.ExchangeKeys() {
 			if rate, ok := f.Exchange[key]; ok {
-				sb.WriteString(fmt.Sprintf("  %s: %s\n", key, rate.String()))
+				fmt.Fprintf(&sb, "    %s: %s\n", key, rate.String())
 			}
 		}
 	}
@@ -1055,29 +1079,29 @@ func (f *Frontmatter) Serialize() string {
 	// Serialize scale directive
 	if f.Scale != nil {
 		if len(f.Scale.UnitCategories) == 0 {
-			sb.WriteString(fmt.Sprintf("scale: %s\n", f.Scale.Factor.String()))
+			fmt.Fprintf(&sb, "  scale: %s\n", f.Scale.Factor.String())
 		} else {
-			sb.WriteString(fmt.Sprintf("scale:\n  factor: %s\n  unit_categories: [%s]\n",
-				f.Scale.Factor.String(), strings.Join(f.Scale.UnitCategories, ", ")))
+			fmt.Fprintf(&sb, "  scale:\n    factor: %s\n    unit_categories: [%s]\n",
+				f.Scale.Factor.String(), strings.Join(f.Scale.UnitCategories, ", "))
 		}
 	}
 
 	// Serialize convert_to directive
 	if f.ConvertTo != nil {
 		if len(f.ConvertTo.UnitCategories) == 0 {
-			sb.WriteString(fmt.Sprintf("convert_to: %s\n", f.ConvertTo.System))
+			fmt.Fprintf(&sb, "  convert_to: %s\n", f.ConvertTo.System)
 		} else {
-			sb.WriteString(fmt.Sprintf("convert_to:\n  system: %s\n  unit_categories: [%s]\n",
-				f.ConvertTo.System, strings.Join(f.ConvertTo.UnitCategories, ", ")))
+			fmt.Fprintf(&sb, "  convert_to:\n    system: %s\n    unit_categories: [%s]\n",
+				f.ConvertTo.System, strings.Join(f.ConvertTo.UnitCategories, ", "))
 		}
 	}
 
 	// Serialize globals in insertion order (falls back to sorted)
 	if len(f.Globals) > 0 {
-		sb.WriteString("globals:\n")
+		sb.WriteString("  globals:\n")
 		for _, name := range f.GlobalKeys() {
 			if expr, ok := f.Globals[name]; ok {
-				sb.WriteString(fmt.Sprintf("  %s: %s\n", name, expr))
+				fmt.Fprintf(&sb, "    %s: %s\n", name, expr)
 			}
 		}
 	}

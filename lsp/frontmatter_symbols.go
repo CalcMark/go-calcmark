@@ -30,7 +30,7 @@ func buildFrontmatterSymbols(fm specDoc.Frontmatter) []protocol.DocumentSymbol {
 	}
 	registered := make([]entry, 0, len(fm.KeyRanges))
 	for name, r := range fm.KeyRanges {
-		if !specDoc.IsRegisteredKey(name) {
+		if !specDoc.IsLegacyKey(name) && !fm.IsCalcMarkKey(name) {
 			continue
 		}
 		registered = append(registered, entry{name: name, r: r})

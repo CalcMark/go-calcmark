@@ -21,6 +21,7 @@ func (s *Server) textDocumentCodeAction(_ *glsp.Context, params *protocol.CodeAc
 	for _, diag := range params.Context.Diagnostics {
 		actions = append(actions, quickFixes(params.TextDocument.URI, diag)...)
 		actions = append(actions, suggestionActions(params.TextDocument.URI, diag)...)
+		actions = append(actions, namespaceActions(params.TextDocument.URI, ds.getSource(), diag)...)
 	}
 
 	if len(actions) == 0 {
