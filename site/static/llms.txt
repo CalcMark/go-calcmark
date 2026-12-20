@@ -13,7 +13,7 @@ Rules an agent must follow, because breaking them gives a missing or wrong resul
 - To hand a document to a person, give them `https://calcmark.app/new#text=<encodeURIComponent(text)>&title=<encodeURIComponent(title)>` (or run `cm open --print file.cm`). Nothing is saved until they click Create.
 - Adding two different currencies is an error; convert one side with `in` using an `exchange` rate in frontmatter.
 - Put every CalcMark setting under one top-level `calcmark:` frontmatter key (`exchange`, `globals`, `scale`, `convert_to`, `measurement`, `fiscal_year_starts`, `calendar_year_offset`, `mode`). Other tools' keys can sit beside it.
-- A `.cm` file is freeform: bare calculation lines and `cm` fences calculate. A `.md` file is embedded: only closed ` ```cm ` or ` ```calcmark ` fences calculate and every other line is Markdown. Evaluate a `.md` file with `cm convert file.md --embedded`; switch forms with `cm convert --raw`.
+- A `.cm` file is freeform: bare calculation lines and `cm` fences calculate. A `.md` file is embedded: only closed ` ```cm ` or ` ```calcmark ` fences calculate and every other line is Markdown. Evaluate a `.md` file with `cm convert file.md --embedded`; switch forms with `cm convert --raw`. `cm fences file.md` prints each fence's results as JSON without changing the file.
 - `~` before a value is short for `as napkin`: it rounds to 2 significant figures (`~432000 MB` is `~430 GB`) and later lines use the rounded value.
 - Every function, keyword, unit, date form and frontmatter key, each with an example and the result the engine gives, is in https://calcmark.org/llms-full.txt. Prefer a spelling listed there over guessing one.
 
@@ -38,6 +38,7 @@ Each page below is also available as Markdown source at https://raw.githubuserco
 - [Custom HTML Templates](https://calcmark.org/docs/custom-templates/): custom HTML templates for `cm convert --to=html`. Source: docs/custom-templates.md
 - [IDE & Editor Setup](https://calcmark.org/docs/ide-setup/): language server, VS Code and other editors. Source: docs/ide-setup.md
 - [Go Package](https://calcmark.org/docs/go-package/): embed CalcMark in a Go program. Source: docs/go-package.md
+- [Hugo Sites](https://calcmark.org/docs/hugo/): results beside a Hugo page's cm fences with the hugo-calcmark module and `cm fences`. Source: docs/hugo.md
 
 ## Reference
 

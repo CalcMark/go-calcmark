@@ -293,6 +293,24 @@ if err := formatter.Format(os.Stdout, doc, opts); err != nil {
 
 Available formats: `"html"`, `"md"`, `"text"`, `"json"`, `"cm"`.
 
+## Results Fence by Fence {#fence-results}
+
+`calcmark.FenceResults` evaluates a Markdown source as an embedded document and returns each ` ```cm ` fence with a result or error per line. Use it to show results beside a file's fences without rewriting the file, as the [Hugo module](/docs/hugo/) does.
+
+```go
+fences, err := calcmark.FenceResults(source, calcmark.FenceOptions{Locale: "en-US"})
+if err != nil {
+    log.Fatal(err)
+}
+for _, f := range fences {
+    for _, line := range f.Lines {
+        fmt.Printf("%d:%s → %s%s\n", f.Line, line.Source, line.Result, line.Error)
+    }
+}
+```
+
+`Fence.Index` counts cm fences only; `Fence.Ordinal` counts every fenced code block on the page. Fences share one top-down scope and the document's frontmatter, exactly as in `cm convert --embedded`.
+
 ## The Type System
 
 Every CalcMark value is a `types.Type`. The concrete types are in `github.com/CalcMark/go-calcmark/spec/types`:

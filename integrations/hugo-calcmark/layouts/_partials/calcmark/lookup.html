@@ -1,0 +1,16 @@
+{{- /* The data for this code block, or nothing when it is missing or stale. */ -}}
+{{- $found := "" -}}
+{{- $path := "" -}}
+{{- with .Page.File }}{{ $path = .Path }}{{ end -}}
+{{- with index site.Data "calcmark" -}}
+  {{- with index . $path -}}
+    {{- with index . (string $.Ordinal) -}}
+      {{- $sources := slice -}}
+      {{- range .lines }}{{ $sources = $sources | append .source }}{{ end -}}
+      {{- if eq (delimit $sources "\n") (strings.TrimSuffix "\n" $.Inner) -}}
+        {{- $found = . -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- return $found -}}
