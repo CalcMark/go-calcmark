@@ -1,0 +1,10 @@
+{
+  "id": "calcmark",
+  "name": "CalcMark",
+  "version": "0.1.0",
+  "minAppVersion": "1.4.0",
+  "description": "Live CalcMark results beside the cm fences of a note. Fences share one top-down scope; nothing is written into the note.",
+  "author": "CalcMark",
+  "authorUrl": "https://calcmark.org",
+  "isDesktopOnly": false
+}

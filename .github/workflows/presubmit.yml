@@ -44,6 +44,27 @@ jobs:
         env:
           CALCMARK_REQUIRE_HUGO: "1"
 
+  obsidian:
+    name: Obsidian plugin
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install
+        working-directory: editors/obsidian-calcmark
+        run: npm ci
+      - name: Typecheck
+        working-directory: editors/obsidian-calcmark
+        run: npm run typecheck
+      - name: Test (builds the WebAssembly engine first)
+        working-directory: editors/obsidian-calcmark
+        run: npm test
+
   quality:
     name: gofmt, vet, staticcheck, modernize
     runs-on: ubuntu-latest

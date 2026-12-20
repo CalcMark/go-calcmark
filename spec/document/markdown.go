@@ -1,5 +1,3 @@
-//go:build !wasm
-
 package document
 
 import (
@@ -13,7 +11,7 @@ import (
 )
 
 // Render converts the markdown source to HTML.
-// This implementation is only available in native Go builds (not WASM).
+// goldmark is pure Go, so this works in WebAssembly builds too.
 func (tb *TextBlock) Render() string {
 	if !tb.dirty && tb.html != "" {
 		return tb.html // Return cached HTML

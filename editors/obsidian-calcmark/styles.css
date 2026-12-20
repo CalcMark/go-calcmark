@@ -1,0 +1,8 @@
+.calcmark-fence { margin: 0.5em 0; overflow-x: auto; }
+.calcmark-lines { border-collapse: collapse; font-family: var(--font-monospace); font-size: var(--code-size); }
+.calcmark-lines td { padding: 0.1em 0.6em; vertical-align: top; border: none; }
+.calcmark-source code { background: none; padding: 0; white-space: pre; }
+.calcmark-result { color: var(--text-accent); white-space: nowrap; }
+.calcmark-value::before { content: "→ "; color: var(--text-faint); }
+.calcmark-error { color: var(--text-error); white-space: normal; }
+.calcmark-blank td { height: 0.8em; }
