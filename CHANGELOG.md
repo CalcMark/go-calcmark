@@ -12,6 +12,13 @@ track every release going forward.
 
 ### Added
 
+- **Obsidian plugin.** `editors/obsidian-calcmark` shows results beside each
+  cm fence of a note, evaluating the whole note top to bottom with the
+  engine compiled to WebAssembly (`cmd/calcmark-wasm`). Nothing is written
+  into the note. Releases come from the "Obsidian Plugin Release" workflow.
+  The spec/document package now builds for WebAssembly with goldmark, like
+  every other build.
+
 - **Results fence by fence.** `calcmark.FenceResults` evaluates a Markdown
   source as an embedded document and returns each ```` ```cm ```` fence with a
   result or error per line, without rewriting the file. `cm fences file.md`

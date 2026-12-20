@@ -1,6 +1,6 @@
 ---
 title: "IDE & Editor Setup"
-summary: "Use CalcMark in VS Code, Zed, Neovim, or Emacs with full language intelligence."
+summary: "Use CalcMark in VS Code, Zed, Neovim, Emacs or Obsidian."
 weight: 23
 ---
 
@@ -300,6 +300,37 @@ With eglot (built-in since Emacs 29):
 (add-to-list 'eglot-server-programs '((fundamental-mode :language-id "calcmark") "cm" "lsp"))
 (add-hook 'fundamental-mode-hook #'eglot-ensure)
 ```
+
+## Obsidian {#obsidian}
+
+The CalcMark plugin for [Obsidian](https://obsidian.md) shows results beside each ` ```cm ` fence of a note, in Reading view and Live Preview. Nothing is written into the note. The fences share one top-down scope, so a fence sees every name defined in the fences above it, and CalcMark settings go under the note's `calcmark:` frontmatter key. The engine runs inside the plugin, so no `cm` binary is needed.
+
+**Install:** download `main.js`, `manifest.json` and `styles.css` from the latest `obsidian-v*` [release](https://github.com/CalcMark/go-calcmark/releases), put them in `<vault>/.obsidian/plugins/calcmark/`, and turn on **CalcMark** under Settings → Community plugins.
+
+A note with two fences, the second using the first:
+
+````markdown
+```cm
+hotel = $180
+stay = hotel * 4
+```
+
+Food is extra.
+
+```cm
+total = stay + $300
+```
+````
+
+The same calculation as one document:
+
+```calcmark
+hotel = $180
+stay = hotel * 4
+total = stay + $300
+```
+
+The plugin's source is in [`editors/obsidian-calcmark`](https://github.com/CalcMark/go-calcmark/tree/main/editors/obsidian-calcmark). For Hugo sites, see [Hugo Sites](/docs/hugo/).
 
 ## Live Preview
 

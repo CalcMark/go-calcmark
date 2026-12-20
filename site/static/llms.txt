@@ -36,7 +36,7 @@ Each page below is also available as Markdown source at https://raw.githubuserco
 - [The CalcMark Editor](https://calcmark.org/docs/editor/): the `cm` terminal editor. Source: docs/editor.md
 - [Configuration](https://calcmark.org/docs/configuration/): locale, appearance and formatter defaults. Source: docs/configuration.md
 - [Custom HTML Templates](https://calcmark.org/docs/custom-templates/): custom HTML templates for `cm convert --to=html`. Source: docs/custom-templates.md
-- [IDE & Editor Setup](https://calcmark.org/docs/ide-setup/): language server, VS Code and other editors. Source: docs/ide-setup.md
+- [IDE & Editor Setup](https://calcmark.org/docs/ide-setup/): language server, VS Code and other editors, and the Obsidian plugin (results beside a note's cm fences). Source: docs/ide-setup.md
 - [Go Package](https://calcmark.org/docs/go-package/): embed CalcMark in a Go program. Source: docs/go-package.md
 - [Hugo Sites](https://calcmark.org/docs/hugo/): results beside a Hugo page's cm fences with the hugo-calcmark module and `cm fences`. Source: docs/hugo.md
 

@@ -1,0 +1,41 @@
+name: Obsidian Plugin Release
+
+# Run by hand from the Actions tab. Builds the plugin and publishes a GitHub
+# release tagged obsidian-v<version> with main.js, manifest.json and
+# styles.css, the three files Obsidian installs.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Build and release the Obsidian plugin
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install
+        working-directory: editors/obsidian-calcmark
+        run: npm ci
+      - name: Test
+        working-directory: editors/obsidian-calcmark
+        run: npm test
+      - name: Build
+        working-directory: editors/obsidian-calcmark
+        run: npm run build
+      - name: Release
+        working-directory: editors/obsidian-calcmark
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          version=$(node -p "require('./manifest.json').version")
+          gh release create "obsidian-v${version}" main.js manifest.json styles.css \
+            --target "${GITHUB_SHA}" --title "Obsidian plugin ${version}" \
+            --notes "CalcMark for Obsidian ${version}. Copy these three files into <vault>/.obsidian/plugins/calcmark/."
