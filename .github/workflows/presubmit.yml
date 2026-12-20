@@ -29,7 +29,7 @@ jobs:
         run: xvfb-run -a go test ./...
 
   hugo:
-    name: Hugo builds an embedded page
+    name: Hugo builds an embedded page and the Hugo module
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

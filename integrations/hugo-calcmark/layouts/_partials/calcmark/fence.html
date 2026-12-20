@@ -1,0 +1,30 @@
+{{- /*
+  One ```cm fence with its results, read from site.Data.calcmark (written by
+  `cm fences --hugo content -o data/calcmark.json`). The data is keyed by the
+  page's path in the content directory, then by the fence's ordinal. When the
+  data is missing, or was made from a different version of the fence, the
+  fence shows as plain code: never a stale result.
+*/ -}}
+{{- $fence := partial "calcmark/lookup.html" . -}}
+{{- if not (.Page.Store.Get "calcmarkStyle") -}}
+  {{- .Page.Store.Set "calcmarkStyle" true -}}
+  {{- partial "calcmark/style.html" . -}}
+{{- end -}}
+{{- with $fence -}}
+<div class="calcmark-fence">
+  <table class="calcmark-lines">
+    {{- range .lines }}
+    <tr class="calcmark-line{{ if .blank }} calcmark-blank{{ end }}{{ if .error }} calcmark-has-error{{ end }}">
+      <td class="calcmark-source"><code>{{ .source }}</code></td>
+      <td class="calcmark-result">
+        {{- with .result }}<span class="calcmark-value">{{ . }}</span>{{ end -}}
+        {{- with .error }}<span class="calcmark-error">{{ . }}</span>{{ end -}}
+      </td>
+    </tr>
+    {{- end }}
+  </table>
+  {{- with .error }}<p class="calcmark-error">{{ . }}</p>{{ end }}
+</div>
+{{- else -}}
+<pre class="calcmark-fence calcmark-no-results"><code class="language-cm">{{ .Inner }}</code></pre>
+{{- end -}}

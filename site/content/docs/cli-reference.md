@@ -261,6 +261,26 @@ Each global has `.Name` and `.Value`. Each exchange rate has `.From`, `.To`, and
 
 ---
 
+## `cm fences <file.md>` {#fences}
+
+Prints the results of a Markdown file's ` ```cm ` fences as JSON, without changing the file. The fences are evaluated top to bottom in one shared scope, like `--embedded`. This is for tools that show results beside the fences, such as the [Hugo module](/docs/hugo/).
+
+### Flags
+
+| Flag | Description |
+|------|-------------|
+| `--hugo` | Treat the argument as a Hugo content directory and write one object for all its pages, keyed by page path and fence ordinal |
+| `-o, --output` | Write to a `.json` file instead of stdout |
+
+### Examples
+
+```bash
+cm fences post.md                              # One file's fences as JSON
+cm fences --hugo content -o data/calcmark.json # Data file for the Hugo module
+```
+
+Each fence has `index`, `ordinal` (its position among all code fences, as Hugo's `.Ordinal` counts), `line` and `lines`; each line has `source`, and `result` or `error`, plus `variable` and `blank` where they apply.
+
 ## `cm open` {#open}
 
 Open a CalcMark or Markdown file in the [calcmark.app](https://calcmark.app) web editor. The command builds an open link and opens it in your default browser. The web app shows the text and creates a document only when you click **Create document**. If you are not signed in, it opens the try-it editor instead, and the text survives signing in.

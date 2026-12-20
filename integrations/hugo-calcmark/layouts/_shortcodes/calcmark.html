@@ -1,0 +1,22 @@
+{{- /*
+  {{< calcmark "name" >}} shows the value of a variable the page's cm fences
+  define, from the same data as the fences. The last definition wins.
+*/ -}}
+{{- $name := .Get 0 -}}
+{{- $value := "" -}}
+{{- $path := "" -}}
+{{- with .Page.File }}{{ $path = .Path }}{{ end -}}
+{{- with index site.Data "calcmark" -}}
+  {{- with index . $path -}}
+    {{- range $ordinal, $fence := . -}}
+      {{- range $fence.lines -}}
+        {{- if and (eq .variable $name) .result -}}
+          {{- if or (not $value) (gt $fence.line $value.line) -}}
+            {{- $value = dict "line" $fence.line "result" .result -}}
+          {{- end -}}
+        {{- end -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- with $value }}<span class="calcmark-inline">{{ .result }}</span>{{ else }}{{ warnf "calcmark: %q is not defined in %s (run cm fences --hugo)" $name $path }}{{ end -}}

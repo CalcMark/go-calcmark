@@ -12,6 +12,17 @@ track every release going forward.
 
 ### Added
 
+- **Results fence by fence.** `calcmark.FenceResults` evaluates a Markdown
+  source as an embedded document and returns each ```` ```cm ```` fence with a
+  result or error per line, without rewriting the file. `cm fences file.md`
+  prints the same as JSON, and `cm fences --hugo content -o data/calcmark.json`
+  writes one data file for a Hugo site.
+
+- **Hugo module.** `integrations/hugo-calcmark` renders each cm fence of a
+  Hugo page with its results beside it, from the `cm fences --hugo` data, and
+  adds a `{{< calcmark "name" >}}` shortcode for values in prose. A fence
+  whose data is stale shows as plain code. See calcmark.org/docs/hugo.
+
 - **Switch a document between freeform and embedded source.**
   `calcmark.ToEmbedded` wraps each run of calculation lines in a ```` ```cm ````
   fence; `calcmark.ToFreeform` unwraps them (or keeps them with
