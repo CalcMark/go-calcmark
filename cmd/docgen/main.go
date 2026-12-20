@@ -1,9 +1,11 @@
-// Command docgen generates site/data/features.json from the features registry.
+// Command docgen generates site/data/features.json and site/static/llms-full.txt
+// from the features registry.
 // It is invoked by `task generate-docs` and runs before Hugo builds the site.
 package main
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -87,8 +89,21 @@ func run() error {
 	}
 
 	fmt.Printf("Generated %s (%d bytes, %d categories)\n", outPath, len(data), len(output))
+
+	full, errs := renderLLMsFull(reg, knownBrokenExamples)
+	if len(errs) > 0 {
+		return fmt.Errorf("registry examples that do not calculate: %w", errors.Join(errs...))
+	}
+	if err := os.WriteFile(llmsFullPath, []byte(full), 0o644); err != nil {
+		return fmt.Errorf("write %s: %w", llmsFullPath, err)
+	}
+	fmt.Printf("Generated %s (%d bytes)\n", llmsFullPath, len(full))
 	return nil
 }
+
+// llmsFullPath is the generated every-feature reference for LLMs. It is
+// committed, so TestLLMsFullIsCurrent can fail when it falls behind.
+const llmsFullPath = "site/static/llms-full.txt"
 
 func main() {
 	if err := run(); err != nil {

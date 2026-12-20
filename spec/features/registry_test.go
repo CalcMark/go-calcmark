@@ -270,8 +270,9 @@ func TestRegistry_FrontmatterCategory(t *testing.T) {
 	// calendar_year_offset were added to the features registry
 	// (they were already in the document Registry but were missing
 	// from the docs feature-table). 2026-04-30.
-	if len(features) != 7 {
-		t.Errorf("expected 7 frontmatter features, got %d", len(features))
+	// Bumped to 8 for `mode` (only read under `calcmark:`). 2026-12-20.
+	if len(features) != 8 {
+		t.Errorf("expected 8 frontmatter features, got %d", len(features))
 	}
 
 	expected := map[string]bool{
@@ -282,6 +283,7 @@ func TestRegistry_FrontmatterCategory(t *testing.T) {
 		"measurement":          false,
 		"fiscal_year_starts":   false,
 		"calendar_year_offset": false,
+		"mode":                 false,
 	}
 	for _, f := range features {
 		if _, ok := expected[f.Name]; !ok {
