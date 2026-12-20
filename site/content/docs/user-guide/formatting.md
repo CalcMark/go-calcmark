@@ -98,17 +98,46 @@ Results show the digits you need to check them:
 
 ### Napkin Math {#napkin-math}
 
-The `as napkin` modifier rounds results to 2 significant figures and normalizes units. It adds a `~` prefix to signal the result is an approximation.
+`as napkin` turns a value into a rough estimate. It does three things:
+
+1. **It keeps exactly 2 significant figures**, however big or small the value is. The first two digits that aren't zero survive and everything after them is rounded away.
+2. **It changes the stored value, not only the display.** A later line that uses the estimate calculates with the rounded figure.
+3. **It picks a friendlier unit** for quantities, and shows a leading `~` on numbers, quantities and currencies to say the result is approximate.
 
 **Syntax:** `expression as napkin`, or `~value`
 
-**Works with:** Number, Quantity, Currency, Duration, Rate
+**Works with:** Number, Quantity, Currency, Duration, Rate. Durations and rates are rounded the same way but show no `~`.
+
+| You write | You see | Why |
+|---|---|---|
+| `1234567 as napkin` | `~1.2M` | 2 significant figures: 1,200,000 |
+| `8734 as napkin` | `~8.7K` | 8,700 |
+| `1250 as napkin` | `~1.3K` | halves round away from zero |
+| `47.6 as napkin` | `~48` | |
+| `0.012345 as napkin` | `~0.012` | leading zeros don't count as figures |
+| `432000 MB as napkin` | `~430 GB` | rounded, then a friendlier unit |
+| `$1234567 as napkin` | `~$1.2M` | |
 
 ```calcmark
 432000 MB as napkin
 100 MB/s over 30 days as napkin
 $1234567 as napkin
 ```
+
+Because the rounded value is stored, an estimate stays an estimate downstream:
+
+```calcmark
+exact = 1234567
+rough = exact as napkin
+twice_exact = exact * 2
+twice_rough = rough * 2
+```
+
+`twice_exact` is 2.469M and `twice_rough` is 2.4M, because `rough` holds 1,200,000. Keep the exact value in its own name, as `exact` is here, and estimate only the lines you show.
+
+#### Napkin versus `round`, `ceil` and `floor` {#napkin-vs-round}
+
+`round`, `ceil` and `floor` round to a fixed number of decimal places that you choose (or to tens, hundreds and so on with a negative number), so how many figures survive depends on the size of the value. Napkin always keeps 2 significant figures, so it scales: `round(8734, -2)` is `8,700`, but the same call turns `123` into `100`, while `123 as napkin` is `~120`. The rounding functions also never mark a result as approximate and never change its unit. Use them when the rule is fixed (whole cents, whole boxes). Use napkin for a quick sense of scale.
 
 This is useful for quick back-of-the-envelope calculations where exact precision is not needed.
 
@@ -124,7 +153,7 @@ budget = ~$1234567
 
 The `~` must touch the value: `~ 1200` with a space is not a calculation. Like a minus sign, it applies only to the value right after it, so `~1000 * 3` estimates the 1000 and then multiplies. Wrap a whole expression in parentheses to estimate the result: `~(1000 * 3)`. A `~~` pair is markdown strikethrough, never a double estimate.
 
-Napkin rounding changes the value itself, so later lines that use an estimate work with the rounded figure.
+`~` rounds exactly like `as napkin`: 2 significant figures, and the rounded value is what later lines use.
 
 ### Precise Display {#precise-display}
 

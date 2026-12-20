@@ -64,7 +64,7 @@ square root of 144
 
 #### `round`, `ceil`, `floor` and `abs` {#rounding-examples}
 
-`round` goes to the nearest whole number, with halves away from zero. `ceil` (or `ceiling`) rounds up and `floor` rounds down. A second argument gives decimal places, and a negative one rounds to tens, hundreds and so on. All four keep the unit or currency.
+`round` goes to the nearest whole number, with halves away from zero. `ceil` (or `ceiling`) rounds up and `floor` rounds down. A second argument gives decimal places, and a negative one rounds to tens, hundreds and so on. All four keep the unit or currency. For a rough estimate that keeps 2 significant figures at any size, use [`as napkin`](/docs/user-guide/formatting/#napkin-vs-round) instead.
 
 ```calcmark
 round(3.5)

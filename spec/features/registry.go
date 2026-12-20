@@ -324,7 +324,7 @@ func getFunctions() []Feature {
 			Category:    CategoryFunction,
 			Subcategory: "Math",
 			Syntax:      "round(value) or round(value, places)",
-			Description: "Round to the nearest whole number, or to a number of decimal places (negative places round to tens, hundreds, ...). Halves round away from zero. Keeps the unit or currency.",
+			Description: "Round to the nearest whole number, or to a number of decimal places (negative places round to tens, hundreds, ...). Halves round away from zero. Keeps the unit or currency. For an estimate that keeps 2 significant figures at any size, use as napkin.",
 			Example:     "round($12.345, 2) → $12.35",
 		},
 		{
@@ -1180,7 +1180,7 @@ func getKeywords() []Feature {
 			Name:        "as napkin",
 			Category:    CategoryKeyword,
 			Syntax:      "expression as napkin",
-			Description: "Round to 2 significant figures for estimates. A ~ right before a value is shorthand: ~1200 is 1200 as napkin",
+			Description: "Keep exactly 2 significant figures, whatever the size (1234567 → ~1.2M, 0.012345 → ~0.012), pick a friendlier unit, and mark the result approximate. The rounded value is stored, so later lines use it. Unlike round, ceil and floor (fixed decimal places), the precision scales with the value. A ~ right before a value is shorthand: ~1200 is 1200 as napkin",
 			Aliases:     []Alias{{Name: "napkin", Parseable: false}, {Name: "~", Parseable: false}},
 			Example:     "432000 MB as napkin → ~400 GB",
 		},
