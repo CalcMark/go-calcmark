@@ -113,6 +113,15 @@ func IsQuantityUnit(unit string) bool {
 		"inch of mercury": true, "inches of mercury": true, "inhg": true,
 	}
 
+	// Amount of substance units (moles)
+	amountUnits := map[string]bool{
+		"mol": true, "mols": true, "mole": true, "moles": true,
+		"kmol": true, "kilomole": true, "kilomoles": true,
+		"mmol": true, "millimole": true, "millimoles": true,
+		"umol": true, "µmol": true, "μmol": true, "micromole": true, "micromoles": true,
+		"nmol": true, "nanomole": true, "nanomoles": true,
+	}
+
 	// Acceleration units
 	accelerationUnits := map[string]bool{
 		"m/s^2": true, "meters per second squared": true,
@@ -134,7 +143,7 @@ func IsQuantityUnit(unit string) bool {
 	if lengthUnits[unit] || massUnits[unit] || volumeUnits[unit] ||
 		temperatureUnits[unit] || speedUnits[unit] ||
 		energyUnits[unit] || powerUnits[unit] ||
-		forceUnits[unit] || impulseUnits[unit] || pressureUnits[unit] ||
+		forceUnits[unit] || impulseUnits[unit] || pressureUnits[unit] || amountUnits[unit] ||
 		accelerationUnits[unit] || frequencyUnits[unit] {
 		return true
 	}

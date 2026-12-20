@@ -1,0 +1,25 @@
+# Amount of Substance Unit Tests
+
+## Basic amount values
+n1 = 2 mol
+# Expected: 2 mol
+
+n2 = 0.5 moles
+# Expected: 0.5 moles
+
+## Amount conversions
+c1 = 250 mmol in mol
+# Expected: 0.25 mol
+
+c2 = 2 mol as mmol
+# Expected: 2000 mmol
+
+c3 = 1500 umol in mmol
+# Expected: 1.5 mmol
+
+c4 = 1.5 kmol in mol
+# Expected: 1500 mol
+
+## Amount arithmetic
+total = 1 mol + 500 mmol
+# Expected: 1.5 mol

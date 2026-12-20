@@ -916,6 +916,51 @@ var StandardUnits = map[string]UnitMapping{
 		Description: "365 days (31,536,000 seconds)",
 	},
 
+	// ========== AMOUNT OF SUBSTANCE UNITS ==========
+	// The mole is the SI base unit for counting particles (atoms, molecules,
+	// ions): exactly 6.02214076e23 of them since the 2019 SI redefinition.
+
+	"mole": {
+		Canonical:   "mole",
+		Symbol:      "mol",
+		Aliases:     []string{"mole", "moles", "mol", "mols"},
+		System:      "SI",
+		Quantity:    "Amount",
+		Description: "SI base unit of amount of substance, 6.02214076e23 particles",
+	},
+	"kilomole": {
+		Canonical:   "kilomole",
+		Symbol:      "kmol",
+		Aliases:     []string{"kilomole", "kilomoles", "kmol"},
+		System:      "SI",
+		Quantity:    "Amount",
+		Description: "1000 moles",
+	},
+	"millimole": {
+		Canonical:   "millimole",
+		Symbol:      "mmol",
+		Aliases:     []string{"millimole", "millimoles", "mmol"},
+		System:      "SI",
+		Quantity:    "Amount",
+		Description: "0.001 moles",
+	},
+	"micromole": {
+		Canonical:   "micromole",
+		Symbol:      "umol",
+		Aliases:     []string{"micromole", "micromoles", "umol", "µmol", "μmol"},
+		System:      "SI",
+		Quantity:    "Amount",
+		Description: "0.000001 moles",
+	},
+	"nanomole": {
+		Canonical:   "nanomole",
+		Symbol:      "nmol",
+		Aliases:     []string{"nanomole", "nanomoles", "nmol"},
+		System:      "SI",
+		Quantity:    "Amount",
+		Description: "0.000000001 moles",
+	},
+
 	// ========== END OF UNITS ==========
 }
 
