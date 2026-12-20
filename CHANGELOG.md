@@ -12,6 +12,16 @@ track every release going forward.
 
 ### Added
 
+- **Switch a document between freeform and embedded source.**
+  `calcmark.ToEmbedded` wraps each run of calculation lines in a ```` ```cm ````
+  fence; `calcmark.ToFreeform` unwraps them (or keeps them with
+  `KeepFences`) and puts prose that would read as a calculation into a
+  ```` ```text ```` block. Results stay the same: a test round-trips every
+  golden example through both. Other code fences pass through untouched.
+  The CLI exposes this as `cm convert --raw` (`--to=md` from a `.cm`,
+  `--embedded --to=cm` from a `.md`, plus `--keep-fences`).
+  `document.SetMode` sets or removes `calcmark.mode` in the frontmatter.
+
 - **One `calcmark:` key holds every CalcMark setting.** Frontmatter can now
   nest `globals`, `exchange`, `scale`, `convert_to`, `measurement`,
   `fiscal_year_starts`, `calendar_year_offset` and the new `mode` under a

@@ -119,6 +119,8 @@ Convert a CalcMark file to another format. Requires the `--to` flag.
 | `--template` | `-T` | Custom Go template (html format only) |
 | `--show-template` | | Print the default HTML template and exit |
 | `--embedded` | | Process a Markdown file with embedded `cm`/`calcmark` blocks |
+| `--raw` | | Write live source in the target's mode instead of rendered output (`--to=md` or `--to=cm`) |
+| `--keep-fences` | | With `--raw --to=cm`, keep `cm` fences instead of unwrapping them |
 
 ### Examples
 
@@ -132,13 +134,24 @@ cm convert --show-template               # Print default HTML template
 cm convert doc.cm --to=json --locale=de-DE  # JSON with German formatting
 cm convert report.md --embedded          # Evaluate embedded CalcMark blocks
 cm convert report.md --embedded -o out.md  # Write processed output to file
+cm convert doc.cm --to=md --raw -o doc.md  # Freeform source as embedded Markdown source
+cm convert doc.md --embedded --to=cm --raw  # Embedded Markdown source as freeform source
 ```
+
+### Switching Between Freeform and Embedded Source {#raw}
+
+A CalcMark document comes in two source forms. **Freeform** (`.cm`) treats bare calculation lines and `cm` fences as calculations. **Embedded** (`.md`) treats only closed `cm`/`calcmark` fences as calculations, so any Markdown editor or site generator can open the file. `--raw` switches between them without evaluating anything, and every result stays the same:
+
+- **`.cm` → `.md`** (`--to=md --raw`): each run of calculation lines is wrapped in a ` ```cm ` fence. Blank lines between two calculations stay in the fence; prose ends it.
+- **`.md` → `.cm`** (`--embedded --to=cm --raw`): each `cm` fence is unwrapped, leaving bare calculations. `--keep-fences` leaves them in place. A prose line that a freeform document would read as a calculation goes into a ` ```text ` block, and its line is reported on stderr.
+
+Other code blocks, such as ` ```python ` or a fence with no language, pass through both directions untouched. Source files never hold answers: results are live in a CalcMark editor, or rendered by `cm convert` without `--raw`.
 
 ### Embedded Mode {#embedded-mode}
 
 Use `--embedded` to process a standard Markdown file that contains ` ```cm ` or ` ```calcmark ` fenced code blocks. Blocks are evaluated in document order, each seeing the variables defined in the blocks above it, and each result replaces the original block. Everything else — prose, Hugo frontmatter, footnotes, tables, HTML — passes through unchanged.
 
-This is designed for static-site preprocessor pipelines (like [D2](https://d2lang.com) for diagrams). Wire it into your Hugo or Jekyll build to add live calculations to blog posts and reports.
+This is designed for static-site preprocessor pipelines (like [D2](https://d2lang.com) for diagrams). Wire it into your Hugo or Jekyll build to add live calculations to blog posts and reports. The output is a build artifact: keep editing the source `.md`, not the processed copy.
 
 ```bash
 # Process a Markdown file with embedded CalcMark blocks

@@ -16,6 +16,8 @@ var (
 	convertTemplate     string
 	convertShowTemplate bool
 	convertEmbedded     bool
+	convertRaw          bool
+	convertKeepFences   bool
 )
 
 var convertCmd = &cobra.Command{
@@ -27,8 +29,16 @@ Use --show-template to print the default HTML template. This is useful as a
 starting point for custom templates passed via --template.
 
 Use --embedded to process a standard Markdown file that contains cm/calcmark
-fenced code blocks. Each block is evaluated independently and replaced with
-its formatted output. All other content passes through unchanged.
+fenced code blocks. The blocks are evaluated top to bottom as one document
+and each is replaced with its formatted output. All other content passes
+through unchanged. That rendered Markdown is a build artifact (for Hugo or a
+static site), not a source file to edit or share.
+
+Use --raw to switch a document between the two source forms instead of
+rendering it. Results stay live; no answers are written into the file.
+  .cm → .md   every run of calc lines is wrapped in a cm fence
+  .md → .cm   cm fences are unwrapped (--keep-fences leaves them), and prose
+              that would read as a calculation is put in a text block
 
 Examples:
   cm convert doc.cm --to=html              Convert to HTML (stdout)
@@ -37,7 +47,9 @@ Examples:
   cm convert doc.cm --to=html -T tpl.html  Use custom HTML template
   cm convert --show-template               Print default HTML template
   cm convert report.md --embedded          Process embedded CalcMark blocks
-  cm convert report.md --embedded --to=html  Embedded CalcMark to HTML`,
+  cm convert report.md --embedded --to=html  Embedded CalcMark to HTML
+  cm convert doc.cm --to=md --raw          Freeform .cm source as embedded .md source
+  cm convert notes.md --embedded --to=cm --raw  Embedded .md source as freeform .cm`,
 	Args: cobra.MaximumNArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
 		if convertShowTemplate {
@@ -63,6 +75,8 @@ func init() {
 	convertCmd.Flags().StringVarP(&convertTemplate, "template", "T", "", "Custom Go template (html only)")
 	convertCmd.Flags().BoolVar(&convertShowTemplate, "show-template", false, "Print the default HTML template and exit")
 	convertCmd.Flags().BoolVar(&convertEmbedded, "embedded", false, "Process a Markdown file with embedded cm/calcmark blocks")
+	convertCmd.Flags().BoolVar(&convertRaw, "raw", false, "Write live source in the target's mode (--to=md or --to=cm) instead of rendered output")
+	convertCmd.Flags().BoolVar(&convertKeepFences, "keep-fences", false, "With --raw --to=cm, keep cm fences instead of unwrapping them")
 	rootCmd.AddCommand(convertCmd)
 }
 
@@ -99,8 +113,12 @@ func runConvert(filename string) error {
 		return fmt.Errorf("unknown format: %s (valid: html, md, json, text, cm)", formatName)
 	}
 
-	// Embedded mode only supports md and html.
-	if convertEmbedded && formatName != "md" && formatName != "html" {
+	if err := validateRawFlags(formatName); err != nil {
+		return err
+	}
+
+	// Embedded mode only supports md and html (cm only as --raw source).
+	if convertEmbedded && formatName != "md" && formatName != "html" && !(convertRaw && formatName == "cm") {
 		return fmt.Errorf("--embedded only supports md and html output; --to=%s is not valid with --embedded", formatName)
 	}
 
@@ -118,6 +136,10 @@ func runConvert(filename string) error {
 	// Security: Reject binary/non-text content.
 	if err := validateFileContent(content); err != nil {
 		return fmt.Errorf("invalid file: %w", err)
+	}
+
+	if convertRaw {
+		return convertSource(string(content), formatName)
 	}
 
 	// Resolve template content.
@@ -149,6 +171,44 @@ func runConvert(filename string) error {
 	}
 
 	return convErr
+}
+
+// validateRawFlags checks --raw and --keep-fences against the target format.
+func validateRawFlags(formatName string) error {
+	if convertKeepFences && (!convertRaw || formatName != "cm") {
+		return fmt.Errorf("--keep-fences only applies with --raw --to=cm")
+	}
+	if convertRaw && formatName != "md" && formatName != "cm" {
+		return fmt.Errorf("--raw writes source, so it needs --to=md or --to=cm (got --to=%s)", formatName)
+	}
+	if convertRaw && formatName == "md" && convertEmbedded {
+		return fmt.Errorf("--raw --to=md converts a .cm file; this file is already embedded Markdown")
+	}
+	return nil
+}
+
+// convertSource rewrites content into the source form of formatName: md is
+// embedded, cm is freeform. Lines that needed attention are reported on
+// stderr; the source itself goes to the output.
+func convertSource(content, formatName string) error {
+	if formatName == "md" {
+		out, err := calcmark.ToEmbedded(content)
+		if err != nil {
+			return err
+		}
+		return writeOutput(out)
+	}
+	out, report, err := calcmark.ToFreeform(content, calcmark.FreeformOptions{KeepFences: convertKeepFences})
+	if err != nil {
+		return err
+	}
+	for _, line := range report.ProtectedLines {
+		fmt.Fprintf(os.Stderr, "line %d: prose that reads as a calculation; put in a text block to stay prose\n", line)
+	}
+	for _, line := range report.ErrorLines {
+		fmt.Fprintf(os.Stderr, "line %d: not a valid calculation (an error before and after the switch)\n", line)
+	}
+	return writeOutput(out)
 }
 
 // resolveTemplate determines the template content for the conversion.
