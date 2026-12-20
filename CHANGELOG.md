@@ -103,6 +103,12 @@ track every release going forward.
 
 ### Changed
 
+- **Frontmatter commands write under `calcmark:`.** The LSP's
+  `calcmark.frontmatter.*` commands (the web editor's frontmatter panel)
+  now set and clear settings under the `calcmark:` key, and move any
+  legacy top-level settings there in the same edit. Removing the last
+  setting drops the empty `calcmark:` key.
+
 - **Multiplication with a rate is commutative (breaking).** `8 * rate`
   now scales the rate (`$160.00/h`) exactly like `rate * 8`, and
   `3 days * rate` cancels like `rate * 3 days`. Previously a rate on the

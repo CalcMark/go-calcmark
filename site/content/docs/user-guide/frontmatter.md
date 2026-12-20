@@ -26,7 +26,7 @@ calcmark:
 
 `mode` says which lines are calculations. `freeform`, the default for `.cm` files, treats bare calc lines and `cm` fences as calculations. `embedded` treats only closed `` ```cm `` and `` ```calcmark `` fences as calculations and everything else as markdown. A `.md` file is always embedded. `mode` is only read under `calcmark:`; a top-level `mode:` belongs to another tool.
 
-Documents written before the `calcmark:` key keep working: `globals`, `exchange`, `scale`, `convert_to`, `measurement`, `fiscal_year_starts` and `calendar_year_offset` are still read at the top level. Editors with CalcMark LSP support mark them with a hint and offer a quick fix, **Move CalcMark settings under calcmark:**, that moves them without changing what they mean. Setting the same key in both places is an error. A key under `calcmark:` that CalcMark doesn't know gets a warning, since it is usually a typo.
+Documents written before the `calcmark:` key keep working: `globals`, `exchange`, `scale`, `convert_to`, `measurement`, `fiscal_year_starts` and `calendar_year_offset` are still read at the top level. Editors with CalcMark LSP support mark them with a hint and offer a quick fix, **Move CalcMark settings under calcmark:**, that moves them without changing what they mean. The CalcMark web editor's frontmatter panel always writes under `calcmark:`, and the first setting you change there moves any top-level ones too. Setting the same key in both places is an error. A key under `calcmark:` that CalcMark doesn't know gets a warning, since it is usually a typo.
 
 The examples below use the shorter top-level form for brevity; under `calcmark:` each key is indented one level.
 

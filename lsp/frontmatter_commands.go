@@ -7,6 +7,7 @@ import (
 	"regexp"
 	"strings"
 
+	"github.com/CalcMark/go-calcmark/v2/spec/document"
 	"github.com/tliron/glsp"
 	protocol "github.com/tliron/glsp/protocol_3_16"
 	"gopkg.in/yaml.v3"
@@ -390,9 +391,9 @@ func (s *Server) readSourceForURI(uri string) (string, bool) {
 func (s *Server) fmCommand(
 	args *commandArgs,
 	source string,
-	mutate func(root *yaml.Node) error,
+	mutate mutation,
 ) (any, error) {
-	newSource, err := applyFrontmatterMutation(source, mutate)
+	newSource, err := applyCommandMutation(source, mutate)
 	if err != nil {
 		return nil, err
 	}
@@ -400,6 +401,27 @@ func (s *Server) fmCommand(
 		return nil, nil
 	}
 	return buildFullDocumentEdit(args.URI, args.Version, source, newSource), nil
+}
+
+// mutation edits a frontmatter mapping in place.
+type mutation = func(mapping *yaml.Node) error
+
+// applyCommandMutation runs a command's mutation on the CalcMark
+// settings, which live under the one top-level `calcmark:` key. Legacy
+// top-level settings move under it first, so a panel edit leaves the
+// document in the namespaced form; an emptied namespace is dropped.
+func applyCommandMutation(source string, mutate mutation) (string, error) {
+	moved, _ := document.MoveLegacyKeys(source)
+	return applyFrontmatterMutation(moved, func(root *yaml.Node) error {
+		ns := setMappingChild(root, document.NamespaceKey)
+		if err := mutate(ns); err != nil {
+			return err
+		}
+		if len(ns.Content) == 0 {
+			removeChild(root, document.NamespaceKey)
+		}
+		return nil
+	})
 }
 
 // buildFullDocumentEdit constructs a `WorkspaceEdit` that replaces the
