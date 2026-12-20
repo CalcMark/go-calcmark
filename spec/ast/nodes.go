@@ -88,7 +88,7 @@ func (q *QuantityLiteral) GetRange() *Range {
 type UnitConversion struct {
 	Quantity       Node   // The quantity expression to convert
 	TargetUnit     string // The target unit to convert to
-	TargetTimeUnit string // For rate conversions: the target time unit (e.g., "s" in "inch/s")
+	TargetTimeUnit string // For rate conversions: the target denominator unit ("s" in "inch/s", "mL" in "mmol/mL"); named before rates could be per non-time units
 	Range          *Range
 }
 

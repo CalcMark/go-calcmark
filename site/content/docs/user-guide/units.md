@@ -71,6 +71,40 @@ wifi = 2.4 gigahertz in megahertz
 sample = 250 mmol in mol
 ```
 
+### Ratios {#ratios}
+
+A rate does not have to be per unit of time. Write an amount per any unit with `/` or `per`: grams per mole, moles per litre, dollars per kilogram, kilometres per litre.
+
+```calcmark
+molar_mass = 18.015 g/mol
+concentration = 0.5 mol/L
+price = $4 per kg
+seats = 8 people per table
+```
+
+A ratio cancels against its own denominator, converting units where needed. Dividing an amount by a ratio gives the denominator back, and dividing two different kinds of amount gives a ratio:
+
+```calcmark
+water = 18.015 g/mol * 500 mmol
+moles = 36 g / 18.015 g/mol
+molarity = 0.5 mol / 0.25 L
+fuel = 600 km / 15 km/L
+```
+
+Convert either side of a ratio with `in` or `as`:
+
+```calcmark
+strength = 2 mol/L in mmol/mL
+```
+
+After a slash, a word must be a known unit (`g/mol`, `$/kg`), so `total/count` stays a division. After `per`, any word works (`8 people per table`). Where a symbol is both a time unit and another unit, time wins: `kg/m` is per minute. Molarity's `M` is not a unit, because `M` means million (`2M` is 2,000,000); write `mol/L`.
+
+`AVOGADRO` is the number of particles in one mole, exactly 6.02214076e23 per mol:
+
+```calcmark
+molecules = 2 mol * AVOGADRO
+```
+
 ### Speed-Rate Bridge {#speed-rate-bridge}
 
 Speed units like `mph` and `kph` are quantities — they work in arithmetic just like meters or kilograms. But sometimes you want to treat speed as a rate: "if I drive 60 mph for 2 hours, how far do I go?"

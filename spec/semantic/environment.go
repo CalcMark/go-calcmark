@@ -48,6 +48,7 @@ func NewEnvironment() *Environment {
 func (e *Environment) addBuiltinConstants() {
 	e.vars["PI"] = &VarInfo{Type: types.NewNumber(builtinPI), Range: nil}
 	e.vars["E"] = &VarInfo{Type: types.NewNumber(builtinE), Range: nil}
+	e.vars["AVOGADRO"] = &VarInfo{Type: types.AvogadroConstant(), Range: nil}
 }
 
 // Set stores a variable binding with optional range information.

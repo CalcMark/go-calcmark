@@ -279,11 +279,12 @@ $75/hour over 8 hours
 
 #### Rate Conversion with `per`
 
-The `per` keyword in a rate context creates a rate literal:
+The `per` keyword in a rate context creates a rate literal. The unit after `per` can be a time unit or any other unit (see [Ratios](../units/#ratios)):
 
 ```calcmark
 1000 requests per second
 $50 per hour
+18 g per mol
 ```
 
 ### Network Functions {#network-functions}

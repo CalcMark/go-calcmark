@@ -56,11 +56,19 @@ func TestSameTypeMulDivErrors(t *testing.T) {
 			operator: "/",
 			wantErr:  false,
 		},
-		// Quantity / Quantity of different kinds → error
+		// Quantity / standard Quantity of another kind → amount per unit (10 km / 5 kg = 2 km/kg)
 		{
-			name:        "Quantity / Quantity of different kinds errors",
-			left:        qty(10, "km"),
-			right:       qty(5, "kg"),
+			name:     "Quantity / standard Quantity of another kind is a ratio",
+			left:     qty(10, "km"),
+			right:    qty(5, "kg"),
+			operator: "/",
+			wantErr:  false,
+		},
+		// Quantity / custom Quantity of another kind → error
+		{
+			name:        "Quantity / custom Quantity of another kind errors",
+			left:        qty(10, "apples"),
+			right:       qty(5, "oranges"),
 			operator:    "/",
 			wantErr:     true,
 			errContains: "measure different things",

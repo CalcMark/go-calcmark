@@ -232,6 +232,9 @@ func evalBinaryOperation(left, right types.Type, operator string) (types.Type, e
 		if result, applies, err := amountOverTimeRate(left, right); applies {
 			return result, err
 		}
+		if result, applies, err := amountOverRatio(left, right); applies {
+			return result, err
+		}
 	}
 	if rightRate, ok := right.(*types.Rate); ok {
 		if _, leftIsRate := left.(*types.Rate); !leftIsRate {
@@ -355,6 +358,10 @@ func evalBinaryOperation(left, right types.Type, operator string) (types.Type, e
 				}
 				return types.NewCurrency(leftCur.Value.Div(rightNum.Value), leftCur.Symbol), nil
 			}
+		}
+		// Currency / standard Quantity → price per unit: "$12 / 3 kg" = "$4/kg".
+		if rightQty, ok := right.(*types.Quantity); ok && operator == "/" && isStandardUnit(rightQty.Unit) {
+			return quantityPerQuantity(&types.Quantity{Value: leftCur.Value, Unit: leftCur.Symbol}, rightQty)
 		}
 		// Currency / Duration → Rate (divide value by duration magnitude)
 		// e.g., "$1000 / 4 days" = "$250/day"

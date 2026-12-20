@@ -187,32 +187,39 @@ func (interp *Interpreter) evalRateUnitConversion(result types.Type, targetUnit,
 		return nil, fmt.Errorf("cannot convert rate quantity: %w", err)
 	}
 
-	// Normalize the target time unit
-	normalizedTimeUnit := types.NormalizeTimeUnit(targetTimeUnit)
-
-	// If source and target time units differ, we need to scale the amount
-	sourceTimeUnit := rate.PerUnit
-	if sourceTimeUnit != normalizedTimeUnit {
-		// Get seconds per source time unit and target time unit
-		sourceSeconds, err := types.TimeUnitToSeconds(sourceTimeUnit)
-		if err != nil {
-			return nil, fmt.Errorf("invalid source time unit '%s': %w", sourceTimeUnit, err)
-		}
-		targetSeconds, err := types.TimeUnitToSeconds(normalizedTimeUnit)
-		if err != nil {
-			return nil, fmt.Errorf("invalid target time unit '%s': %w", targetTimeUnit, err)
-		}
-
-		// Scale factor: if going from /s to /min, multiply by 60
-		// If going from /min to /s, divide by 60
-		scaleFactor := targetSeconds.Div(sourceSeconds)
-		convertedAmount = &types.Quantity{
-			Value: convertedAmount.Value.Mul(scaleFactor),
-			Unit:  convertedAmount.Unit,
-		}
+	targetPer := types.NewRate(convertedAmount, targetTimeUnit).PerUnit
+	scaled, err := scaleRateDenominator(convertedAmount.Value, rate.PerUnit, targetPer)
+	if err != nil {
+		return nil, err
 	}
+	return types.NewRate(&types.Quantity{Value: scaled, Unit: convertedAmount.Unit}, targetPer), nil
+}
 
-	return types.NewRate(convertedAmount, normalizedTimeUnit), nil
+// scaleRateDenominator re-expresses an amount per sourcePer as an amount
+// per targetPer: 2 per L is 0.002 per mL, 60 per hour is 1 per minute.
+// Both denominators must measure the same thing.
+func scaleRateDenominator(amount decimal.Decimal, sourcePer, targetPer string) (decimal.Decimal, error) {
+	if sourcePer == targetPer {
+		return amount, nil
+	}
+	if types.IsTimeUnit(sourcePer) && types.IsTimeUnit(targetPer) {
+		sourceSeconds, err := types.TimeUnitToSeconds(sourcePer)
+		if err != nil {
+			return decimal.Zero, fmt.Errorf("invalid source time unit '%s': %w", sourcePer, err)
+		}
+		targetSeconds, err := types.TimeUnitToSeconds(targetPer)
+		if err != nil {
+			return decimal.Zero, fmt.Errorf("invalid target time unit '%s': %w", targetPer, err)
+		}
+		// From /s to /min multiplies by 60; from /min to /s divides by 60.
+		return amount.Mul(targetSeconds.Div(sourceSeconds)), nil
+	}
+	// How many source units fit in one target unit: 1 mL = 0.001 L.
+	sourcePerTarget, err := convertWithinCategory(decimal.NewFromInt(1), targetPer, sourcePer)
+	if err != nil {
+		return decimal.Zero, fmt.Errorf("cannot convert a rate per %s to a rate per %s: they measure different things", sourcePer, targetPer)
+	}
+	return amount.Mul(sourcePerTarget), nil
 }
 
 // looksLikeCurrencyCode checks if a string looks like a currency code (3 uppercase ASCII letters).

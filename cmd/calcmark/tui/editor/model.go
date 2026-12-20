@@ -465,8 +465,9 @@ func (m Model) displayFormat(t types.Type) string {
 // builtinConstants contains mathematical constants that should not be pinned.
 // These are always available in the environment and showing them clutters the display.
 var builtinConstants = map[string]bool{
-	"PI": true,
-	"E":  true,
+	"PI":       true,
+	"E":        true,
+	"AVOGADRO": true,
 }
 
 // autoPinVariables pins all user-defined variables in the document.

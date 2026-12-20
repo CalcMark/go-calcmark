@@ -766,6 +766,7 @@ Built-in constants (read-only, case-insensitive):
 |----------|-------|
 | `PI`, `pi` | `3.141592653589793` |
 | `E`, `e` | `2.718281828459045` |
+| `AVOGADRO` | `6.02214076e23 /mol` (particles per mole, exact) |
 
 Constants cannot be assigned. `PI = 3` is an error; use constants in expressions instead:
 
