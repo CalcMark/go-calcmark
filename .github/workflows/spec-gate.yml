@@ -1,0 +1,36 @@
+name: Spec gate
+
+# A pull request that changes the language (syntax, results, frontmatter)
+# must name an issue whose spec the person approved with an /approve
+# comment, on a "Spec: #<issue>" line, or say "No spec needed: <why>" in its
+# body. The rules live in cmd/specgate.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+
+permissions:
+  contents: read
+  issues: read
+
+concurrency:
+  group: spec-gate-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  spec:
+    name: approved spec for language changes
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Check a language change has an approved spec
+        run: go run ./cmd/specgate -base "origin/$BASE_REF" -person dvhthomas
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
