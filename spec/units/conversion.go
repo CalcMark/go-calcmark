@@ -180,6 +180,7 @@ func buildConversionRegistry() map[string]ConversionInfo {
 	addForceConversions(r)
 	addImpulseConversions(r)
 	addPressureConversions(r)
+	addAmountConversions(r)
 	addAccelerationConversions(r)
 	addFrequencyConversions(r)
 	addEnergyConversions(r)
@@ -760,6 +761,31 @@ func addImpulseConversions(r map[string]ConversionInfo) {
 		func(v float64) float64 { return v * lbfToNewton },
 		func(v float64) float64 { return v / lbfToNewton },
 	}, "pound-force-second", "pound-force-seconds")
+}
+
+// addAmountConversions registers amount-of-substance units. Values pass
+// through nanomoles internally so every factor is a whole number: dividing
+// whole numbers keeps results like 500 nmol → 0.5 umol exact, where a 1e-9
+// factor would leave float noise (0.5000000000000001).
+func addAmountConversions(r map[string]ConversionInfo) {
+	cat := "Amount"
+	prefixed := []struct {
+		nanomoles float64 // nanomoles in one of this unit
+		aliases   []string
+	}{
+		{1e9, []string{"mole", "moles", "mol", "mols"}},
+		{1e12, []string{"kilomole", "kilomoles", "kmol"}},
+		{1e6, []string{"millimole", "millimoles", "mmol"}},
+		{1e3, []string{"micromole", "micromoles", "umol", "µmol", "μmol"}},
+		{1, []string{"nanomole", "nanomoles", "nmol"}},
+	}
+	for _, u := range prefixed {
+		factor := u.nanomoles
+		registerUnit(r, ConversionInfo{cat,
+			func(v float64) float64 { return v * factor },
+			func(v float64) float64 { return v / factor },
+		}, u.aliases...)
+	}
 }
 
 func addPressureConversions(r map[string]ConversionInfo) {

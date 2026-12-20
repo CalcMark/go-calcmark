@@ -7,9 +7,10 @@ CalcMark has built-in support for physical units, data sizes, and unit conversio
 
 ### Supported Units {#units}
 
-CalcMark supports units across 14 categories:
+CalcMark supports units across 15 categories:
 
 - **Acceleration**: standard-gravity, m/s^2, cm/s^2, ft/s^2
+- **Amount**: mol, kmol, mmol, umol (also `µmol`), nmol
 - **Area**: cm², m², km², ha, in², ft², yd², mi², acre (also `sqft`, `sq ft`, `ft2`, `sqm`)
 - **DataSize**: bit, byte, KB, MB, GB, TB, PB (decimal), KiB, MiB, GiB, TiB (binary), and Kb, Mb, Gb, Tb (bits)
 - **Energy**: J, kJ, cal, kcal, kWh
@@ -66,6 +67,8 @@ file_size_mb = file_size in MB
 thrust = 10 newtons in pound-force
 
 wifi = 2.4 gigahertz in megahertz
+
+sample = 250 mmol in mol
 ```
 
 ### Speed-Rate Bridge {#speed-rate-bridge}

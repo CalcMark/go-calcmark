@@ -511,6 +511,12 @@ var unitExamples = map[string]string{
 	"kilogram-force": "1 kilogram-force in newtons",
 	"pound-force":    "5 pound-force in newtons",
 	"poundal":        "10 poundals in newtons",
+	// Amount of substance
+	"mole":      "250 mmol in mol",
+	"kilomole":  "1.5 kmol in mol",
+	"millimole": "2 mol in mmol",
+	"micromole": "1500 umol in mmol",
+	"nanomole":  "500 nmol in umol",
 	// Frequency
 	"hertz":     "440 hertz",
 	"kilohertz": "100 kilohertz in megahertz",
