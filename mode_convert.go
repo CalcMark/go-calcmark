@@ -199,7 +199,9 @@ func renderEntries(entries []fromEntry) (string, []int) {
 // freeformLineKinds parses source as a freeform document and returns how it
 // reads each line (indexed like strings.Split(source, "\n")).
 func freeformLineKinds(source string) ([]lineKind, error) {
-	doc, err := document.NewDocument(source)
+	// Force freeform: source may still carry calcmark.mode: embedded, which
+	// SetMode only removes after the last pass.
+	doc, err := document.NewDocumentInMode(source, document.ModeFreeform)
 	if err != nil {
 		return nil, err
 	}
