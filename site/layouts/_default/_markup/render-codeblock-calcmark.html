@@ -14,7 +14,7 @@
 {{- $hash := sha256 $normalized -}}
 
 {{- /* Look up pre-computed results */ -}}
-{{- $results := index .Page.Site.Data.cm_results $hash -}}
+{{- $results := index hugo.Data.cm_results $hash -}}
 
 <div class="cm-codeblock" data-hash="{{ $hash }}">
 {{- /* Render the source code with Hugo syntax highlighting */ -}}
