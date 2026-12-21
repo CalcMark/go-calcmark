@@ -7,4 +7,14 @@
 .calcmark-result .calcmark-value::before { content: "→ "; opacity: 0.6; }
 .calcmark-error { color: #b42318; white-space: normal; }
 .calcmark-blank td { height: 0.8em; }
+/* A narrow column (a phone) puts each result under its line, so no one
+   has to scroll sideways to find it. */
+.calcmark-fence { container-type: inline-size; }
+@container (max-width: 32rem) {
+  .calcmark-lines, .calcmark-lines tbody, .calcmark-line, .calcmark-lines td { display: block; }
+  .calcmark-line { padding: 0.2em 0; }
+  .calcmark-lines td { border: 0; }
+  .calcmark-source code { white-space: pre-wrap; overflow-wrap: anywhere; }
+  .calcmark-lines td.calcmark-result { padding-left: 1.6em; white-space: normal; }
+}
 </style>

@@ -65,7 +65,11 @@ Examples:
 		if err := validateJSONOutputPath(fencesOutput); err != nil {
 			return fmt.Errorf("invalid output file: %w", err)
 		}
-		return os.WriteFile(filepath.Clean(fencesOutput), data, 0o644)
+		path := filepath.Clean(fencesOutput)
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			return err
+		}
+		return os.WriteFile(path, data, 0o644)
 	},
 }
 

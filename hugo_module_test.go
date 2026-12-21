@@ -76,6 +76,14 @@ func TestHugoModule_ShowsResultsBesideFences(t *testing.T) {
 	if n := strings.Count(page, "<style>"); n != 1 {
 		t.Errorf("want the module's style once, got %d", n)
 	}
+	// On a narrow column (a phone), each result moves under its line
+	// instead of off the right edge, where a reader would have to scroll
+	// sideways to find it.
+	for _, want := range []string{"container-type: inline-size", "@container"} {
+		if !strings.Contains(page, want) {
+			t.Errorf("module style is missing %q, so results run off narrow screens", want)
+		}
+	}
 	stale := readFile(t, filepath.Join(site, "public", "posts", "stale", "index.html"))
 	if strings.Contains(stale, "1,500") || !strings.Contains(stale, "calcmark-no-results") {
 		t.Errorf("stale data must not show; got:\n%s", stale)

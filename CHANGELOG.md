@@ -10,6 +10,13 @@ track every release going forward.
 
 ## [Unreleased]
 
+### Fixed
+
+- **Hugo module on phones.** On a narrow column each result now sits under
+  its line instead of off the right edge of the page.
+- **`cm fences -o` makes its directory.** `-o data/calcmark.json` works on a
+  Hugo site that has no `data` directory yet.
+
 ### Added
 
 - **Dates the way people write them** (#224). `Jan 3, 2027` and
