@@ -44,6 +44,9 @@ menus:
     - name: Docs
       url: /docs/
       weight: 10
+    - name: Plugins
+      url: /docs/plugins/
+      weight: 20
     - name: Larky
       url: /larky/
       weight: 25
@@ -52,6 +55,9 @@ menus:
       weight: 30
       params:
         external: true
+    - name: Report a Bug
+      url: /docs/report-a-bug/
+      weight: 35
 
   docs:
     # ── Guides ──
@@ -102,3 +108,31 @@ menus:
     - name: Configuration
       url: /docs/configuration/
       weight: 43
+    - name: Custom HTML Templates
+      url: /docs/custom-templates/
+      weight: 44
+
+    # ── Plugins ──
+    - name: Plugins
+      params: { section: true }
+      weight: 50
+    - name: Install a Plugin
+      url: /docs/plugins/
+      weight: 51
+    - name: IDE & Editor Setup
+      url: /docs/ide-setup/
+      weight: 52
+    - name: Hugo Sites
+      url: /docs/hugo/
+      weight: 53
+
+    # ── Help ──
+    - name: Help
+      params: { section: true }
+      weight: 60
+    - name: Report a Bug
+      url: /docs/report-a-bug/
+      weight: 61
+    - name: Contributing
+      url: /docs/contributing/
+      weight: 62

@@ -16,18 +16,19 @@ CalcMark works inside other tools as well as in [calcmark.app](https://calcmark.
 
 [Obsidian](https://obsidian.md) is a free note-taking app that keeps notes as Markdown files in a folder on your computer. Obsidian calls that folder a *vault*. The CalcMark plugin calculates every ` ```cm ` fence in a note and shows each line's result beside it. Nothing is written into the note itself.
 
-<img src="/images/obsidian-results.png" alt="An Obsidian note with two cm fences and each line's result beside it" width="700">
+<img src="/images/obsidian/8-results.png" alt="An Obsidian note with two cm fences and each line's result beside it" width="700">
 
-The plugin isn't in Obsidian's community plugin directory yet, so you install it by hand. It takes about five minutes and you only do it once per vault. You don't need Homebrew, the `cm` tool, or anything else.
+The plugin isn't in Obsidian's community plugin directory yet, so you install it by hand. It takes about five minutes, and you only do it once per vault. You don't need Homebrew, the `cm` tool, or anything else. A red ring in each screenshot marks what to click.
 
-These steps were checked with Obsidian 1.15 on the desktop. The plugin hasn't been tested on Obsidian's phone apps.
+These steps and screenshots come from Obsidian 1.15 on the desktop. The plugin hasn't been tested on Obsidian's phone apps.
 
 ### 1. Install Obsidian and make a vault
 
-1. Download Obsidian from [obsidian.md/download](https://obsidian.md/download) and install it.
-2. Open Obsidian. Click **Create new vault**, give it a name, choose where to keep it, and click **Create**.
+Download Obsidian from [obsidian.md/download](https://obsidian.md/download) and install it. Open it, click **Create** beside **Create new vault**, give the vault a name, choose where to keep it, and click **Create** again.
 
-If you already use Obsidian, open the vault you want CalcMark in.
+<img src="/images/obsidian/1-create-vault.png" alt="Obsidian's first screen, with the Create button beside Create new vault ringed" width="700">
+
+If you already use Obsidian, open the vault you want CalcMark in instead.
 
 ### 2. Download the plugin
 
@@ -35,33 +36,39 @@ Download **[calcmark-obsidian.zip](https://github.com/CalcMark/go-calcmark/relea
 
 Unzip it. You get a folder named `calcmark` with three files in it: `main.js`, `manifest.json` and `styles.css`.
 
-### 3. Allow community plugins
+### 3. Open Settings
 
-Obsidian starts in *Restricted mode*, which blocks every plugin that isn't part of Obsidian.
+Click the gear icon at the bottom of the left sidebar. Settings opens in a window of its own.
 
-1. Click the gear icon at the bottom of the left sidebar to open **Settings**.
-2. Choose **Community plugins** in the list on the left.
-3. Click **Exit Restricted mode**.
+<img src="/images/obsidian/2-settings-gear.png" alt="The Obsidian window with the settings gear at the bottom of the left sidebar ringed" width="700">
 
-### 4. Put the plugin in the vault's plugins folder
+### 4. Allow community plugins
 
-1. Still in **Community plugins**, find **Installed plugins**. Click the folder icon beside it (**Open plugins folder**). Your file manager opens the vault's plugins folder, `<your vault>/.obsidian/plugins/`.
-2. Move the `calcmark` folder from step 2 into it. You should end up with `<your vault>/.obsidian/plugins/calcmark/main.js`.
+Obsidian starts in *Restricted mode*, which blocks every plugin that isn't part of Obsidian. Choose **Community plugins** in the list on the left, then click **Exit Restricted mode**.
+
+<img src="/images/obsidian/3-restricted-mode.png" alt="Settings, Community plugins, with Exit Restricted mode ringed" width="700">
+
+### 5. Put the plugin in the vault's plugins folder
+
+Under **Installed plugins**, click the folder icon (**Open plugins folder**). Your file manager opens the vault's plugins folder, `<your vault>/.obsidian/plugins/`. Move the `calcmark` folder from step 2 into it, so that you have `<your vault>/.obsidian/plugins/calcmark/main.js`.
+
+<img src="/images/obsidian/4-open-plugins-folder.png" alt="Installed plugins, still empty, with the Open plugins folder icon ringed" width="700">
 
 The `.obsidian` folder is hidden. If you'd rather find it yourself, show hidden files first: press <kbd>Cmd</kbd>+<kbd>Shift</kbd>+<kbd>.</kbd> in the Finder on a Mac, or choose **View → Show → Hidden items** in File Explorer on Windows.
 
-### 5. Turn CalcMark on
+### 6. Turn CalcMark on
 
-1. Back in **Community plugins**, click the circular arrow beside **Installed plugins** (**Reload plugins**). **CalcMark** appears in the list.
-2. Turn on the switch beside **CalcMark**.
+Back in Settings, click the circular arrow beside **Installed plugins** (**Reload plugins**). **CalcMark** appears in the list. Turn on the switch beside it.
 
-<img src="/images/obsidian-community-plugins.png" alt="Obsidian's Community plugins settings with CalcMark listed under Installed plugins and turned on" width="700">
+<img src="/images/obsidian/5-reload-and-turn-on.png" alt="CalcMark listed under Installed plugins, with Reload plugins and its switch ringed" width="700">
 
-You don't need to restart Obsidian.
+The switch turns purple when the plugin is on. You don't need to restart Obsidian, and you can close the Settings window.
 
-### 6. Try it
+<img src="/images/obsidian/6-turned-on.png" alt="CalcMark under Installed plugins with its switch on" width="700">
 
-Make a new note and paste this into it:
+### 7. Try it
+
+Make a new note (<kbd>Ctrl</kbd>+<kbd>N</kbd>, or <kbd>Cmd</kbd>+<kbd>N</kbd> on a Mac) and paste this into it:
 
 ````markdown
 What a work lunch costs over a month.
@@ -79,7 +86,11 @@ month = lunch * 3 * 4
 ```
 ````
 
-Switch to Reading view (the book icon at the top right of the note) and you see `$13.00` beside `lunch` and `$156.00` beside `month`. The second fence can use `lunch` because every fence sees the names defined in the fences above it. Results also show in Live Preview whenever the cursor isn't inside the fence.
+While the cursor is in a fence you see its text. Results show beside every fence the cursor isn't in. To see them all, switch to Reading view with the book icon at the top right of the note.
+
+<img src="/images/obsidian/7-switch-to-reading-view.png" alt="The note being edited, with the Reading view book icon ringed" width="700">
+
+In Reading view, `lunch` shows `$13.00` and `month` shows `$156.00`. The second fence can use `lunch` because every fence sees the names defined in the fences above it. The pencil icon in the same place takes you back to editing.
 
 The same calculation as one CalcMark document:
 
@@ -90,7 +101,27 @@ lunch = sandwich + coffee
 month = lunch * 3 * 4
 ```
 
-While you type inside a fence, the plugin suggests names, functions and units, shows a function's arguments, and puts a wavy underline under anything it can't calculate. Hover over the underline to see why. For a note's settings, such as values shared by every fence or exchange rates, click the calculator icon at the top right of the note. [IDE & Editor Setup](/docs/ide-setup/#obsidian) lists everything the plugin does.
+### Help while you type
+
+Inside a fence, CalcMark suggests names you've defined above, with their values, and functions and units as you type. Press <kbd>Enter</kbd> to take the one that's highlighted.
+
+<img src="/images/obsidian/9-autocomplete.png" alt="Typing lun in a fence, with lunch $13.00 suggested" width="700">
+
+Anything CalcMark can't calculate gets a wavy red underline. Point at it to see why.
+
+<img src="/images/obsidian/10-error.png" alt="An underlined name, chips, with the message undefined variable chips" width="700">
+
+### The note's CalcMark settings
+
+Values that every fence can use, exchange rates and unit settings live in the note's frontmatter, under `calcmark:`. To edit them without typing YAML, click the calculator icon at the top right of the note.
+
+<img src="/images/obsidian/11-settings-button.png" alt="The calculator icon at the top right of the note ringed" width="700">
+
+The form shows how CalcMark reads each value as you type, and flags one it can't read. Click **Save** to write them into the note. Use a value in a fence as `@globals.name`, such as `@globals.days_a_week`.
+
+<img src="/images/obsidian/12-settings-form.png" alt="The CalcMark settings form with a value named days_a_week set to 3, which reads as 3" width="700">
+
+[IDE & Editor Setup](/docs/ide-setup/#obsidian) lists everything the plugin does.
 
 ### Updating
 
@@ -101,6 +132,7 @@ Download the zip again, replace the `calcmark` folder in `<your vault>/.obsidian
 - The fence must be closed, and its first line must be exactly ` ```cm ` or ` ```calcmark `. Any other fence, such as ` ```python `, stays ordinary code.
 - Check that the switch beside **CalcMark** in **Settings → Community plugins** is on.
 - A line CalcMark can't calculate shows its error in red where the result would be.
+- Still stuck? [Report a bug](/docs/report-a-bug/).
 
 ## Hugo {#hugo}
 

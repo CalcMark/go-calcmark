@@ -1,8 +1,9 @@
-import { StateEffect, StateField, type Extension, type Text } from '@codemirror/state';
+import { Prec, StateEffect, StateField, type Extension, type Text } from '@codemirror/state';
 import { Decoration, EditorView, ViewPlugin, hoverTooltip, showTooltip, type DecorationSet, type Tooltip, type ViewUpdate } from '@codemirror/view';
 import { editorInfoField } from 'obsidian';
 import { calcLines } from './calc-lines';
 import { noteUri, type Diagnostic, type LanguageClient, type Position } from './language-client';
+import { typesPlainly } from './typing';
 
 /** Diagnostics for the note in a view, from the language server. */
 export const setDiagnostics = StateEffect.define<Diagnostic[]>();
@@ -143,5 +144,15 @@ export function editorHelp(client: () => LanguageClient | null, renderMarkdown: 
 		}
 	);
 
-	return [squiggles, signatureTooltip, hover, signatures];
+	// In a cm fence * is multiplication: insert it as typed, before
+	// Obsidian's Markdown pairing turns "2 * 3" into "2 * 3*".
+	const plainTyping = Prec.highest(
+		EditorView.inputHandler.of((view, from, to, text) => {
+			if (!typesPlainly(view.state.doc.toString(), view.state.doc.lineAt(from).number - 1, text)) return false;
+			view.dispatch({ changes: { from, to, insert: text }, selection: { anchor: from + text.length }, userEvent: 'input.type' });
+			return true;
+		})
+	);
+
+	return [squiggles, signatureTooltip, hover, signatures, plainTyping];
 }

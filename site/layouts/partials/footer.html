@@ -2,6 +2,10 @@
   <div class="container footer-inner">
     {{- $lark := resources.Get "images/lark.svg" | fingerprint -}}
     <span><img src="{{ $lark.RelPermalink }}" alt="" class="footer-lark" aria-hidden="true">CalcMark {{ with .Site.Params.version }}{{ . }}{{ end }} &mdash; MIT License</span>
-    <a href="{{ .Site.Params.githubURL }}">GitHub</a>
+    <span class="footer-links">
+      <a href="{{ "/docs/report-a-bug/" | relURL }}">Report a bug</a>
+      <a href="{{ .Site.Params.githubURL }}/issues/new/choose">Suggest a feature</a>
+      <a href="{{ .Site.Params.githubURL }}">GitHub</a>
+    </span>
   </div>
 </footer>

@@ -1,0 +1,19 @@
+name: Suggest a feature
+description: A calculation CalcMark can't do yet, or something that would make it easier to use.
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: goal
+    attributes:
+      label: What are you trying to do?
+      description: The calculation or task, in your own words.
+    validations:
+      required: true
+  - type: textarea
+    id: example
+    attributes:
+      label: What would you like to type, and what should it show?
+      placeholder: |
+        trip = 3 days in hours
+        should show 72 hours
+      render: markdown

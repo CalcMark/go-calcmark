@@ -11,7 +11,8 @@
 		"test": "npm run build:wasm && vitest run",
 		"typecheck": "tsc --noEmit",
 		"test:obsidian": "node scripts/package.mjs v0.0.0-e2e && node --test --test-concurrency=1 --test-timeout=180000 e2e/install.e2e.mjs e2e/plugin.e2e.mjs",
-		"package": "node scripts/package.mjs"
+		"package": "node scripts/package.mjs",
+		"docs:screenshots": "node scripts/package.mjs v0.0.0-docs && node e2e/doc-screenshots.mjs"
 	},
 	"devDependencies": {
 		"@codemirror/state": "^6.7.6",

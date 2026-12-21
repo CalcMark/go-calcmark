@@ -694,6 +694,12 @@ h6:hover .heading-anchor {
   color: var(--color-text-muted);
 }
 
+.footer-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+}
+
 .footer-lark {
   height: 1.1em;
   width: auto;

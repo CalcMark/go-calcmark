@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 
+	"gopkg.in/yaml.v3"
+
 	"github.com/CalcMark/go-calcmark/v2/format"
 	"github.com/CalcMark/go-calcmark/v2/format/display"
 	implDoc "github.com/CalcMark/go-calcmark/v2/impl/document"
@@ -132,5 +134,42 @@ func TestLLMsTxtListsEveryPage(t *testing.T) {
 	}
 	if !strings.Contains(llms, "https://calcmark.org/llms-full.txt") {
 		t.Error("llms.txt must point at llms-full.txt")
+	}
+}
+
+// Every top-level docs page is reachable from the docs sidebar, which lists
+// only what hugo.yaml's docs menu names. A page left out is live but nobody
+// finds it (docs/plugins.md shipped that way).
+func TestEveryDocsPageIsInTheSidebar(t *testing.T) {
+	data, err := os.ReadFile(filepath.Join("..", "..", "site", "hugo.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var config struct {
+		Menus struct {
+			Docs []struct {
+				URL string `yaml:"url"`
+			} `yaml:"docs"`
+		} `yaml:"menus"`
+	}
+	if err := yaml.Unmarshal(data, &config); err != nil {
+		t.Fatal(err)
+	}
+	inMenu := map[string]bool{}
+	for _, item := range config.Menus.Docs {
+		inMenu[item.URL] = true
+	}
+	pages, err := filepath.Glob(filepath.Join("..", "..", "site", "content", "docs", "*.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, page := range pages {
+		name := strings.TrimSuffix(filepath.Base(page), ".md")
+		if name == "_index" {
+			continue
+		}
+		if url := "/docs/" + name + "/"; !inMenu[url] {
+			t.Errorf("%s is not in the docs menu in site/hugo.yaml (want url: %s)", filepath.Base(page), url)
+		}
 	}
 }

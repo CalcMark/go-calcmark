@@ -42,7 +42,7 @@ let obsidian;
 let vault;
 
 before(async () => {
-	vault = makeVault({ 'Trip.md': TRIP, 'Scratch.md': EMPTY_FENCE, 'Errors.md': EMPTY_FENCE });
+	vault = makeVault({ 'Trip.md': TRIP, 'Scratch.md': EMPTY_FENCE, 'Errors.md': EMPTY_FENCE, 'Times.md': EMPTY_FENCE + '\nplain\n' });
 	obsidian = await launch(vault);
 	screenshotFailures(obsidian.page);
 });
@@ -169,4 +169,22 @@ test('The settings form saves values under calcmark: and keeps other frontmatter
 	assert.match(frontmatter, /tags:\n\s+- travel/);
 	// The body is untouched.
 	assert.ok(saved.includes('mpg = 40 miles/gallon') || saved.includes('mpg = 32 miles/gallon'));
+});
+
+// Obsidian pairs * as Markdown emphasis, even inside a code fence: typing
+// "2 * 3" gives "2 * 3*". In a cm fence * is multiplication.
+test('Typing * in a fence inserts one *, and prose still pairs it', async () => {
+	const { page } = obsidian;
+	await openNote(page, 'Times.md', 'live');
+	await sleep(1000);
+	await caretAfter(page, 'lunch = $12');
+	await page.keyboard.press('Enter');
+	await page.keyboard.type('x = 2 * 3', { delay: 40 });
+	await caretAfter(page, 'plain');
+	await page.keyboard.press('Enter');
+	await page.keyboard.type('*', { delay: 40 });
+	const lines = await page.evaluate(() => window.app.workspace.activeEditor.editor.getValue().split('\n'));
+	assert.ok(lines.includes('x = 2 * 3'), `fence lines were ${JSON.stringify(lines)}`);
+	// Outside the fence Obsidian's own pairing is untouched.
+	assert.ok(lines.includes('**'), `prose lines were ${JSON.stringify(lines)}`);
 });
