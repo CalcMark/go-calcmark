@@ -1,5 +1,11 @@
 package document
 
+import (
+	"strings"
+
+	"github.com/CalcMark/go-calcmark/v2/spec/units"
+)
+
 // FrontmatterKeyType describes the value shape a registered CalcMark
 // frontmatter key accepts. It exists so tooling (LSP completion, hover,
 // semantic diagnostics) can describe and validate keys uniformly without
@@ -66,6 +72,56 @@ type RegisteredKey struct {
 	// tools and passes through in Frontmatter.Extra. Keys without the flag
 	// are also read at the top level, the legacy form.
 	NamespacedOnly bool
+
+	// Fields lists the sub-keys of a key that takes a map, in the order
+	// tooling should offer them. Empty when the sub-keys are the author's
+	// own names (`globals`, `exchange`) or there are none.
+	Fields []RegisteredField
+}
+
+// RegisteredField describes one sub-key of a RegisteredKey, such as
+// `volume` under `measurement`. The key's parser enforces it; this is what
+// tooling shows.
+type RegisteredField struct {
+	Name string
+	Doc  string
+	// Options lists the accepted values, preferred first. Empty when any
+	// value of the right type is accepted.
+	Options []FieldOption
+	// List is true when the value is a YAML list of Options.
+	List bool
+}
+
+// FieldOption is one accepted value of a RegisteredField and what it means.
+type FieldOption struct {
+	Value string
+	Doc   string
+}
+
+// LookupField returns the sub-key of k with the given name, if any.
+// Comparison is case-sensitive. Runs in O(|Fields|).
+func (k RegisteredKey) LookupField(name string) (RegisteredField, bool) {
+	for _, f := range k.Fields {
+		if f.Name == name {
+			return f, true
+		}
+	}
+	return RegisteredField{}, false
+}
+
+// unitCategoriesField describes the `unit_categories` list that `scale` and
+// `convert_to` share.
+func unitCategoriesField() RegisteredField {
+	options := []FieldOption{{Value: "All", Doc: "every unit category"}}
+	for _, category := range units.Categories() {
+		options = append(options, FieldOption{Value: category, Doc: "only " + strings.ToLower(category) + " units"})
+	}
+	return RegisteredField{
+		Name:    "unit_categories",
+		Doc:     "The unit categories this applies to, as a list. Leave it out to apply to every category.",
+		Options: options,
+		List:    true,
+	}
 }
 
 // Registry lists every CalcMark-grammar frontmatter key recognized by
@@ -91,17 +147,67 @@ var Registry = []RegisteredKey{
 		Name: "scale",
 		Type: FrontmatterKeyStruct,
 		Doc:  "Document-level scale transform. Either a positive number (factor only) or a map with 'factor' and optional 'unit_categories' to restrict which categories scale.",
+		Fields: []RegisteredField{
+			{Name: "factor", Doc: "The positive number every matching quantity is multiplied by."},
+			unitCategoriesField(),
+		},
 	},
 	{
 		Name:       "convert_to",
 		Type:       FrontmatterKeyEnumString,
 		Doc:        "Document-level unit system conversion. Either the string 'si' or 'imperial', or a map with 'system' and optional 'unit_categories' to restrict which categories convert.",
 		EnumValues: []string{"si", "imperial"},
+		Fields: []RegisteredField{
+			{
+				Name: "system",
+				Doc:  "The unit system results are converted to.",
+				Options: []FieldOption{
+					{Value: "si", Doc: "metric units"},
+					{Value: "imperial", Doc: "US customary units"},
+				},
+			},
+			unitCategoriesField(),
+		},
 	},
 	{
 		Name: "measurement",
 		Type: FrontmatterKeyStruct,
 		Doc:  "Disambiguates ambiguous unit names. Map with axis keys 'volume' (us|imperial), 'mass' (standard|troy), 'ton' (short|long|metric), and optional 'strict' boolean controlling formatter annotation.",
+		Fields: []RegisteredField{
+			{
+				Name: "volume",
+				Doc:  "What gallon, quart, pint, cup and fl oz mean.",
+				Options: []FieldOption{
+					{Value: "us", Doc: "US customary (default): 1 gallon = 3.79 l"},
+					{Value: "imperial", Doc: "Imperial (UK): 1 gallon = 4.55 l"},
+				},
+			},
+			{
+				Name: "mass",
+				Doc:  "What ounce and pound mean.",
+				Options: []FieldOption{
+					{Value: "standard", Doc: "everyday weight (default): 1 oz = 28.35 g"},
+					{Value: "troy", Doc: "precious metals: 1 troy oz = 31.10 g"},
+				},
+			},
+			{
+				Name: "ton",
+				Doc:  "What ton means.",
+				Options: []FieldOption{
+					{Value: "short", Doc: "US (default): 2,000 lb"},
+					{Value: "long", Doc: "Imperial (UK): 2,240 lb"},
+					{Value: "metric", Doc: "metric tonne: 1,000 kg"},
+				},
+			},
+			{
+				Name: "strict",
+				Doc:  "Whether results name the convention behind an ambiguous unit.",
+				Options: []FieldOption{
+					{Value: "true", Doc: "name the convention (default): 2 oz shows as 2 us oz"},
+					{Value: "false", Doc: "show units as typed: 2 oz stays 2 oz"},
+				},
+			},
+		},
 	},
 	{
 		Name: "fiscal_year_starts",
