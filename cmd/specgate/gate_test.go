@@ -48,6 +48,8 @@ func TestVerdict(t *testing.T) {
 		{"approved, then sent back", language, "Spec: #42", []comment{approve, revise}, false},
 		{"sent back, then approved", language, "Spec: #42", []comment{revise, approve}, true},
 		{"approval by someone other than the person", language, "Spec: #42", []comment{otherApprove}, false},
+		{"approve on its own line after a note", language, "Spec: #42", []comment{{Author: "dvhthomas", Body: "This is a locale question as well.\n\n/approve"}}, true},
+		{"revise on its own line after a note", language, "Spec: #42", []comment{approve, {Author: "dvhthomas", Body: "Close.\n/revise the examples are vague"}}, false},
 		{"approve quoted mid-comment does not count", language, "Spec: #42", []comment{{Author: "dvhthomas", Body: "I will /approve later"}}, false},
 		{"opt-out with a reason", language, "No spec needed: internal rename, results unchanged.", nil, true},
 		{"opt-out without a reason", language, "No spec needed:", nil, false},
