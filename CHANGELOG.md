@@ -12,6 +12,18 @@ track every release going forward.
 
 ### Added
 
+- **Dates the way people write them** (#224). `Jan 3, 2027` and
+  `January 3, 2027` take a comma before the year, and a leading weekday
+  (`Sun, Jan 3, 2027`, the form CalcMark prints) is accepted and checked:
+  `Mon, Jan 3, 2027` is an error that says "Jan 3, 2027 is a Sunday, not a
+  Monday". Works in calc lines and in frontmatter globals.
+
+- **A frontmatter global CalcMark can't read is flagged on its own line**
+  (#224). `semantic.CheckFrontmatter` checks every `globals` value, and the
+  message says what to type: `start_date: CalcMark can't read "3rd of Jan"
+  as a value. A date looks like Jan 3, 2027.` `Frontmatter.KeyRanges` has a
+  `globals.<name>` entry per global.
+
 - **TUI closes a fence you open.** Pressing Enter at the end of a
   ```` ```cm ```` or ```` ```calcmark ```` line with no closing ```` ``` ````
   adds an empty line and the closer, with the cursor inside. One undo
@@ -125,6 +137,9 @@ track every release going forward.
     €400` (Symbol/Code both populated from `NewCurrency`).
 
 ### Changed
+
+- **ISO dates are dates (breaking).** `2027-01-03` was the subtraction
+  2,023; it is now Sun, Jan 3, 2027. Write `2027 - 1 - 3` to subtract.
 
 - **Frontmatter commands write under `calcmark:`.** The LSP's
   `calcmark.frontmatter.*` commands (the web editor's frontmatter panel)
