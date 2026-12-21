@@ -1,6 +1,6 @@
 {{- $category := .Get "category" -}}
 {{- $subcategory := .Get "subcategory" -}}
-{{- $features := index .Site.Data.features $category -}}
+{{- $features := index hugo.Data.features $category -}}
 {{- if $features -}}
 <div class="feature-table">
 {{- range $features }}

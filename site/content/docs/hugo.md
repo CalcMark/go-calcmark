@@ -20,7 +20,7 @@ The `hugo-calcmark` module renders each cm fence as its lines with their results
 path = "github.com/CalcMark/go-calcmark/integrations/hugo-calcmark"
 ```
 
-Your site must be a Hugo module itself (`hugo mod init <your-site>`). Hugo 0.146 or later is needed.
+Your site must be a Hugo module itself (`hugo mod init <your-site>`). Hugo 0.156 or later is needed.
 
 **2. Write the results before each build:**
 

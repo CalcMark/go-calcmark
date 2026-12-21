@@ -2,7 +2,7 @@
 {{- $found := "" -}}
 {{- $path := "" -}}
 {{- with .Page.File }}{{ $path = .Path }}{{ end -}}
-{{- with index site.Data "calcmark" -}}
+{{- with index hugo.Data "calcmark" -}}
   {{- with index . $path -}}
     {{- with index . (string $.Ordinal) -}}
       {{- $sources := slice -}}
