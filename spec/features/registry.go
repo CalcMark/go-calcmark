@@ -627,6 +627,22 @@ func getUnits() []Feature {
 func getDateFeatures() []Feature {
 	return []Feature{
 		{
+			Name:        "date literal",
+			Category:    CategoryDate,
+			Syntax:      "Jan 3, 2027",
+			Description: "A date with a month name; the comma and a leading weekday (Sun, Jan 3, 2027) are optional, and the weekday is checked",
+			Aliases:     nil,
+			Example:     "Sun, Jan 3, 2027 + 2 weeks",
+		},
+		{
+			Name:        "ISO date",
+			Category:    CategoryDate,
+			Syntax:      "2027-01-03",
+			Description: "An ISO 8601 date (YYYY-MM-DD); spaced 2027 - 1 - 3 is still subtraction",
+			Aliases:     nil,
+			Example:     "2027-01-03 + 30 days",
+		},
+		{
 			Name:        "today",
 			Category:    CategoryDate,
 			Syntax:      "today",

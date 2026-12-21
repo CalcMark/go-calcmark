@@ -645,6 +645,10 @@ func (p *RecursiveDescentParser) parsePrimaryNode() (ast.Node, error) {
 		if len(parts) >= 4 {
 			hasExplicitDay = parts[3] == "1"
 		}
+		weekday := ""
+		if len(parts) >= 5 {
+			weekday = parts[4]
+		}
 
 		// Bare month name (no day, no year): semantically a Period
 		// (the whole month). Emit RelativeDateLiteral so it flows
@@ -662,6 +666,7 @@ func (p *RecursiveDescentParser) parsePrimaryNode() (ast.Node, error) {
 			Day:            parts[1],
 			Year:           year,
 			HasExplicitDay: hasExplicitDay,
+			Weekday:        weekday,
 			SourceText:     string(tok.OriginalText),
 		}, nil
 	}
@@ -999,12 +1004,17 @@ func (p *RecursiveDescentParser) parseFromTarget() (ast.Node, error) {
 		if len(parts) >= 4 {
 			hasExplicitDay = parts[3] == "1"
 		}
+		weekday := ""
+		if len(parts) >= 5 {
+			weekday = parts[4]
+		}
 
 		return &ast.DateLiteral{
 			Month:          parts[0],
 			Day:            parts[1],
 			Year:           year,
 			HasExplicitDay: hasExplicitDay,
+			Weekday:        weekday,
 			SourceText:     string(tok.OriginalText),
 		}, nil
 	}

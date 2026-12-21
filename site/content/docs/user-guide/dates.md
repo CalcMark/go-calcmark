@@ -19,6 +19,17 @@ independence_day = Jul 4
 
 When the year is omitted, CalcMark uses the current year. Month names are case-insensitive and accept standard abbreviations (`Jan`, `Feb`, `Mar`, `Apr`, `Jun`, `Jul`, `Aug`, `Sep`, `Sept`, `Oct`, `Nov`, `Dec`).
 
+A comma before the year is fine, and so is a weekday in front, so a date CalcMark prints can be typed straight back in. An ISO date (`YYYY-MM-DD`) is a date too:
+
+```calcmark
+kickoff = Jan 3, 2027
+launch = January 15, 2027
+printed = Sun, Jan 3, 2027
+iso = 2027-01-03
+```
+
+A weekday is checked against the date: `Mon, Jan 3, 2027` is an error that says "Jan 3, 2027 is a Sunday, not a Monday". To subtract, put spaces around the minus signs: `2027 - 1 - 3` is the number 2,023.
+
 **2. Date keywords** produce dates relative to today:
 
 ```calcmark
@@ -47,6 +58,7 @@ These common patterns do **not** create dates in CalcMark:
 | Expression | What CalcMark sees | Why |
 |---|---|---|
 | `2019` | The number 2,019 | Bare numbers are never dates |
+| `3 Jan 2027`, `01/03/2027` | Not a date | Day-first and slash dates mean different days in different countries; write `Jan 3, 2027` or `2027-01-03` |
 | `Apr 1 2019 12:30PM` | Plain text (markdown) | Date + time in a single literal is not supported |
 | `10:30 AM` | Plain text (markdown) | Standalone time literals are not recognized as calculations |
 

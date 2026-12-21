@@ -887,6 +887,15 @@ func (l *Lexer) Tokenize() ([]Token, error) {
 			continue
 		}
 
+		// ISO 8601 date (2027-01-03) before plain numbers, so it is a date
+		// rather than a subtraction.
+		if unicode.IsDigit(char) {
+			if tok, ok := l.tryReadISODate(); ok {
+				tokens = append(tokens, tok)
+				continue
+			}
+		}
+
 		// Number, including a leading-dot decimal (.5 is equivalent to 0.5).
 		// readNumber() handles the empty integer part, decimal reading,
 		// unit attachment, multipliers, percentages, and scientific notation.
@@ -912,6 +921,13 @@ func (l *Lexer) Tokenize() ([]Token, error) {
 
 		// Identifier or date/duration keywords (check before operators)
 		if l.isIdentifierChar(char, true) {
+			// A weekday before a date: "Sun, Jan 3, 2027" (how CalcMark
+			// prints dates), so printed results can be typed back in.
+			if tok, ok := l.tryReadWeekdayDate(); ok {
+				tokens = append(tokens, tok)
+				continue
+			}
+
 			// Try date keywords first (today, this week, etc.)
 			startPos := l.pos
 			if tokenType, ok := l.tryReadDateKeyword(); ok {

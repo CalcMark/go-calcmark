@@ -3,6 +3,8 @@ package document
 
 import (
 	"fmt"
+	"regexp"
+	"strings"
 
 	"github.com/CalcMark/go-calcmark/v2/spec/ast"
 	"github.com/CalcMark/go-calcmark/v2/spec/parser"
@@ -64,6 +66,22 @@ func ParseGlobalsOrdered(rawGlobals map[string]string, keys []string) (*ParsedGl
 	return result, nil
 }
 
+// GlobalValueError says why one frontmatter global can't be read, in plain
+// words with an example of what to type (go-calcmark#224 D5). Error()
+// starts with the global's name; Reason() is the same text without it, for
+// callers that already name the global (`@globals.start_date: ...`).
+type GlobalValueError struct {
+	Name   string
+	reason string
+}
+
+func (e *GlobalValueError) Error() string  { return e.Name + ": " + e.reason }
+func (e *GlobalValueError) Reason() string { return e.reason }
+
+// globalValueExamples is shown when nothing more specific fits. Every
+// example must read as a global (TestGlobalValueExamplesRead).
+const globalValueExamples = "42, 8%, $1,200, 10 km, 3 weeks, Jan 3, 2027 or $50/hour"
+
 // parseGlobalValue parses a single global variable value as a CalcMark literal.
 func parseGlobalValue(name, exprStr string) (types.Type, error) {
 	// Ensure expression ends with newline for parser
@@ -72,28 +90,42 @@ func parseGlobalValue(name, exprStr string) (types.Type, error) {
 		input = input + "\n"
 	}
 
-	// Parse the expression
 	nodes, err := parser.Parse(input)
-	if err != nil {
-		return nil, fmt.Errorf("invalid value for '%s': %w", name, err)
-	}
-
-	if len(nodes) != 1 {
-		return nil, fmt.Errorf("invalid value for '%s': expected a single literal value", name)
-	}
-
-	// Check that it's a literal (not an expression with operators)
-	if !isLiteralNode(nodes[0]) {
-		return nil, fmt.Errorf("invalid value for '%s': only literal values allowed (numbers, quantities, currencies, dates, durations, rates), not expressions", name)
+	if err != nil || len(nodes) != 1 || !isLiteralNode(nodes[0]) {
+		return nil, &GlobalValueError{Name: name, reason: unreadableGlobalReason(exprStr)}
 	}
 
 	// Evaluate the literal using the lightweight literal evaluator
 	value, err := evalLiteral(nodes[0])
 	if err != nil {
-		return nil, fmt.Errorf("invalid value for '%s': %w", name, err)
+		return nil, &GlobalValueError{Name: name, reason: err.Error()}
 	}
 
 	return value, nil
+}
+
+var (
+	// A value that mentions a month or weekday, an ordinal day, or a
+	// numeric date shape is probably meant as a date.
+	dateLike = regexp.MustCompile(`(?i)\b(jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\b|\b(mon|tue|wed|thu|fri|sat|sun)[a-z]*\b|\b\d{1,2}(st|nd|rd|th)\b|\b\d{1,4}[/.-]\d{1,2}[/.-]\d{1,4}\b`)
+	// An operator between two operands reads as a calculation.
+	calculationLike = regexp.MustCompile(`\S\s*[-+*/^×÷]\s*\S|[()=]`)
+)
+
+// unreadableGlobalReason says, in plain words, why a value isn't a single
+// CalcMark value and what one looks like.
+func unreadableGlobalReason(value string) string {
+	v := strings.TrimSpace(value)
+	switch {
+	case v == "":
+		return "type a value, like " + globalValueExamples + "."
+	case dateLike.MatchString(v):
+		return fmt.Sprintf("CalcMark can't read %q as a value. A date looks like Jan 3, 2027.", v)
+	case calculationLike.MatchString(v):
+		return fmt.Sprintf("%q is a calculation. Use a single value here, not a calculation, and do the math in the document.", v)
+	default:
+		return fmt.Sprintf("CalcMark can't read %q as a value. Values look like %s.", v, globalValueExamples)
+	}
 }
 
 // isLiteralNode checks if an AST node is a literal value (not an expression).

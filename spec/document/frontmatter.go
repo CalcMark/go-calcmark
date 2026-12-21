@@ -160,6 +160,9 @@ type Frontmatter struct {
 	//
 	// Lines are document-relative: line 1 is the opening "---" fence and the
 	// first key sits on line 2 in a typical frontmatter.
+	//
+	// Each global also has its own entry under GlobalRangeKey(name)
+	// ("globals.<name>"), covering that one `name: value` line.
 	KeyRanges map[string]ast.Range
 }
 
@@ -809,6 +812,7 @@ func ParseFrontmatter(source string) (*Frontmatter, string, error) {
 	// because line 1 is the opening "---" fence, hence yamlLineOffset = 1.
 	fm.KeyRanges = collectKeyRanges(yamlContent, 1)
 	maps.Copy(fm.KeyRanges, ck.ranges)
+	maps.Copy(fm.KeyRanges, globalValueRanges(ck.effective, 1))
 
 	// Capture non-CalcMark frontmatter keys in document order. The Registry
 	// (frontmatter_registry.go) is the source of truth for which keys carry
@@ -951,6 +955,34 @@ func collectKeyRanges(yamlContent string, lineOffset int) map[string]ast.Range {
 		}
 		end := nodeEndPosition(valueNode, lineOffset)
 		out[keyNode.Value] = ast.Range{Start: start, End: end}
+	}
+	return out
+}
+
+// GlobalRangeKey is the KeyRanges key for one global's own line:
+// "globals.<name>", so a diagnostic about that value can point at it.
+func GlobalRangeKey(name string) string { return "globals." + name }
+
+// globalValueRanges returns the range of each entry of the effective
+// `globals:` mapping (top level or under `calcmark:`), keyed by
+// GlobalRangeKey. Missing or non-mapping globals give an empty map.
+func globalValueRanges(effective *yaml.Node, lineOffset int) map[string]ast.Range {
+	out := make(map[string]ast.Range)
+	if effective == nil {
+		return out
+	}
+	for i := 0; i+1 < len(effective.Content); i += 2 {
+		if effective.Content[i].Value != "globals" || effective.Content[i+1].Kind != yaml.MappingNode {
+			continue
+		}
+		globals := effective.Content[i+1]
+		for j := 0; j+1 < len(globals.Content); j += 2 {
+			key, value := globals.Content[j], globals.Content[j+1]
+			out[GlobalRangeKey(key.Value)] = ast.Range{
+				Start: ast.Position{Line: key.Line + lineOffset, Column: key.Column},
+				End:   nodeEndPosition(value, lineOffset),
+			}
+		}
 	}
 	return out
 }

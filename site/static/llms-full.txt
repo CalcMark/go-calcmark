@@ -373,6 +373,12 @@ Syntax: `FY<NNNN>`
 
     end of FY2027
 
+### ISO date
+An ISO 8601 date (YYYY-MM-DD); spaced 2027 - 1 - 3 is still subtraction
+Syntax: `2027-01-03`
+
+    2027-01-03 + 30 days
+
 ### Q1
 First day of calendar quarter 1 (Jan 1 of the current year)
 
@@ -406,6 +412,12 @@ Also written: `from A to B`
 
     between Apr 15 2026 and Jul 4 2026
     from Apr 15 2026 to Jul 4 2026
+
+### date literal
+A date with a month name; the comma and a leading weekday (Sun, Jan 3, 2027) are optional, and the weekday is checked
+Syntax: `Jan 3, 2027`
+
+    Sun, Jan 3, 2027 + 2 weeks
 
 ### days
 Duration in days

@@ -31,7 +31,14 @@ func (interp *Interpreter) evalDateLiteral(d *ast.DateLiteral) (types.Type, erro
 		}
 	}
 
-	return types.NewDate(year, month, day)
+	date, err := types.NewDate(year, month, day)
+	if err != nil {
+		return nil, err
+	}
+	if err := types.CheckWeekday(date, d.Weekday); err != nil {
+		return nil, err
+	}
+	return date, nil
 }
 
 func (interp *Interpreter) evalTimeLiteral(t *ast.TimeLiteral) (types.Type, error) {

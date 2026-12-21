@@ -106,7 +106,7 @@ Define values available throughout the document:
 globals:
   tax_rate: 0.32
   base_price: $100
-  start_date: Jan 15 2025
+  start_date: Jan 15, 2025
   bandwidth: 100 MB/s
 ---
 ```

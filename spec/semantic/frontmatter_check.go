@@ -97,6 +97,28 @@ func CheckFrontmatter(fm document.Frontmatter) []Diagnostic {
 		}
 	}
 
+	// globals: each value must read as one CalcMark value, flagged on its
+	// own line so it shows where it was typed, not only where it is used
+	// (go-calcmark#224 D4). Same parser the evaluator uses.
+	for _, name := range fm.GlobalKeys() {
+		value, ok := fm.Globals[name]
+		if !ok {
+			continue
+		}
+		if _, err := document.ParseGlobals(map[string]string{name: value}); err != nil {
+			r := rangeFor(fm, document.GlobalRangeKey(name))
+			if r.Start.Line == 0 {
+				r = rangeFor(fm, "globals")
+			}
+			diags = append(diags, Diagnostic{
+				Severity: Error,
+				Code:     DiagFrontmatterValidation,
+				Message:  err.Error(),
+				Range:    r,
+			})
+		}
+	}
+
 	// Sort by Range.Start.Line ascending so multi-key diagnostics arrive in
 	// source order. A zero-value Range (line 0) sorts to the front, which is
 	// fine — those are the no-source-position fallback cases.

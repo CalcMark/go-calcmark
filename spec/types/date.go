@@ -74,3 +74,14 @@ func (d *Date) DaysBetween(other *Date) int {
 	duration := d.Time.Sub(other.Time)
 	return int(duration.Hours() / 24)
 }
+
+// CheckWeekday returns an error when a weekday the user wrote before a date
+// ("Mon, Jan 3, 2027") is not that date's weekday. An empty weekday always
+// passes. The message names the real day: "Jan 3, 2027 is a Sunday, not a
+// Monday".
+func CheckWeekday(d *Date, weekday string) error {
+	if weekday == "" || d.Time.Weekday().String() == weekday {
+		return nil
+	}
+	return fmt.Errorf("%s is a %s, not a %s", d.Time.Format("Jan 2, 2006"), d.Time.Weekday(), weekday)
+}
