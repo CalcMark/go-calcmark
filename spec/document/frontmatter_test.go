@@ -1031,7 +1031,7 @@ globals:
     nested: value
 ---
 `,
-			wantContain: "line", // TypeError includes line number
+			wantContain: "line 4: tax_rate must be a single value",
 		},
 		{
 			name: "invalid yaml colon",
@@ -1058,8 +1058,8 @@ globals:
 				t.Errorf("error message should contain %q, got %q", tt.wantContain, errMsg)
 			}
 
-			// Verify the error message starts with our prefix
-			if !strings.HasPrefix(errMsg, "frontmatter YAML error") {
+			// Broken YAML says so; a type mismatch is valid YAML.
+			if tt.name != "type mismatch" && !strings.HasPrefix(errMsg, "frontmatter YAML error") {
 				t.Errorf("error message should start with 'frontmatter YAML error', got %q", errMsg)
 			}
 		})
@@ -1207,7 +1207,7 @@ func TestParseFrontmatter_ScaleValidation(t *testing.T) {
 		{
 			name:   "unknown sub-key",
 			source: "---\nscale:\n  factor: 4\n  bogus: true\n---\n",
-			errMsg: "unknown key",
+			errMsg: `has no "bogus"`,
 		},
 	}
 
@@ -1278,7 +1278,7 @@ func TestParseFrontmatter_ConvertToValidation(t *testing.T) {
 		{
 			name:   "invalid system",
 			source: "---\nconvert_to: metric\n---\n",
-			errMsg: "convert_to system must be 'si' or 'imperial'",
+			errMsg: `convert_to can't be "metric". Choose si or imperial.`,
 		},
 		{
 			name:   "map missing system",
@@ -1293,7 +1293,7 @@ func TestParseFrontmatter_ConvertToValidation(t *testing.T) {
 		{
 			name:   "unknown sub-key",
 			source: "---\nconvert_to:\n  system: imperial\n  bogus: true\n---\n",
-			errMsg: "unknown key",
+			errMsg: `has no "bogus"`,
 		},
 	}
 
@@ -1507,7 +1507,7 @@ measurement:
 	if err == nil {
 		t.Fatal("expected error for invalid volume convention")
 	}
-	if !strings.Contains(err.Error(), "unknown volume convention") {
+	if !strings.Contains(err.Error(), `volume can't be "metric". Choose us or imperial.`) {
 		t.Errorf("error should mention volume convention, got: %v", err)
 	}
 }
@@ -1522,12 +1522,8 @@ measurement:
 	if err == nil {
 		t.Fatal("expected error for invalid mass convention")
 	}
-	if !strings.Contains(err.Error(), "unknown mass convention") {
+	if !strings.Contains(err.Error(), `mass can't be "avoidupois". Choose standard or troy.`) {
 		t.Errorf("error should mention mass convention, got: %v", err)
-	}
-	// Error should explain what "standard" means
-	if !strings.Contains(err.Error(), "everyday weight") {
-		t.Errorf("error should explain standard = everyday weight, got: %v", err)
 	}
 }
 
@@ -1541,7 +1537,7 @@ measurement:
 	if err == nil {
 		t.Fatal("expected error for invalid ton convention")
 	}
-	if !strings.Contains(err.Error(), "unknown ton convention") {
+	if !strings.Contains(err.Error(), `ton can't be "imperial". Choose short, long or metric.`) {
 		t.Errorf("error should mention ton convention, got: %v", err)
 	}
 }
@@ -1557,7 +1553,7 @@ measurement:
 	if err == nil {
 		t.Fatal("expected error for unknown measurement key")
 	}
-	if !strings.Contains(err.Error(), "unknown key") {
+	if !strings.Contains(err.Error(), `measurement has no "cups"`) {
 		t.Errorf("error should mention unknown key, got: %v", err)
 	}
 }

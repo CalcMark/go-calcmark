@@ -1,0 +1,17 @@
+---
+calcmark:
+  measurement:
+    volume:
+    ton: long
+  scale:
+    factor:
+  exchange:
+    GBP_USD:
+    USD_EUR: 0.92
+---
+
+# Entries with no value count as not set (go-calcmark#238)
+
+tank = 1 gallon in liters
+flour = 2 cups
+price = $100 in EUR

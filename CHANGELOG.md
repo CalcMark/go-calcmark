@@ -10,6 +10,21 @@ track every release going forward.
 
 ## [Unreleased]
 
+### Added
+
+- **Suggestions inside frontmatter settings.** After `volume:` the language
+  server offers `us` and `imperial` with what each means, and the same for
+  every entry of `measurement:`, `scale:` and `convert_to:`.
+
+### Changed
+
+- **An empty frontmatter entry counts as not set.** `volume:` with no value
+  used to stop the whole document. It now uses the default, and the language
+  server warns on that line once the cursor leaves it (#238).
+- **Wrong frontmatter entries are reported where they are.** Every wrong
+  entry is listed, with its line and what to type instead, and the language
+  server underlines the entry itself instead of line 1 (#238).
+
 ### Fixed
 
 - **Obsidian: the engine no longer stops after an error underline.** When

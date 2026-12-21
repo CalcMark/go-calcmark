@@ -3,6 +3,7 @@ package lsp
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"sync"
@@ -44,6 +45,10 @@ type DocumentSnapshot struct {
 	// from (textDocument version). Echoed on every push so a client can
 	// drop answers about text it has already replaced.
 	Version protocol.Integer
+
+	// missing holds the frontmatter entries with no value, including one the
+	// caret is on, which isn't in Diagnostics yet.
+	missing []specDoc.FrontmatterProblem
 }
 
 // documentState holds the mutable state for a single open document.
@@ -282,6 +287,13 @@ func (s *Server) evaluateAs(source string, editingLine int, mode specDoc.Mode) *
 	defer cancel()
 
 	doc, err := embedded.ParseDocumentInMode(source, editingLine, mode)
+	var badSettings *specDoc.FrontmatterError
+	if errors.As(err, &badSettings) {
+		snap.missing = badSettings.Missing
+		snap.Diagnostics = append(snap.Diagnostics, wrongEntryDiagnostics(badSettings.Problems)...)
+		snap.Diagnostics = append(snap.Diagnostics, noValueDiagnostics(snap.missing, editingLine)...)
+		return snap
+	}
 	if err != nil {
 		snap.Diagnostics = append(snap.Diagnostics, specDoc.Diagnostic{
 			Severity: "Error",
@@ -292,6 +304,9 @@ func (s *Server) evaluateAs(source string, editingLine int, mode specDoc.Mode) *
 		return snap
 	}
 	snap.Document = doc
+	if fm := doc.GetFrontmatter(); fm != nil {
+		snap.missing = fm.Missing
+	}
 
 	eval := implDoc.NewEvaluator()
 
@@ -322,6 +337,7 @@ func (s *Server) evaluateAs(source string, editingLine int, mode specDoc.Mode) *
 	}
 	snap.Diagnostics = append(snap.Diagnostics, collectSuggestions(snap)...)
 	snap.Diagnostics = append(snap.Diagnostics, frontmatterNamespaceDiagnostics(doc.GetFrontmatter())...)
+	snap.Diagnostics = append(snap.Diagnostics, noValueDiagnostics(snap.missing, editingLine)...)
 	if mode == "" {
 		mode = embedded.ModeOf(source)
 	}

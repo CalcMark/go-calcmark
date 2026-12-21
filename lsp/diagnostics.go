@@ -146,12 +146,19 @@ type ActiveLineParams struct {
 	Line int `json:"line"`
 }
 
-// caretLeaveNeedsReevaluation reports whether moving the caret from prev
-// to next must re-evaluate: only when the line left behind has a parse
-// error, because it was held in its calc block for the caret and may now
-// be text.
-func caretLeaveNeedsReevaluation(snap *DocumentSnapshot, prev, next int) bool {
-	if snap == nil || prev < 0 || prev == next {
+// caretMoveNeedsReevaluation reports whether moving the caret from prev to
+// next (-1 for unknown) must re-evaluate: when the line left behind has a
+// parse error, because it was held in its calc block for the caret and may
+// now be text; and when either line is a frontmatter entry with no value,
+// whose warning shows only while the caret is elsewhere.
+func caretMoveNeedsReevaluation(snap *DocumentSnapshot, prev, next int) bool {
+	if snap == nil || prev == next {
+		return false
+	}
+	if missingValueOn(snap, prev) || missingValueOn(snap, next) {
+		return true
+	}
+	if prev < 0 {
 		return false
 	}
 	for _, d := range snap.Diagnostics {
@@ -169,7 +176,7 @@ func (s *Server) activeLine(ctx *glsp.Context, params ActiveLineParams) {
 		return
 	}
 	prev := ds.setCaretLine(params.Line)
-	if caretLeaveNeedsReevaluation(ds.getSnapshot(), prev, params.Line) {
+	if caretMoveNeedsReevaluation(ds.getSnapshot(), prev, params.Line) {
 		s.scheduleEvaluation(ctx, params.URI, ds)
 	}
 }
