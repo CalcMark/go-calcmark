@@ -145,6 +145,8 @@ A CalcMark document comes in two source forms. **Freeform** (`.cm`) treats bare 
 - **`.cm` → `.md`** (`--to=md --raw`): each run of calculation lines is wrapped in a ` ```cm ` fence. Blank lines between two calculations stay in the fence; prose ends it.
 - **`.md` → `.cm`** (`--embedded --to=cm --raw`): each `cm` fence is unwrapped, leaving bare calculations. `--keep-fences` leaves them in place. A prose line that a freeform document would read as a calculation goes into a ` ```text ` block, and its line is reported on stderr.
 
+A `.cm` file whose frontmatter sets `calcmark:` `mode: embedded`, such as one exported from the CalcMark web editor, is already embedded source: `cm convert doc.cm --to=cm --raw` unwraps its fences the same way and removes the `mode` key.
+
 Other code blocks, such as ` ```python ` or a fence with no language, pass through both directions untouched. Source files never hold answers: results are live in a CalcMark editor, or rendered by `cm convert` without `--raw`.
 
 ### Embedded Mode {#embedded-mode}

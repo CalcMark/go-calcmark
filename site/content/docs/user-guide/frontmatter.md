@@ -88,7 +88,7 @@ A few more things to know:
 - `mode` only changes which lines are calculations. The language, results and scope are the same in both.
 - The CalcMark web editor stores its documents in embedded form and hides the fences and the `mode: embedded` line while you edit, so you type as if the document were freeform. That is why a document exported from it as `.cm` starts with `mode: embedded` when you never wrote it.
 - `mode` is only read under `calcmark:`. A top-level `mode:` belongs to another tool, and CalcMark ignores it.
-- To turn a freeform `.cm` file into embedded `.md` source, wrapping each run of calculations in a fence, use `cm convert doc.cm --to=md --raw`. See [Switching between freeform and embedded source](/docs/cli-reference/#raw).
+- To turn a freeform `.cm` file into embedded `.md` source, wrapping each run of calculations in a fence, use `cm convert doc.cm --to=md --raw`. `cm convert doc.cm --to=cm --raw` goes the other way for a `.cm` file that sets `mode: embedded`: it unwraps the fences and removes the key. See [Switching between freeform and embedded source](/docs/cli-reference/#raw).
 
 ### Global Variables {#global-variables}
 
