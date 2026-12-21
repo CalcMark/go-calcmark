@@ -1,0 +1,118 @@
+name: andon watch
+
+# Hands-off follow-up, so Dylan never has to say "done" in a chat.
+#
+# work: when @dvhthomas types /approve or /revise <why> on an issue, an agent
+#   picks the issue up. /approve: it builds the approved spec, failing tests
+#   first, and merges on green. /revise: it revises the spec in the issue and
+#   asks for /approve again. Comments posted through an app (an agent with
+#   Dylan's token) never start it.
+# rework: when a pull request's checks fail, andon rework sends it back to
+#   an agent to fix, failing test first, three times at most; then it stops
+#   and comments to Dylan once.
+#
+# Both sign in with the ANTHROPIC_API_KEY or CLAUDE_CODE_OAUTH_TOKEN secret.
+
+on:
+  issue_comment:
+    types: [created]
+  workflow_run:
+    workflows: ["Pre-submit", "Docs gate", "Spec gate", "Fails first"]
+    types: [completed]
+
+permissions: {}
+
+jobs:
+  work:
+    if: >-
+      github.event_name == 'issue_comment' &&
+      !github.event.issue.pull_request &&
+      github.event.comment.user.login == 'dvhthomas' &&
+      github.event.comment.performed_via_github_app == null &&
+      (startsWith(github.event.comment.body, '/approve') || startsWith(github.event.comment.body, '/revise'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    concurrency: andon-issue-${{ github.event.issue.number }}
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+      id-token: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - name: Install andon and the test tools
+        run: |
+          sudo apt-get update -q && sudo apt-get install -y -q xclip xvfb
+          GOTOOLCHAIN=auto go install github.com/dvhthomas/andon/cmd/andon@v0.2.6-0.20261221201653-46ef44aaebeb
+      - name: Work the issue
+        uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          claude_args: "--max-turns 400 --allowedTools Bash,Read,Edit,MultiEdit,Write,Glob,Grep"
+          prompt: >-
+            Dylan just commented on issue #${{ github.event.issue.number }}:
+            "${{ github.event.comment.body }}". Read the issue, its comments
+            and AGENTS.md. If his comment is /approve, build the approved spec:
+            write the failing tests from its Example and Proven by lines first
+            and see them fail, then the code, then the docs AGENTS.md asks for.
+            Open a pull request whose body has the line "Spec:
+            #${{ github.event.issue.number }}", and merge it once every check
+            passes. If it is /revise, change the spec in the issue to answer
+            his reason, post the revised spec as a comment, and ask him for
+            /approve. Never post /approve, /revise or /skip yourself.
+
+  rework:
+    if: >-
+      github.event_name == 'workflow_run' &&
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.conclusion == 'failure' &&
+      github.event.workflow_run.pull_requests[0] != null
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    concurrency: andon-pr-${{ github.event.workflow_run.pull_requests[0].number }}
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+      checks: read
+      id-token: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.workflow_run.head_branch }}
+          fetch-depth: 0
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - name: Install andon and the test tools
+        run: |
+          sudo apt-get update -q && sudo apt-get install -y -q xclip xvfb
+          GOTOOLCHAIN=auto go install github.com/dvhthomas/andon/cmd/andon@v0.2.6-0.20261221201653-46ef44aaebeb
+      # Exits 3, and so stops here, once the pull request has been sent back
+      # three times: then it is Dylan's to decide.
+      - name: Decide
+        id: rework
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.workflow_run.pull_requests[0].number }}
+        run: |
+          {
+            echo 'prompt<<ANDON_EOF'
+            andon rework --pr "$PR" --repo "$GITHUB_REPOSITORY" --person dvhthomas
+            echo 'ANDON_EOF'
+          } >> "$GITHUB_OUTPUT"
+      - name: Fix the pull request
+        uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          claude_args: "--max-turns 300 --allowedTools Bash,Read,Edit,MultiEdit,Write,Glob,Grep"
+          prompt: ${{ steps.rework.outputs.prompt }}

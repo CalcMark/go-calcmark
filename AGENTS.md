@@ -85,3 +85,7 @@ Any time you find an issue while creating something, write a test that shows it 
 ## The factory's rules change only with Dylan's approval
 
 **The `andon` workflow** (`andon pr-check`) fails a PR that changes `.github/workflows/**`, `.githooks/**` or `.claude/settings.json` until Dylan comments `/approve` on it, typed on GitHub after the latest push. It runs from `main`'s copy of the workflow, so a PR cannot edit the check that judges it. A comment an agent posts with his token through an app never counts. Ask Dylan for the `/approve`; never post it.
+
+## Dylan's comments start the work by themselves
+
+**The `andon watch` workflow** starts an agent when Dylan types `/approve` or `/revise <why>` on an issue: `/approve` builds the approved spec (failing tests first, `Spec: #N`, merge on green), `/revise` revises the spec and asks again. When a pull request's checks fail it sends the PR back to an agent, three times at most, then comments to Dylan and stops. Never ask Dylan to say "done" in a chat after he comments on GitHub.
