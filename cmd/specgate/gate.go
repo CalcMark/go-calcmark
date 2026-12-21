@@ -64,20 +64,24 @@ func linkedIssue(body string) int {
 	return n
 }
 
-// approved reports whether the person's latest /approve or /revise comment
-// on the issue is /approve. Each must open the comment, as andon reads it.
+// approved reports whether the person's latest /approve or /revise is
+// /approve. A command counts when it opens a line of the comment, so a note
+// followed by /approve on its own line approves, while "I will /approve
+// later" does not. Within one comment the last command wins.
 func approved(person string, comments []comment) bool {
 	ok := false
 	for _, c := range comments {
 		if !strings.EqualFold(c.Author, person) {
 			continue
 		}
-		body := strings.TrimSpace(c.Body)
-		switch {
-		case strings.HasPrefix(body, "/approve"):
-			ok = true
-		case strings.HasPrefix(body, "/revise"):
-			ok = false
+		for line := range strings.SplitSeq(c.Body, "\n") {
+			line = strings.TrimSpace(line)
+			switch {
+			case strings.HasPrefix(line, "/approve"):
+				ok = true
+			case strings.HasPrefix(line, "/revise"):
+				ok = false
+			}
 		}
 	}
 	return ok
