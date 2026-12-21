@@ -12,6 +12,11 @@ track every release going forward.
 
 ### Fixed
 
+- **Obsidian: later fences follow an edit.** Editing a fence now redraws
+  every fence of the note on screen, so a later fence no longer shows
+  answers worked out from the old text. Source and results also use the
+  same font size. Found by running the plugin in Obsidian 1.15.1.
+
 - **Hugo module on phones.** On a narrow column each result now sits under
   its line instead of off the right edge of the page.
 - **`cm fences -o` makes its directory.** `-o data/calcmark.json` works on a
