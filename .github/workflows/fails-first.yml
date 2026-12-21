@@ -4,22 +4,29 @@ name: Fails first
 # with it (Dylan, 2026-12-21: "Any time you're creating something and you
 # find an issue, you must ... create a failing test"). andon fails-first
 # lays the PR's changed tests over the commit the branch left from (they
-# must fail there) and runs them at the head (they must pass). A refactor or
-# version bump says "No failing test needed: <why>" in the PR body.
+# must fail there) and runs them at the head (they must pass). Only Dylan
+# can let a change through without one: a comment he types on the pull
+# request after the latest push, "/skip fails-first <why>", which re-runs
+# this check. A line in the PR body does not count.
 on:
   pull_request:
-    types: [opened, synchronize, reopened, edited]
+    types: [opened, synchronize, reopened]
+  issue_comment:
+    types: [created]
 
 permissions:
   contents: read
+  pull-requests: read
+  checks: read
 
 concurrency:
-  group: fails-first-${{ github.ref }}
+  group: fails-first-${{ github.event.pull_request.number || github.event.issue.number }}
   cancel-in-progress: true
 
 jobs:
   fails-first:
     name: a test fails without the change
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -32,15 +39,40 @@ jobs:
       - name: Install clipboard support
         run: sudo apt-get update -q && sudo apt-get install -y -q xclip xvfb
       - name: Install andon
-        run: GOTOOLCHAIN=auto go install github.com/dvhthomas/andon/cmd/andon@v0.2.6-0.20261221182215-fbd783a70d1f
+        run: GOTOOLCHAIN=auto go install github.com/dvhthomas/andon/cmd/andon@v0.2.6-0.20261221201653-46ef44aaebeb
       - name: Check the change's tests fail without it
         env:
-          PR_BODY: ${{ github.event.pull_request.body }}
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
           BASE_REF: ${{ github.base_ref }}
         run: >-
           xvfb-run -a andon fails-first --base "origin/$BASE_REF"
+          --pr "$PR" --repo "$GITHUB_REPOSITORY" --person dvhthomas
           --code '*.go' --code 'spec/**/*.go' --code 'impl/**/*.go' --code 'format/**/*.go'
           --code 'lsp/**/*.go' --code 'cmd/**/*.go'
           --prove '**/*_test.go=go test {dirs}'
           --prove 'testdata/**=go test . ./spec/... ./impl/... ./format/...'
           --prove '**/testdata/**=go test . ./spec/... ./impl/... ./format/...'
+
+  # Dylan's typed /skip on the pull request re-runs the check above on the
+  # pull request's head, where it counts.
+  rerun-on-skip:
+    name: re-run after Dylan's /skip
+    if: >-
+      github.event_name == 'issue_comment' && github.event.issue.pull_request &&
+      github.event.comment.user.login == 'dvhthomas' &&
+      startsWith(github.event.comment.body, '/skip fails-first ')
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+      pull-requests: read
+    steps:
+      - name: Re-run fails-first on the head
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.issue.number }}
+        run: |
+          head=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq .head.sha)
+          run=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/fails-first.yml/runs?head_sha=$head&event=pull_request&per_page=1" --jq '.workflow_runs[0].id')
+          test -n "$run" && test "$run" != null
+          gh api -X POST "repos/$GITHUB_REPOSITORY/actions/runs/$run/rerun"
