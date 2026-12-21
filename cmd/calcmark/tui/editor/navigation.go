@@ -18,6 +18,13 @@ import (
 // otherwise any active selection is cleared.
 func (m *Model) prepareNavigation(extendSelection bool) {
 	if extendSelection {
+		// A selection reads the document's lines, so typing still waiting
+		// for the eval debounce must reach the document first; otherwise
+		// deleting or replacing the selection works on the old line and
+		// the typed text is lost.
+		if m.state == StateEditing {
+			m.transitionToProcessing()
+		}
 		m.ensureSelectionAnchor()
 	} else {
 		m.ClearSelection()
