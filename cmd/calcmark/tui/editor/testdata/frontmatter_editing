@@ -167,8 +167,7 @@ run observe=frontmatter
 -- frontmatter:
 hasFrontmatter=true
 frontmatterLineCount=6
-frontmatterErr=frontmatter: frontmatter YAML error:
-  line 2: mapping key "globals" already defined at line 1
+frontmatterErr=frontmatter: frontmatter YAML error: line 3: mapping key "globals" already defined at line 2
 global: growth_rate=42
 global: tax_rate=10%
 

@@ -41,16 +41,16 @@ func TestEvaluateEditing_HoldsOnlyTheCaretLine(t *testing.T) {
 func TestCaretLeavingNeedsReevaluation(t *testing.T) {
 	s := NewServer()
 	held := s.evaluateEditing(caretHoldSource, 2)
-	if !caretLeaveNeedsReevaluation(held, 2, 0) {
+	if !caretMoveNeedsReevaluation(held, 2, 0) {
 		t.Error("leaving the held, unparseable line should re-evaluate")
 	}
-	if caretLeaveNeedsReevaluation(held, 0, 1) {
+	if caretMoveNeedsReevaluation(held, 0, 1) {
 		t.Error("moving between clean lines should not re-evaluate")
 	}
-	if caretLeaveNeedsReevaluation(held, 2, 2) {
+	if caretMoveNeedsReevaluation(held, 2, 2) {
 		t.Error("staying on the line should not re-evaluate")
 	}
-	if caretLeaveNeedsReevaluation(nil, 2, 0) {
+	if caretMoveNeedsReevaluation(nil, 2, 0) {
 		t.Error("no snapshot yet: nothing to re-evaluate")
 	}
 }

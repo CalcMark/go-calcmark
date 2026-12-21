@@ -198,7 +198,7 @@ func TestPreviewStale_InvalidYAMLShowsNoGlobals(t *testing.T) {
 // TestPreviewStale_FixFrontmatterRestoresGlobals tests that after fixing
 // malformed frontmatter, globals reappear in the preview.
 //
-// Scenario: Break frontmatter by clearing the exchange rate value (making it
+// Scenario: Break frontmatter by replacing the exchange rate with a word (making it
 // invalid), verify no globals shown, then type a valid rate back.
 func TestPreviewStale_FixFrontmatterRestoresGlobals(t *testing.T) {
 	content := "---\nexchange:\n  USD_EUR: 0.92\nglobals:\n  my_var: 42\n---\nx = @globals.my_var + 1"
@@ -219,7 +219,7 @@ func TestPreviewStale_FixFrontmatterRestoresGlobals(t *testing.T) {
 		t.Fatalf("Expected 2 globals initially, got %d", len(state.Globals))
 	}
 
-	// Step 1: Break frontmatter by clearing the USD_EUR value
+	// Step 1: Break frontmatter with a wrong USD_EUR value
 	// Navigate to line 2 ("  USD_EUR: 0.92"), end, delete "0.92" + space
 	model = sendKey(t, model, "down")
 	model = sendKey(t, model, "down")
@@ -227,6 +227,7 @@ func TestPreviewStale_FixFrontmatterRestoresGlobals(t *testing.T) {
 	for range 5 {
 		model = sendKey(t, model, "backspace") // delete " 0.92" → leaves "  USD_EUR:"
 	}
+	model = typeText(t, model, " x")
 
 	// Flush via navigation
 	model = sendKey(t, model, "down")
@@ -236,9 +237,9 @@ func TestPreviewStale_FixFrontmatterRestoresGlobals(t *testing.T) {
 	t.Logf("After breaking: frontmatterErr=%v globals=%d error=%q",
 		ed.frontmatterErr, len(state.Globals), state.Error)
 
-	// Frontmatter should be broken (empty exchange rate) - no globals
+	// Frontmatter should be broken (wrong exchange rate) - no globals
 	if ed.frontmatterErr == nil {
-		t.Fatal("Expected frontmatterErr after clearing exchange rate value")
+		t.Fatal("Expected frontmatterErr after typing a wrong exchange rate")
 	}
 	if len(state.Globals) > 0 {
 		t.Errorf("BUG: Globals should be empty when frontmatter is broken, got %d", len(state.Globals))
@@ -247,7 +248,8 @@ func TestPreviewStale_FixFrontmatterRestoresGlobals(t *testing.T) {
 	// Step 2: Fix frontmatter by navigating back and typing a valid rate
 	model = sendKey(t, model, "up")
 	model = sendKey(t, model, "end")
-	model = typeText(t, model, " 0.85")
+	model = sendKey(t, model, "backspace")
+	model = typeText(t, model, "0.85")
 
 	// Flush via navigation
 	model = sendKey(t, model, "down")

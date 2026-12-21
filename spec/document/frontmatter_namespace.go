@@ -62,8 +62,8 @@ func collectCalcMarkKeys(root *yaml.Node, lineOffset int) (calcMarkKeys, error) 
 	seen := map[string]bool{}
 	add := func(key, value *yaml.Node) error {
 		if seen[key.Value] {
-			return fmt.Errorf("frontmatter: %q is set both at the top level and under %s; keep the one under %s",
-				key.Value, NamespaceKey, NamespaceKey)
+			return problemError(fmt.Sprintf("%q is set both at the top level and under %s; keep the one under %s",
+				key.Value, NamespaceKey, NamespaceKey), scalarRange(key, lineOffset))
 		}
 		seen[key.Value] = true
 		ck.effective.Content = append(ck.effective.Content, key, value)
@@ -74,9 +74,11 @@ func collectCalcMarkKeys(root *yaml.Node, lineOffset int) (calcMarkKeys, error) 
 		key, value := root.Content[i], root.Content[i+1]
 		switch {
 		case key.Value == NamespaceKey:
+			if isNull(value) {
+				continue // no settings yet
+			}
 			if value.Kind != yaml.MappingNode {
-				return ck, fmt.Errorf("frontmatter: %s: must be a mapping of CalcMark settings (line %d)",
-					NamespaceKey, key.Line+lineOffset)
+				return ck, problemError(NamespaceKey+" must be a mapping of CalcMark settings", scalarRange(value, lineOffset))
 			}
 			for j := 0; j+1 < len(value.Content); j += 2 {
 				nk, nv := value.Content[j], value.Content[j+1]

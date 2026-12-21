@@ -305,6 +305,41 @@ The setting only affects labeling; the duration and quarter shape of the fiscal 
 
 See [Dates & Time → Fiscal Periods](../dates/#fiscal) for fiscal expressions and worked examples.
 
+### Empty and Wrong Entries {#empty-and-wrong-entries}
+
+An entry with a name and no value counts as not set, so a half-typed setting never stops the rest of the document. Here `volume:` is empty, and a gallon is a US gallon, the default:
+
+```calcmark
+---
+calcmark:
+  globals:
+    start_date: Jan 3, 2027
+  measurement:
+    volume:
+    ton: long
+---
+review = @globals.start_date + 1 day
+tank = 1 gallon in liters
+```
+
+`review` is `Mon, Jan 4, 2027` and `tank` is `3.785 liters`. Editors with CalcMark LSP support underline `volume` once the cursor leaves its line: "volume has no value. Choose us or imperial. Until then it is us."
+
+| Empty entry | What applies |
+|---|---|
+| `volume:`, `mass:`, `ton:`, `strict:` | the default for that entry |
+| `USD_EUR:` under `exchange:` | no rate for that pair |
+| `factor:` under `scale:` | no scaling |
+| `system:` under `convert_to:` | no conversion |
+| `unit_categories:` | every category |
+
+A wrong name or value is an error, because a typo there could change every answer. The document doesn't calculate until it is fixed, and each wrong entry is named with its line:
+
+```text
+$ cm eval trip.cm
+Error: parse error: frontmatter: line 6: volume can't be "pints". Choose us or imperial.
+line 7: ton can't be "heavy". Choose short, long or metric.
+```
+
 ### Other Keys {#other-keys}
 
 Frontmatter is ordinary Markdown YAML frontmatter, so it can hold keys that mean nothing to CalcMark, such as the `title`, `date`, `author`, and `tags` used by Hugo, Jekyll, Obsidian, and other Markdown tools:

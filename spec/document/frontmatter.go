@@ -125,6 +125,10 @@ type Frontmatter struct {
 	// in source order. Usually a typo; they are otherwise ignored.
 	UnknownKeys []string
 
+	// Missing lists the entries typed with no value (`volume:`), in document
+	// order. Each counts as not set.
+	Missing []FrontmatterProblem
+
 	// namespacedKeys lists the registered keys found under `calcmark:`.
 	namespacedKeys []string
 
@@ -668,9 +672,11 @@ func ParseFrontmatter(source string) (*Frontmatter, string, error) {
 	yamlContent := strings.Join(lines[1:closeIdx], "\n")
 
 	// Reject malformed YAML up front, with yaml.v3's line-numbered message.
+	// The leading newline stands in for the opening `---`, so the numbers
+	// are the document's own.
 	var probe any
-	if err := yaml.Unmarshal([]byte(yamlContent), &probe); err != nil {
-		return nil, "", formatYAMLError(err)
+	if err := yaml.Unmarshal([]byte("\n"+yamlContent), &probe); err != nil {
+		return nil, "", formatYAMLError(err, 0)
 	}
 
 	// Gather CalcMark's keys from under `calcmark:` and from the legacy
@@ -679,9 +685,14 @@ func ParseFrontmatter(source string) (*Frontmatter, string, error) {
 	if err != nil {
 		return nil, "", err
 	}
+	check := settingsCheck{lineOffset: 1}
+	ck.effective = check.check(ck.effective)
+	if len(check.problems) > 0 {
+		return nil, "", &FrontmatterError{Problems: check.problems, Missing: check.missing}
+	}
 	var raw frontmatterYAML
 	if err := ck.effective.Decode(&raw); err != nil {
-		return nil, "", formatYAMLError(err)
+		return nil, "", formatYAMLError(err, 1)
 	}
 
 	// Convert to Frontmatter with decimal values
@@ -692,6 +703,7 @@ func ParseFrontmatter(source string) (*Frontmatter, string, error) {
 		LegacyKeys:     ck.legacy,
 		namespacedKeys: ck.nested,
 		UnknownKeys:    ck.unknown,
+		Missing:        check.missing,
 	}
 
 	if raw.Mode != "" {
@@ -1146,9 +1158,12 @@ func (f *Frontmatter) Serialize() string {
 // yaml.v3 provides two error types:
 // - *yaml.TypeError: structured errors with line info in Errors slice
 // - Other errors: contain "line N:" in the message string
-func formatYAMLError(err error) error {
+func formatYAMLError(err error, lineOffset int) error {
 	if err == nil {
 		return nil
+	}
+	if fe := positionedYAMLError(err, lineOffset); fe != nil {
+		return fe
 	}
 
 	// Check for yaml.TypeError (structured errors from type mismatches)
@@ -1170,4 +1185,26 @@ func formatYAMLError(err error) error {
 
 	// Generic fallback
 	return fmt.Errorf("invalid frontmatter YAML: %w", err)
+}
+
+// positionedYAMLError turns a yaml.v3 error into a FrontmatterError when
+// every message in it names a line; lineOffset turns that into a document
+// line. Returns nil otherwise.
+func positionedYAMLError(err error, lineOffset int) error {
+	messages := []string{strings.TrimPrefix(err.Error(), "yaml: ")}
+	if typeErr, ok := err.(*yaml.TypeError); ok {
+		messages = typeErr.Errors
+	}
+	fe := &FrontmatterError{prefix: "frontmatter YAML error: "}
+	for _, message := range messages {
+		line, text, ok := yamlLine(message)
+		if !ok {
+			return nil
+		}
+		fe.Problems = append(fe.Problems, FrontmatterProblem{
+			Message: text,
+			Range:   ast.Range{Start: ast.Position{Line: line + lineOffset}, End: ast.Position{Line: line + lineOffset}},
+		})
+	}
+	return fe
 }

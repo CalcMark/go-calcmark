@@ -90,6 +90,13 @@ type RegisteredField struct {
 	Options []FieldOption
 	// List is true when the value is a YAML list of Options.
 	List bool
+	// Required is true when the key's map form does nothing without it.
+	Required bool
+	// Hint says what to type. Empty: "Choose <options>".
+	Hint string
+	// WhenUnset completes "Until then it ...", such as "is us". Empty when
+	// nothing applies until the field has a value.
+	WhenUnset string
 }
 
 // FieldOption is one accepted value of a RegisteredField and what it means.
@@ -121,6 +128,9 @@ func unitCategoriesField() RegisteredField {
 		Doc:     "The unit categories this applies to, as a list. Leave it out to apply to every category.",
 		Options: options,
 		List:    true,
+		Hint:    "List categories, such as [Mass, Volume].",
+
+		WhenUnset: "covers all of them",
 	}
 }
 
@@ -148,7 +158,12 @@ var Registry = []RegisteredKey{
 		Type: FrontmatterKeyStruct,
 		Doc:  "Document-level scale transform. Either a positive number (factor only) or a map with 'factor' and optional 'unit_categories' to restrict which categories scale.",
 		Fields: []RegisteredField{
-			{Name: "factor", Doc: "The positive number every matching quantity is multiplied by."},
+			{
+				Name:     "factor",
+				Doc:      "The positive number every matching quantity is multiplied by.",
+				Required: true,
+				Hint:     "Type a positive number, such as 2.",
+			},
 			unitCategoriesField(),
 		},
 	},
@@ -159,8 +174,9 @@ var Registry = []RegisteredKey{
 		EnumValues: []string{"si", "imperial"},
 		Fields: []RegisteredField{
 			{
-				Name: "system",
-				Doc:  "The unit system results are converted to.",
+				Name:     "system",
+				Doc:      "The unit system results are converted to.",
+				Required: true,
 				Options: []FieldOption{
 					{Value: "si", Doc: "metric units"},
 					{Value: "imperial", Doc: "US customary units"},
@@ -175,24 +191,27 @@ var Registry = []RegisteredKey{
 		Doc:  "Disambiguates ambiguous unit names. Map with axis keys 'volume' (us|imperial), 'mass' (standard|troy), 'ton' (short|long|metric), and optional 'strict' boolean controlling formatter annotation.",
 		Fields: []RegisteredField{
 			{
-				Name: "volume",
-				Doc:  "What gallon, quart, pint, cup and fl oz mean.",
+				Name:      "volume",
+				Doc:       "What gallon, quart, pint, cup and fl oz mean.",
+				WhenUnset: "is us",
 				Options: []FieldOption{
 					{Value: "us", Doc: "US customary (default): 1 gallon = 3.79 l"},
 					{Value: "imperial", Doc: "Imperial (UK): 1 gallon = 4.55 l"},
 				},
 			},
 			{
-				Name: "mass",
-				Doc:  "What ounce and pound mean.",
+				Name:      "mass",
+				Doc:       "What ounce and pound mean.",
+				WhenUnset: "is standard",
 				Options: []FieldOption{
 					{Value: "standard", Doc: "everyday weight (default): 1 oz = 28.35 g"},
 					{Value: "troy", Doc: "precious metals: 1 troy oz = 31.10 g"},
 				},
 			},
 			{
-				Name: "ton",
-				Doc:  "What ton means.",
+				Name:      "ton",
+				Doc:       "What ton means.",
+				WhenUnset: "is short",
 				Options: []FieldOption{
 					{Value: "short", Doc: "US (default): 2,000 lb"},
 					{Value: "long", Doc: "Imperial (UK): 2,240 lb"},
@@ -200,8 +219,9 @@ var Registry = []RegisteredKey{
 				},
 			},
 			{
-				Name: "strict",
-				Doc:  "Whether results name the convention behind an ambiguous unit.",
+				Name:      "strict",
+				Doc:       "Whether results name the convention behind an ambiguous unit.",
+				WhenUnset: "is true",
 				Options: []FieldOption{
 					{Value: "true", Doc: "name the convention (default): 2 oz shows as 2 us oz"},
 					{Value: "false", Doc: "show units as typed: 2 oz stays 2 oz"},

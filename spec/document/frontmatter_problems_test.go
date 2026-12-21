@@ -101,7 +101,7 @@ func TestFrontmatter_WrongEntryIsAnErrorWhereItWasTyped(t *testing.T) {
 		"mode":           {"  mode: strict\n", `mode can't be "strict". Choose embedded or freeform.`, 3, 9, 15},
 		"offset":         {"  calendar_year_offset: later\n", `calendar_year_offset can't be "later". Choose before or after.`, 3, 25, 30},
 		"rate":           {"  exchange:\n    GBP_USD: abc\n", `GBP_USD can't be "abc". Type how many USD one GBP buys, such as 1.25.`, 4, 14, 17},
-		"negative rate":  {"  exchange:\n    GBP_USD: -1\n", `GBP_USD can't be "-1". Type how many USD one GBP buys, such as 1.25.`, 4, 14, 16},
+		"negative rate":  {"  exchange:\n    GBP_USD: -1\n", `exchange rate for 'GBP_USD' must be positive, got -1`, 4, 14, 16},
 		"factor":         {"  scale:\n    factor: big\n", `factor can't be "big". Type a positive number, such as 2.`, 4, 13, 16},
 	}
 	for name, tc := range cases {
