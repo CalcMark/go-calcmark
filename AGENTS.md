@@ -58,6 +58,21 @@ calcmark.org must always describe the language as it is on `main`, with an examp
 - **`site/static/llms.txt`** when agents need a new rule, and a line for every new page. `TestLLMsTxtListsEveryPage` fails on an unlisted page; `TestQuotedAgentFactsHold` pins the facts it quotes.
 - **The `Docs gate` workflow** (`cmd/docsgate`) fails a PR that changes non-test code under `spec/`, `impl/`, `format/`, `lsp/`, `cmd/calcmark/` or the root package without touching `site/content/` or `site/static/`. A change users cannot see (a refactor, a speed-up) says why in the PR body with a line `No docs needed: <why>`. Never use the opt-out for a change in results, syntax, diagnostics or CLI behaviour.
 
+## A spec the person approved comes before a language change
+
+A change to syntax, results, diagnostics or frontmatter starts as a GitHub issue holding its spec, and Dylan approves it before any code (Dylan, 2026-12-20: strong evidence that work meets a bar he agrees with). The spec has:
+
+- **Answers from Dylan.** Ask him at least three questions, one at a time, each with the answer you propose: who it is for, the exact inputs and results, the edges, the exact error wording, what must not change. Quote his answers in the spec. Never answer for him.
+- **Each behaviour** with an `Example:` line (exact input and the result the engine must print) and a `Proven by:` line (the test or golden file that will show it).
+- **Challenges.** Read the spec as the implementer, the tester and the reviewer would, separately, and list what cannot be built as written, what cannot be tested, and what it could break. Answer each in the spec, and put the ones only Dylan can settle to him.
+- **Must not break**: the existing behaviours this could regress, each already covered by a test.
+
+Dylan approves with an `/approve` comment on the issue (`/revise <why>` sends it back). Then write the failing tests from the spec's examples, then the code. The PR names the issue on its own line, `Spec: #<issue>`. **The `Spec gate` workflow** (`cmd/specgate`) fails a PR that changes non-test code under `spec/`, `impl/`, `format/` or the root package without one whose latest `/approve` or `/revise` comment from Dylan is `/approve`. A change that alters no result, syntax, diagnostic or frontmatter (a refactor, a speed-up) says why in the PR body with a line `No spec needed: <why>`. Never use the opt-out for a change in results, syntax, diagnostics or frontmatter.
+
+## Every change to code starts with a failing test
+
+Any time you find an issue while creating something, write a test that shows it and watch it fail before you change the code (Dylan, 2026-12-21: "you must ... follow the guidance to create a failing test. Otherwise, the changes should be rejected immediately"). **The `Fails first` workflow** (`andon fails-first`) enforces it: a PR that changes `.go` code must change a test (a `_test.go` file or golden `testdata/`), and those tests must fail on the commit the branch left from and pass at the head. A change no user or caller can observe (a refactor, a version bump) says why in the PR body with a line `No failing test needed: <why>`. Never use the opt-out for a fix or a feature. A flaky test makes this check unreliable: fix the flake, never retry until green.
+
 ## Tools
 
 - The project using Taskfile.yml to simplify building, testing, and deployment.
