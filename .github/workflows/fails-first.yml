@@ -32,7 +32,7 @@ jobs:
       - name: Install clipboard support
         run: sudo apt-get update -q && sudo apt-get install -y -q xclip xvfb
       - name: Install andon
-        run: GOTOOLCHAIN=auto go install github.com/dvhthomas/andon/cmd/andon@v0.2.6-0.20261221180237-e64f35b09f96
+        run: GOTOOLCHAIN=auto go install github.com/dvhthomas/andon/cmd/andon@v0.2.6-0.20261221182215-fbd783a70d1f
       - name: Check the change's tests fail without it
         env:
           PR_BODY: ${{ github.event.pull_request.body }}
