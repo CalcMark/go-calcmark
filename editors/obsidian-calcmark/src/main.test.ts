@@ -1,20 +1,28 @@
 import { describe, it, expect } from 'vitest';
 import CalcMarkPlugin from './main';
-import type { Plugin as FakePlugin } from './test/obsidian-fake';
+import { files, type Plugin as FakePlugin } from './test/obsidian-fake';
 
 // spec: embedded and freeform modes — in Obsidian each fence shows results
 // from the whole note, evaluated top to bottom; nothing is written to it.
 
 const NOTE = '# Trip\n\n```cm\nhotel = $180\nstay = hotel * 4\n```\n\nSome prose.\n\n```calcmark\ntotal = stay + $100\n```\n';
 
-async function render(plugin: CalcMarkPlugin, language: string, source: string, lineStart: number | null) {
+const PATH = 'Trip.md';
+
+async function render(plugin: CalcMarkPlugin, language: string, source: string, lineStart: number | null, note = NOTE) {
 	const el = document.createElement('div');
+	document.body.appendChild(el);
 	const processor = (plugin as unknown as FakePlugin).processors.get(language)!;
 	await processor(source, el, {
-		getSectionInfo: () => (lineStart === null ? null : { text: NOTE, lineStart, lineEnd: lineStart + 3 })
+		sourcePath: PATH,
+		getSectionInfo: () => (lineStart === null ? null : { text: note, lineStart, lineEnd: lineStart + 3 })
 	});
 	return el;
 }
+
+const values = (el: HTMLElement) => [...el.querySelectorAll('.calcmark-value')].map((e) => e.textContent);
+const fake = (plugin: CalcMarkPlugin) => plugin as unknown as FakePlugin;
+const settle = () => new Promise((r) => setTimeout(r, 600));
 
 describe('CalcMark plugin', () => {
 	it('shows a later fence using names from an earlier one', async () => {
@@ -34,5 +42,31 @@ describe('CalcMark plugin', () => {
 		await plugin.onload();
 		const el = await render(plugin, 'cm', 'a = 2 * 3', null);
 		expect(el.querySelector('.calcmark-value')?.textContent).toBe('6');
+	}, 60_000);
+
+	// Obsidian re-renders only the block that changed, so a later fence on
+	// screen has to be redrawn by the plugin when an earlier one changes.
+	it('updates a later fence when an earlier fence is edited in the editor', async () => {
+		const plugin = new CalcMarkPlugin({} as never, {} as never);
+		await plugin.onload();
+		await render(plugin, 'cm', 'hotel = $180\nstay = hotel * 4', 2);
+		const second = await render(plugin, 'calcmark', 'total = stay + $100', 9);
+		expect(values(second)).toEqual(['$820.00']);
+
+		// The edit also adds a line, so the second fence moves down one line.
+		const edited = NOTE.replace('# Trip\n', '# Trip\nA new line.\n').replace('hotel = $180', 'hotel = $100');
+		await fake(plugin).app.workspace.trigger('editor-change', { getValue: () => edited }, { file: { path: PATH } });
+		await settle();
+		expect(values(second)).toEqual(['$500.00']);
+	}, 60_000);
+
+	it('updates fences when the note changes on disk', async () => {
+		const plugin = new CalcMarkPlugin({} as never, {} as never);
+		await plugin.onload();
+		const second = await render(plugin, 'calcmark', 'total = stay + $100', 9);
+		files.set(PATH, NOTE.replace('hotel = $180', 'hotel = $200'));
+		await fake(plugin).app.vault.trigger('modify', { path: PATH });
+		await settle();
+		expect(values(second)).toEqual(['$900.00']);
 	}, 60_000);
 });

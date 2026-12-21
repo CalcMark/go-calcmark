@@ -27,6 +27,20 @@ export function fenceAt(fences: readonly Fence[], sectionLineStart: number): Fen
 	return fences.find((f) => f.line === sectionLineStart + 1) ?? null;
 }
 
+/**
+ * The fence whose text is source, nearest to the 0-based line hint. A fence
+ * on screen keeps its text when lines above it are added or removed, so
+ * matching by text finds it after an edit moves it. Falls back to the
+ * fence at the hint. Pure.
+ */
+export function fenceFor(fences: readonly Fence[], source: string, lineHint: number): Fence | null {
+	const text = source.replace(/\n$/, '');
+	const matches = fences.filter((f) => f.lines.map((l) => l.source).join('\n') === text);
+	if (matches.length === 0) return fenceAt(fences, lineHint);
+	const distance = (f: Fence) => Math.abs(f.line - 1 - lineHint);
+	return matches.reduce((best, f) => (distance(f) < distance(best) ? f : best));
+}
+
 const DEFAULT_NOTES_KEPT = 8;
 
 /**
