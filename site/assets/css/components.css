@@ -366,6 +366,13 @@
 .docs-content {
   padding: var(--space-8) 0;
   max-width: var(--content-max-width);
+  /* A grid item's default min-width is its widest child; 0 lets long code and tables scroll inside it. */
+  min-width: 0;
+}
+
+/* A long inline command may break anywhere rather than run off a phone screen. */
+.docs-content :not(pre) > code {
+  overflow-wrap: anywhere;
 }
 
 /* Guide content — same readable width, centered without sidebar */
@@ -435,6 +442,7 @@
   font-size: var(--font-size-sm);
   color: var(--color-text);
   margin: 0;
+  max-width: 100%;
 }
 
 .hero-actions {
@@ -957,7 +965,14 @@ h6:hover .heading-anchor {
   }
 
   .feature-grid {
-    grid-template-columns: 1fr;
+    /* minmax(0, …) so a wide snippet can't push a card past the screen edge. */
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* Wide tables scroll sideways on their own instead of widening the page. */
+  .docs-content table {
+    display: block;
+    overflow-x: auto;
   }
 
   .nav-links {
