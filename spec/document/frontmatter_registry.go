@@ -117,7 +117,7 @@ var Registry = []RegisteredKey{
 	{
 		Name:           "mode",
 		Type:           FrontmatterKeyEnumString,
-		Doc:            "Which lines are calculations. 'freeform' (default for .cm) — bare calc lines and cm fences. 'embedded' (always for .md) — only cm fences; everything else is markdown.",
+		Doc:            "Who decides which lines are calculations. 'freeform' (default for .cm) — CalcMark calculates any line that parses, prose included. 'embedded' (always for .md) — only closed cm fences are calculated; everything else is markdown. Use embedded for prose-heavy documents or files a Markdown tool also renders.",
 		EnumValues:     []string{string(ModeEmbedded), string(ModeFreeform)},
 		NamespacedOnly: true,
 	},
