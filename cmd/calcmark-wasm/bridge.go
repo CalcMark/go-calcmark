@@ -1,7 +1,11 @@
 // Command calcmark-wasm is CalcMark compiled to WebAssembly for editor
 // plugins (the Obsidian plugin in editors/obsidian-calcmark). It exposes
-// one function, calcmarkFenceResults(source, optionsJSON), that returns a
-// note's fence results as JSON. Build it with:
+// calcmarkFenceResults(source, optionsJSON), which returns a note's fence
+// results as JSON, and calcmarkLSP(method, paramsJSON), which runs one
+// language server request in process (completion, hover, signature help,
+// didOpen/didChange); the server's notifications, such as diagnostics, go
+// to the JavaScript function calcmarkLSPNotify(method, paramsJSON) when
+// one is set. Build it with:
 //
 //	GOOS=js GOARCH=wasm go build -o calcmark.wasm ./cmd/calcmark-wasm
 package main
@@ -10,6 +14,7 @@ import (
 	"encoding/json"
 
 	calcmark "github.com/CalcMark/go-calcmark/v2"
+	"github.com/CalcMark/go-calcmark/v2/lsp"
 )
 
 // bridgeOptions is the JSON a plugin passes; every field is optional.
@@ -48,6 +53,24 @@ func encode(r bridgeResult) string {
 	out, err := json.Marshal(r)
 	if err != nil {
 		return `{"fences":[],"error":"internal: could not encode results"}`
+	}
+	return string(out)
+}
+
+// lspJSON runs one language server request and returns {"result": ...}
+// or {"error": "..."}. Never panics on bad input.
+func lspJSON(l *lsp.Local, method, params string) string {
+	if params == "" {
+		params = "{}"
+	}
+	result, err := l.Handle(method, json.RawMessage(params))
+	if err != nil {
+		out, _ := json.Marshal(map[string]string{"error": err.Error()})
+		return string(out)
+	}
+	out, err := json.Marshal(map[string]json.RawMessage{"result": result})
+	if err != nil {
+		return `{"error":"internal: could not encode the result"}`
 	}
 	return string(out)
 }

@@ -307,6 +307,15 @@ The CalcMark plugin for [Obsidian](https://obsidian.md) shows results beside eac
 
 **Install:** download `main.js`, `manifest.json` and `styles.css` from the latest `obsidian-v*` [release](https://github.com/CalcMark/go-calcmark/releases), put them in `<vault>/.obsidian/plugins/calcmark/`, and turn on **CalcMark** under Settings → Community plugins.
 
+**Editor help.** Inside a cm fence, Live Preview and Source mode get the same help as other editors, from the CalcMark language server built into the plugin:
+
+- Suggestions as you type: names defined above, `@globals`, functions, units and keywords, each with its current value or signature. Accepting a function leaves its argument selected for typing over.
+- The function's signature while you type its arguments, such as `sqrt(value)`.
+- A wavy underline under an error, with the message when you hover over it.
+- Hovering over a name shows its value.
+
+**CalcMark settings.** Obsidian shows the nested `calcmark:` frontmatter as one line of raw text, so the plugin has its own form for it. Click the calculator button in the note's header, or run **Edit CalcMark settings for this note** from the command palette. The form edits the note's values (globals), each with what CalcMark reads it as, or why it can't, as you type; exchange rates; unit conversion, scale and measurement; and the fiscal year. Saving writes them under `calcmark:` and leaves the rest of the frontmatter alone.
+
 A note with two fences, the second using the first:
 
 ````markdown

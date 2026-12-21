@@ -1,8 +1,13 @@
-import { Plugin, type Editor, type MarkdownFileInfo, type MarkdownPostProcessorContext, type TFile } from 'obsidian';
+import { MarkdownRenderer, MarkdownView, Notice, Plugin, type Editor, type MarkdownFileInfo, type MarkdownPostProcessorContext, type TFile } from 'obsidian';
+import type { EditorView } from '@codemirror/view';
 import wasmGz from '../build/calcmark.wasm.gz';
 import { startEngine, type Engine } from './engine';
 import { fenceFor, NoteResults } from './fences';
 import { renderFence } from './render';
+import { editorHelp, setDiagnostics } from './editor-help';
+import { LanguageClient, noteUri, type Diagnostic } from './language-client';
+import { SettingsModal } from './settings-modal';
+import { CalcSuggest } from './suggest';
 
 /** The info strings CalcMark calculates; any other fence stays code. */
 const CALC_LANGUAGES = ['cm', 'calcmark'];
@@ -32,8 +37,43 @@ export default class CalcMarkPlugin extends Plugin {
 	private readonly noteText = new Map<string, string>();
 	private readonly drawn = new Set<DrawnFence>();
 	private readonly pendingRedraws = new Map<string, ReturnType<typeof setTimeout>>();
+	private client: LanguageClient | null = null;
+	private readonly withSettingsButton = new WeakSet<MarkdownView>();
 
 	async onload(): Promise<void> {
+		// Editor help inside fences comes from the language server in the
+		// engine, which starts in the background.
+		void this.loadEngine().then((engine) => {
+			this.client = new LanguageClient(engine, (uri, diagnostics) => this.showDiagnostics(uri, diagnostics));
+			const active = this.app.workspace.getActiveViewOfType(MarkdownView);
+			if (active?.file) this.client.sync(noteUri(active.file.path), active.editor.getValue());
+		});
+		this.registerEditorSuggest(new CalcSuggest(this.app, () => this.client));
+		this.registerEditorExtension(
+			editorHelp(
+				() => this.client,
+				(markdown, el, path) => void MarkdownRenderer.render(this.app, markdown, el, path, this)
+			)
+		);
+		this.addCommand({
+			id: 'edit-settings',
+			name: 'Edit CalcMark settings for this note',
+			checkCallback: (checking) => {
+				const file = this.app.workspace.getActiveFile();
+				if (!file || file.extension !== 'md') return false;
+				if (!checking) void this.openSettings(file);
+				return true;
+			}
+		});
+		this.registerEvent(
+			this.app.workspace.on('file-menu', (menu, file) => {
+				if (!('extension' in file) || (file as TFile).extension !== 'md') return;
+				menu.addItem((item) => item.setTitle('CalcMark settings').setIcon('calculator').onClick(() => void this.openSettings(file as TFile)));
+			})
+		);
+		this.registerEvent(this.app.workspace.on('active-leaf-change', () => this.addSettingsButton()));
+		this.app.workspace.onLayoutReady(() => this.addSettingsButton());
+
 		for (const language of CALC_LANGUAGES) {
 			this.registerMarkdownCodeBlockProcessor(language, (source, el, ctx) =>
 				this.renderBlock(source, el, ctx)
@@ -84,7 +124,36 @@ export default class CalcMarkPlugin extends Plugin {
 		}
 	}
 
+	private async openSettings(file: TFile): Promise<void> {
+		try {
+			new SettingsModal(this.app, file, await this.loadEngine()).open();
+		} catch (err) {
+			new Notice(`CalcMark could not start: ${String(err)}`);
+		}
+	}
+
+	/** A calculator button in the note's header opens its CalcMark settings. */
+	private addSettingsButton(): void {
+		const view = this.app.workspace.getActiveViewOfType(MarkdownView);
+		if (!view || this.withSettingsButton.has(view)) return;
+		this.withSettingsButton.add(view);
+		view.addAction('calculator', 'CalcMark settings', () => {
+			if (view.file) void this.openSettings(view.file);
+		});
+	}
+
+	/** Sends a note's diagnostics to every editor showing it. */
+	private showDiagnostics(uri: string, diagnostics: Diagnostic[]): void {
+		for (const leaf of this.app.workspace.getLeavesOfType('markdown')) {
+			const view = leaf.view;
+			if (!(view instanceof MarkdownView) || !view.file || noteUri(view.file.path) !== uri) continue;
+			const cm = (view.editor as unknown as { cm?: EditorView }).cm;
+			cm?.dispatch({ effects: setDiagnostics.of(diagnostics) });
+		}
+	}
+
 	private noteChanged(path: string | undefined, text: string): void {
+		if (path) this.client?.sync(noteUri(path), text);
 		if (!path || this.noteText.get(path) === text) return;
 		this.noteText.set(path, text);
 		clearTimeout(this.pendingRedraws.get(path));

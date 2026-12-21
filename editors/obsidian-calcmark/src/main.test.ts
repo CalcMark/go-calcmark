@@ -69,4 +69,10 @@ describe('CalcMark plugin', () => {
 		await settle();
 		expect(values(second)).toEqual(['$900.00']);
 	}, 60_000);
+
+	it('offers a command to edit the note’s CalcMark settings', async () => {
+		const plugin = new CalcMarkPlugin({} as never, {} as never);
+		await plugin.onload();
+		expect(fake(plugin).commands.map((c) => c.id)).toContain('edit-settings');
+	});
 });

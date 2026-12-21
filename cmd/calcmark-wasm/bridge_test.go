@@ -2,7 +2,10 @@ package main
 
 import (
 	"encoding/json"
+	"strings"
 	"testing"
+
+	"github.com/CalcMark/go-calcmark/v2/lsp"
 )
 
 // The WASM build hands an editor plugin each fence's results as JSON.
@@ -43,5 +46,30 @@ func TestFenceResultsJSON_BadOptionsAreAnError(t *testing.T) {
 	var out bridgeOut
 	if err := json.Unmarshal([]byte(fenceResultsJSON("", "{")), &out); err != nil || out.Error == "" {
 		t.Errorf("want an error field, got %+v (%v)", out, err)
+	}
+}
+
+// The plugin also talks to the language server through the bridge, for
+// completion, hover and diagnostics inside a note's fences.
+func TestLSPJSON_AnswersARequest(t *testing.T) {
+	l := lsp.NewLocal(func(string, any) {})
+	open := `{"textDocument":{"uri":"obsidian://v/N.md","languageId":"markdown","version":1,"text":"` + "```cm\\na = 2\\n```\\n" + `"}}`
+	if out := lspJSON(l, "textDocument/didOpen", open); out != `{"result":null}` {
+		t.Fatalf("didOpen: %s", out)
+	}
+	out := lspJSON(l, "textDocument/hover", `{"textDocument":{"uri":"obsidian://v/N.md"},"position":{"line":1,"character":0}}`)
+	var reply struct {
+		Result json.RawMessage `json:"result"`
+		Error  string          `json:"error"`
+	}
+	if err := json.Unmarshal([]byte(out), &reply); err != nil || reply.Error != "" || len(reply.Result) < 10 {
+		t.Errorf("hover: %s", out)
+	}
+}
+
+func TestLSPJSON_ReportsErrors(t *testing.T) {
+	l := lsp.NewLocal(func(string, any) {})
+	if out := lspJSON(l, "no/such", `{}`); !strings.Contains(out, `"error"`) {
+		t.Errorf("got %s", out)
 	}
 }

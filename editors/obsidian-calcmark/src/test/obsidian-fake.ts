@@ -25,6 +25,26 @@ export class Events {
 }
 
 export class MarkdownView {}
+export class MarkdownRenderer {
+	static async render(): Promise<void> {}
+}
+export class Notice {
+	constructor(public message: string) {}
+}
+export class Modal {
+	constructor(public app: unknown) {}
+	open(): void {}
+	close(): void {}
+}
+export class Setting {}
+export class EditorSuggest<T> {
+	context: unknown = null;
+	constructor(public app: unknown) {}
+	close(): void {}
+	declare _item?: T;
+}
+/** Stands in for Obsidian's CM6 field naming the note an editor shows. */
+export const editorInfoField = {};
 
 /** Note texts the fake vault reads back, by path. */
 export const files = new Map<string, string>();
@@ -34,8 +54,19 @@ export class Plugin {
 	processors = new Map<string, Processor>();
 	app = {
 		vault: Object.assign(new Events(), { cachedRead: async (file: TFile) => files.get(file.path) ?? '' }),
-		workspace: new Events()
+		workspace: Object.assign(new Events(), {
+			getActiveViewOfType: () => null,
+			getActiveFile: () => null,
+			getLeavesOfType: () => [],
+			onLayoutReady: (cb: () => void) => cb()
+		})
 	};
+	commands: { id: string }[] = [];
+	addCommand(command: { id: string }): void {
+		this.commands.push(command);
+	}
+	registerEditorSuggest(): void {}
+	registerEditorExtension(): void {}
 	registerMarkdownCodeBlockProcessor(language: string, processor: Processor): void {
 		this.processors.set(language, processor);
 	}
