@@ -126,6 +126,27 @@ func TestToFreeform_RemovesTheModeKey(t *testing.T) {
 	}
 }
 
+// A .cm file that declares calcmark.mode: embedded (what calcmark.app
+// stores) must convert exactly like a .md file: the mode key in the source
+// must not make the freeform check read every bare line as prose.
+func TestToFreeform_SourceDeclaringEmbeddedMode(t *testing.T) {
+	src := "---\ncalcmark:\n  mode: embedded\n---\nWe hike for\n3 hours\n\n```cm\nrent = 1200\nfood = 400\n```\n"
+	got, report, err := ToFreeform(src, FreeformOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "We hike for\n```text\n3 hours\n```\n\nrent = 1200\nfood = 400\n"
+	if got != want {
+		t.Errorf("got\n%q\nwant\n%q", got, want)
+	}
+	if len(report.ErrorLines) != 0 {
+		t.Errorf("ErrorLines = %v, want none", report.ErrorLines)
+	}
+	if !slices.Equal(report.ProtectedLines, []int{6}) {
+		t.Errorf("ProtectedLines = %v, want [6]", report.ProtectedLines)
+	}
+}
+
 // Round trips over every golden .cm example: freeform → embedded and back
 // must evaluate to the same results as the original.
 func TestModeConversion_RoundTripsKeepResults(t *testing.T) {

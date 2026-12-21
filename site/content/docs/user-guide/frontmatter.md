@@ -24,11 +24,71 @@ calcmark:
 ---
 ```
 
-`mode` says which lines are calculations. `freeform`, the default for `.cm` files, treats bare calc lines and `cm` fences as calculations. `embedded` treats only closed `` ```cm `` and `` ```calcmark `` fences as calculations and everything else as markdown. A `.md` file is always embedded. `mode` is only read under `calcmark:`; a top-level `mode:` belongs to another tool.
+`mode` says how CalcMark tells calculations apart from prose. Most documents never need it; see [Freeform or embedded](#mode) for when you do.
 
 Documents written before the `calcmark:` key keep working: `globals`, `exchange`, `scale`, `convert_to`, `measurement`, `fiscal_year_starts` and `calendar_year_offset` are still read at the top level. Editors with CalcMark LSP support mark them with a hint and offer a quick fix, **Move CalcMark settings under calcmark:**, that moves them without changing what they mean. The CalcMark web editor's frontmatter panel always writes under `calcmark:`, and the first setting you change there moves any top-level ones too. Setting the same key in both places is an error. A key under `calcmark:` that CalcMark doesn't know gets a warning, since it is usually a typo.
 
 The examples below use the shorter top-level form for brevity; under `calcmark:` each key is indented one level.
+
+### Freeform or embedded: the `mode` key {#mode}
+
+A CalcMark document mixes calculations and prose, so something has to decide which line is which. `mode` picks who decides: CalcMark, or you.
+
+**`freeform`** (the default for `.cm` files): you just type. CalcMark reads every line, and any line that is a valid calculation is calculated. Everything else is prose. This is what makes a scratchpad fast, because there is nothing to mark up:
+
+```calcmark
+rent = 1200
+food = 400
+total = rent + food
+```
+
+The cost is that CalcMark has to guess, and a line of prose that happens to be a valid calculation is calculated. In this freeform document the second line of the sentence is a quantity, `3 hours`, so it is pulled out of the paragraph and shown as a result:
+
+````text
+# Trip
+
+We hike for
+3 hours
+````
+
+**`embedded`**: you mark every calculation by putting it in a `` ```cm `` or `` ```calcmark `` fence. Only closed fences are calculated, nothing outside them is ever read as a calculation, and the file is ordinary Markdown that GitHub, Obsidian or Hugo can render:
+
+````text
+---
+calcmark:
+  mode: embedded
+---
+# Trip
+
+We hike for
+3 hours
+
+```cm
+rent = 1200
+food = 400
+total = rent + food
+```
+
+The total is {{ total }}.
+````
+
+Here `3 hours` stays part of the sentence, and the fences share one scope from top to bottom exactly as freeform lines do, so `{{ total }}` in the prose still shows `1,600`.
+
+Which one to use:
+
+| Situation | Mode |
+|---|---|
+| A quick `.cm` scratchpad or a document that is mostly numbers | Leave `mode` out (freeform) |
+| A `.cm` document that is mostly prose, or one where a sentence keeps turning into a calculation | `embedded` |
+| A `.cm` file you also want a Markdown tool to render | `embedded` |
+| A `.md` or `.markdown` file | Leave `mode` out: Markdown files are always embedded, whatever the key says |
+
+A few more things to know:
+
+- `mode` only changes which lines are calculations. The language, results and scope are the same in both.
+- The CalcMark web editor stores its documents in embedded form and hides the fences and the `mode: embedded` line while you edit, so you type as if the document were freeform. That is why a document exported from it as `.cm` starts with `mode: embedded` when you never wrote it.
+- `mode` is only read under `calcmark:`. A top-level `mode:` belongs to another tool, and CalcMark ignores it.
+- To turn a freeform `.cm` file into embedded `.md` source, wrapping each run of calculations in a fence, use `cm convert doc.cm --to=md --raw`. `cm convert doc.cm --to=cm --raw` goes the other way for a `.cm` file that sets `mode: embedded`: it unwraps the fences and removes the key. See [Switching between freeform and embedded source](/docs/cli-reference/#raw).
 
 ### Global Variables {#global-variables}
 

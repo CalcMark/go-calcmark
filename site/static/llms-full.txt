@@ -1374,7 +1374,7 @@ Configure how ambiguous unit names are interpreted. Each axis is independent. On
       mass: troy
 
 ### mode
-Which lines are calculations. 'freeform' (default for .cm files) reads bare calc lines and cm fences as calculations. 'embedded' (always for .md files) reads only closed ```cm and ```calcmark fences as calculations; everything else is markdown. Read only under the calcmark: key, because a top-level mode: belongs to other tools.
+Who decides which lines are calculations. 'freeform' (default for .cm files): CalcMark does, so any line that is a valid calculation is calculated, including prose that happens to look like one (a line reading '3 hours'). 'embedded' (always for .md files): you do, by putting calculations in closed ```cm or ```calcmark fences; nothing else is calculated and the file is plain Markdown. Use embedded for prose-heavy documents or files a Markdown tool also renders. Read only under the calcmark: key, because a top-level mode: belongs to other tools.
 
     mode: embedded
 
