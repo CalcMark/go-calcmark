@@ -112,7 +112,7 @@ key cmd+a
 key shift+right
 ----
 -- debug:
-mode=StateDefault cursorLine=2 cursorCol=4 cursorVisual=2 cursorHighlight=2 scrollOffset=0 totalSource=3 totalVisual=3 editBuf="y## = 30" selectionAnchorLine=0 selectionAnchorCol=0 sourcePreviewMatch=true cursorInBounds=true highlightMatch=true mappingComplete=true
+mode=StateDefault cursorLine=2 cursorCol=8 cursorVisual=2 cursorHighlight=2 scrollOffset=0 totalSource=3 totalVisual=3 editBuf="y## = 30" selectionAnchorLine=0 selectionAnchorCol=0 sourcePreviewMatch=true cursorInBounds=true highlightMatch=true mappingComplete=true
 
 # Shift+Ctrl+Home selects from cursor to document start
 # First clear selection and navigate to a middle position
@@ -122,14 +122,14 @@ key down
 key shift+ctrl+home
 ----
 -- debug:
-mode=StateDefault cursorLine=0 cursorCol=0 cursorVisual=0 cursorHighlight=0 scrollOffset=0 totalSource=3 totalVisual=3 editBuf="# Header" selectionAnchorLine=2 selectionAnchorCol=4 sourcePreviewMatch=true cursorInBounds=true highlightMatch=true mappingComplete=true
+mode=StateDefault cursorLine=0 cursorCol=0 cursorVisual=0 cursorHighlight=0 scrollOffset=0 totalSource=3 totalVisual=3 editBuf="# Header" selectionAnchorLine=2 selectionAnchorCol=8 sourcePreviewMatch=true cursorInBounds=true highlightMatch=true mappingComplete=true
 
 # Shift+Ctrl+End selects from cursor to document end
 run observe=debug
 key shift+ctrl+end
 ----
 -- debug:
-mode=StateDefault cursorLine=2 cursorCol=8 cursorVisual=2 cursorHighlight=2 scrollOffset=0 totalSource=3 totalVisual=3 editBuf="y## = 30" selectionAnchorLine=2 selectionAnchorCol=4 sourcePreviewMatch=true cursorInBounds=true highlightMatch=true mappingComplete=true
+mode=StateDefault cursorLine=2 cursorCol=8 cursorVisual=2 cursorHighlight=2 scrollOffset=0 totalSource=3 totalVisual=3 editBuf="y## = 30" selectionAnchorLine=2 selectionAnchorCol=8 sourcePreviewMatch=true cursorInBounds=true highlightMatch=true mappingComplete=true
 
 # Shift+Ctrl+Left selects word to the left
 # Navigate to a position with text before cursor
