@@ -135,6 +135,19 @@ func (r *FrontmatterRegion) findNamespace() {
 	}
 }
 
+// settingsBeside returns the CalcMark settings on lines other than line, in
+// the `calcmark:` block or in the older top-level form.
+func (r FrontmatterRegion) settingsBeside(line int) map[string]bool {
+	taken := map[string]bool{}
+	for i, name := range r.NamespaceKeyLines {
+		taken[name] = taken[name] || i != line
+	}
+	for _, name := range r.KeyLines {
+		taken[name] = taken[name] || specDoc.IsLegacyKey(name)
+	}
+	return taken
+}
+
 // inNamespace reports whether line falls inside the `calcmark:` block, below
 // its key line.
 func (r FrontmatterRegion) inNamespace(line int) bool {

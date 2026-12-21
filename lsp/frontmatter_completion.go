@@ -16,15 +16,15 @@ import (
 //     at a value position with no fixed set of values
 //   - inside a setting that takes a map (`measurement:`), its sub-keys that
 //     aren't set yet, or the accepted values of the sub-key being filled in
-//   - all registered keys (sorted alphabetically by name) when the cursor is
-//     at a key position inside the region, including blank lines
+//   - the registered keys that aren't set yet (sorted by name) when the cursor
+//     is at a key position under `calcmark:`, including blank lines
 //   - the enum values of the key (sorted) when the cursor is at a value
 //     position for an EnumString-typed registered key
 //
 // Filtering decision: prefix filtering is intentionally NOT performed
 // server-side. LSP clients filter the returned list client-side as the user
-// types; returning the full registry keeps the server stateless and matches
-// how the existing calc-block completion surfaces all functions/units.
+// types, which matches how the existing calc-block completion surfaces all
+// functions/units.
 //
 // Complexity per D10: O(|Registry|) ≈ 6 iterations for the key branch;
 // O(|EnumValues|) for the value branch.
@@ -48,12 +48,15 @@ func buildFrontmatterCompletions(source string, position protocol.Position) []pr
 	case CursorFence, CursorOutside:
 		return nil
 	case CursorKey:
-		if !ctx.Namespaced {
+		if !ctx.Namespaced || startsAtMargin(lineText) {
 			// New settings go under `calcmark:`; legacy top-level keys still
 			// work but aren't offered.
+			if start := region.namespaceStart; start > 0 && start != int(position.Line) {
+				return nil
+			}
 			return []protocol.CompletionItem{namespaceCompletion()}
 		}
-		return registeredKeyCompletions(lineText)
+		return registeredKeyCompletions(lineText, region.settingsBeside(int(position.Line)))
 	case CursorValue:
 		key, found := calcMarkKeyAt(ctx)
 		if !found {
@@ -85,6 +88,12 @@ func namespaceCompletion() protocol.CompletionItem {
 	}
 }
 
+// startsAtMargin reports whether text starts at column 0, where a name is a
+// top-level key even below the `calcmark:` block.
+func startsAtMargin(lineText string) bool {
+	return strings.TrimSpace(lineText) != "" && leadingSpace(lineText) == 0
+}
+
 // calcMarkKeyAt returns the registered key the cursor context names, if that
 // key is CalcMark's where it sits: anywhere under `calcmark:`, and at the top
 // level only for legacy keys (so a top-level `mode:` stays another tool's).
@@ -99,12 +108,15 @@ func calcMarkKeyAt(ctx CursorContext) (specDoc.RegisteredKey, bool) {
 }
 
 // registeredKeyCompletions returns one CompletionItem per entry in the
-// frontmatter Registry, sorted by label. A key typed on a line without a
-// colon brings its own.
-func registeredKeyCompletions(lineText string) []protocol.CompletionItem {
+// frontmatter Registry that isn't in taken, sorted by label. A key typed on a
+// line without a colon brings its own.
+func registeredKeyCompletions(lineText string, taken map[string]bool) []protocol.CompletionItem {
 	items := make([]protocol.CompletionItem, 0, len(specDoc.Registry))
 	kind := protocol.CompletionItemKindProperty
 	for _, key := range specDoc.Registry {
+		if taken[key.Name] {
+			continue
+		}
 		detail := frontmatterTypeLabel(key)
 		label := key.Name
 		insertText := key.Name

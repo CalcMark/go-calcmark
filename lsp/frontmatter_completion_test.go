@@ -157,12 +157,12 @@ func TestFrontmatterCompletion_Fence(t *testing.T) {
 }
 
 // TestFrontmatterCompletion_BlankLine — blank line inside the `calcmark:`
-// block → all registered keys (author about to type a new key).
+// block → the registered keys that aren't set yet (convert_to is).
 func TestFrontmatterCompletion_BlankLine(t *testing.T) {
 	src := "---\ncalcmark:\n  convert_to: si\n  \n---\n"
 	items := buildFrontmatterCompletions(src, protocol.Position{Line: 3, Character: 2})
-	if len(items) != len(registryKeyNames) {
-		t.Fatalf("expected %d items on blank line, got %d", len(registryKeyNames), len(items))
+	if want := len(registryKeyNames) - 1; len(items) != want {
+		t.Fatalf("expected %d items on blank line, got %d", want, len(items))
 	}
 }
 
