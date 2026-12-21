@@ -12,6 +12,8 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
+	"os"
 
 	calcmark "github.com/CalcMark/go-calcmark/v2"
 	"github.com/CalcMark/go-calcmark/v2/lsp"
@@ -73,4 +75,24 @@ func lspJSON(l *lsp.Local, method, params string) string {
 		return `{"error":"internal: could not encode the result"}`
 	}
 	return string(out)
+}
+
+// guardNotify adapts the editor's notification function for lsp.NewLocal:
+// params go as JSON, and a panic in the editor's handler drops that one
+// notification instead of ending the program. In WebAssembly a JavaScript
+// exception surfaces as a Go panic, and an unrecovered one stops the engine
+// for the rest of the session.
+func guardNotify(notify func(method, paramsJSON string)) func(method string, params any) {
+	return func(method string, params any) {
+		raw, err := json.Marshal(params)
+		if err != nil {
+			return
+		}
+		defer func() {
+			if r := recover(); r != nil {
+				fmt.Fprintf(os.Stderr, "calcmark: %s handler failed: %v\n", method, r)
+			}
+		}()
+		notify(method, string(raw))
+	}
 }

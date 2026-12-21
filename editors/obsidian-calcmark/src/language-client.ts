@@ -48,7 +48,16 @@ export class LanguageClient {
 		engine.onNotify((method, params) => {
 			if (method !== 'textDocument/publishDiagnostics') return;
 			const p = params as { uri: string; diagnostics: Diagnostic[] | null };
-			onDiagnostics(p.uri, p.diagnostics ?? []);
+			// The engine sends this while it handles a sync, which may come
+			// from inside a CodeMirror update. Hand it over once that call has
+			// returned, and keep a failing listener away from the engine.
+			queueMicrotask(() => {
+				try {
+					onDiagnostics(p.uri, p.diagnostics ?? []);
+				} catch (err) {
+					console.error('CalcMark: showing diagnostics failed', err);
+				}
+			});
 		});
 	}
 

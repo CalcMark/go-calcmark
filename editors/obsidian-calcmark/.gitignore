@@ -1,3 +1,5 @@
 node_modules/
 main.js
 build/
+e2e/.cache/
+dist/

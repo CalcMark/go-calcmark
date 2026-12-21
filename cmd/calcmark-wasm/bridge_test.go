@@ -73,3 +73,33 @@ func TestLSPJSON_ReportsErrors(t *testing.T) {
 		t.Errorf("got %s", out)
 	}
 }
+
+// A notification handler in the editor that throws (CodeMirror refuses an
+// update made while another is running) must not take the engine down: in
+// WebAssembly that panic ends the Go program for the rest of the session.
+func TestLSPJSON_SurvivesANotifyHandlerThatPanics(t *testing.T) {
+	calls := 0
+	server := lsp.NewLocal(guardNotify(func(method, params string) {
+		calls++
+		panic("Calls to EditorView.update are not allowed while an update is in progress")
+	}))
+	open := `{"textDocument":{"uri":"file:///n.md","languageId":"markdown","version":1,"text":"` + "```cm\\na = nope\\n```\\n" + `"}}`
+	if out := lspJSON(server, "textDocument/didOpen", open); strings.Contains(out, `"error"`) {
+		t.Fatalf("didOpen failed: %s", out)
+	}
+	if calls == 0 {
+		t.Fatal("the diagnostics notification never reached the handler")
+	}
+	out := lspJSON(server, "textDocument/completion", `{"textDocument":{"uri":"file:///n.md"},"position":{"line":1,"character":5}}`)
+	if !strings.Contains(out, `"result"`) {
+		t.Errorf("the server stopped answering after the handler panicked: %s", out)
+	}
+}
+
+func TestGuardNotify_PassesParamsAsJSON(t *testing.T) {
+	var gotMethod, gotParams string
+	guardNotify(func(method, params string) { gotMethod, gotParams = method, params })("textDocument/publishDiagnostics", map[string]int{"version": 2})
+	if gotMethod != "textDocument/publishDiagnostics" || gotParams != `{"version":2}` {
+		t.Errorf("got %q %q", gotMethod, gotParams)
+	}
+}

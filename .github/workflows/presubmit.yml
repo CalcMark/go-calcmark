@@ -64,6 +64,26 @@ jobs:
       - name: Test (builds the WebAssembly engine first)
         working-directory: editors/obsidian-calcmark
         run: npm test
+      - name: Build
+        working-directory: editors/obsidian-calcmark
+        run: npm run build
+      - name: Cache the Obsidian app
+        uses: actions/cache@v4
+        with:
+          path: editors/obsidian-calcmark/e2e/.cache/obsidian-*
+          key: obsidian-app-${{ hashFiles('editors/obsidian-calcmark/e2e/obsidian-app.mjs') }}
+      # The built plugin inside the real Obsidian app: results, later fences
+      # updating, autocomplete, error underlines and the settings form.
+      - name: Test in Obsidian
+        working-directory: editors/obsidian-calcmark
+        run: xvfb-run -a npm run test:obsidian
+      - name: Screenshots of failed Obsidian tests
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: obsidian-failures
+          path: editors/obsidian-calcmark/e2e/.cache/failures/
+          if-no-files-found: ignore
 
   quality:
     name: gofmt, vet, staticcheck, modernize

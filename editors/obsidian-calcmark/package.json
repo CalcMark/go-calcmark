@@ -1,24 +1,27 @@
 {
-  "name": "obsidian-calcmark",
-  "version": "0.2.0",
-  "private": true,
-  "description": "CalcMark results beside the cm fences of an Obsidian note",
-  "license": "MIT",
-  "type": "module",
-  "scripts": {
-    "build:wasm": "node scripts/build-wasm.mjs",
-    "build": "npm run build:wasm && node scripts/bundle.mjs",
-    "test": "npm run build:wasm && vitest run",
-    "typecheck": "tsc --noEmit"
-  },
-  "devDependencies": {
-    "@types/node": "^22.20.8",
-    "esbuild": "^0.25.0",
-    "jsdom": "^26.0.0",
-    "obsidian": "^1.8.7",
-    "typescript": "^5.7.0",
-    "vitest": "^3.0.0",
-    "@codemirror/state": "^6.7.6",
-    "@codemirror/view": "^6.43.13"
-  }
+	"name": "obsidian-calcmark",
+	"version": "0.2.0",
+	"private": true,
+	"description": "CalcMark results beside the cm fences of an Obsidian note",
+	"license": "MIT",
+	"type": "module",
+	"scripts": {
+		"build:wasm": "node scripts/build-wasm.mjs",
+		"build": "npm run build:wasm && node scripts/bundle.mjs",
+		"test": "npm run build:wasm && vitest run",
+		"typecheck": "tsc --noEmit",
+		"test:obsidian": "node scripts/package.mjs v0.0.0-e2e && node --test --test-concurrency=1 --test-timeout=180000 e2e/install.e2e.mjs e2e/plugin.e2e.mjs",
+		"package": "node scripts/package.mjs"
+	},
+	"devDependencies": {
+		"@codemirror/state": "^6.7.6",
+		"@codemirror/view": "^6.43.13",
+		"@types/node": "^22.20.8",
+		"esbuild": "^0.25.0",
+		"jsdom": "^26.0.0",
+		"obsidian": "^1.8.7",
+		"playwright-core": "1.66.1",
+		"typescript": "^5.7.0",
+		"vitest": "^3.0.0"
+	}
 }
