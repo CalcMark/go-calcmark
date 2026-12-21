@@ -53,6 +53,30 @@ func TestFrontmatterCompletion_NestedSettings(t *testing.T) {
 	}
 }
 
+// Offering a setting that is already there would only write it twice, which
+// is an error.
+func TestFrontmatterCompletion_SettingsAlreadyThere(t *testing.T) {
+	cases := map[string]struct{ body, gone, kept string }{
+		"another setting under calcmark:": {"calcmark:\n  mode: freeform\n  m|\n", "mode", "measurement"},
+		"a setting further down":          {"calcmark:\n  m|\n  measurement:\n    ton: short\n", "measurement", "mode"},
+		"the older top-level form":        {"scale: 2\ncalcmark:\n  s|\n", "scale", "mode"},
+		"the setting being renamed":       {"calcmark:\n  mode|: freeform\n", "", "mode"},
+		"calcmark: itself":                {"calcmark:\n  mode: freeform\nca|\n", "calcmark", ""},
+		"the first calcmark:":             {"title: a\nca|\n", "", "calcmark"},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			got := itemLabelList(completeAt(t, "---\n"+tc.body+"---\n"))
+			if tc.gone != "" && slices.Contains(got, tc.gone) {
+				t.Errorf("offers %q again: %v", tc.gone, got)
+			}
+			if tc.kept != "" && !slices.Contains(got, tc.kept) {
+				t.Errorf("doesn't offer %q: %v", tc.kept, got)
+			}
+		})
+	}
+}
+
 func TestFrontmatterCompletion_UnitCategories(t *testing.T) {
 	for _, body := range []string{
 		"calcmark:\n  scale:\n    factor: 2\n    unit_categories: [|]\n",
