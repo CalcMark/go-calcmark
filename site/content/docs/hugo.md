@@ -29,7 +29,7 @@ cm fences --hugo content -o data/calcmark.json
 hugo build
 ```
 
-`data/calcmark.json` holds every page under `content/` that has a cm fence, keyed by the page's path and then by the fence's position on the page. Run the command again whenever a page changes. A fence whose text no longer matches the data shows as plain code, never with an old result.
+`cm fences` makes the `data` directory if the site doesn't have one yet. `data/calcmark.json` holds every page under `content/` that has a cm fence, keyed by the page's path and then by the fence's position on the page. Run the command again whenever a page changes. A fence whose text no longer matches the data shows as plain code, never with an old result.
 
 **3. Write the page.** For example `content/posts/rent.md`:
 
@@ -65,7 +65,7 @@ year = rent * 12
 
 CalcMark settings such as `globals`, `exchange` and `scale` go under the page's `calcmark:` frontmatter key, next to Hugo's own keys. See [Frontmatter](/docs/user-guide/frontmatter/).
 
-The module's styles use classes you can override: `calcmark-fence`, `calcmark-source`, `calcmark-value`, `calcmark-error` and `calcmark-inline`.
+On a narrow column, such as a phone, each result moves under its line instead of running off the right edge. The module's styles use classes you can override: `calcmark-fence`, `calcmark-source`, `calcmark-value`, `calcmark-error` and `calcmark-inline`.
 
 ## Converting the page instead {#convert}
 

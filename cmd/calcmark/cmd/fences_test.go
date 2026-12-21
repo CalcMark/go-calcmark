@@ -74,6 +74,20 @@ func TestFences_HugoWritesOneDataFileKeyedByPageAndOrdinal(t *testing.T) {
 	}
 }
 
+// A new Hugo site has no data directory yet; -o makes it.
+func TestFences_OutputMakesItsDirectory(t *testing.T) {
+	post := writeTempFile(t, "rent.md", fencesPost)
+	site := t.TempDir()
+	run := exec.Command(buildCM(t), "fences", post, "-o", filepath.Join("data", "calcmark.json"))
+	run.Dir = site
+	if out, err := run.CombinedOutput(); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	if _, err := os.Stat(filepath.Join(site, "data", "calcmark.json")); err != nil {
+		t.Error(err)
+	}
+}
+
 func TestFences_RejectsOtherFileTypes(t *testing.T) {
 	path := writeTempFile(t, "notes.txt", "```cm\na = 1\n```\n")
 	if _, _, err := runCMRaw(t, "fences", path); err == nil {
