@@ -33,6 +33,11 @@ track every release going forward.
 
 ### Fixed
 
+- **calcmark.org on phones.** Docs pages no longer run wider than a phone
+  screen (up to 824px on a 390px phone). Wide code blocks and tables now
+  scroll on their own, long inline commands wrap, and the home page's
+  feature cards and install command fit.
+
 - **Obsidian: `*` in a fence is multiplication.** Obsidian pairs `*` as
   Markdown emphasis even inside code fences, so typing `2 * 3` in a cm
   fence gave `2 * 3*`. Inside cm fences the plugin now inserts `*` as
