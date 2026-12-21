@@ -71,7 +71,7 @@ Dylan approves with an `/approve` comment on the issue (`/revise <why>` sends it
 
 ## Every change to code starts with a failing test
 
-Any time you find an issue while creating something, write a test that shows it and watch it fail before you change the code (Dylan, 2026-12-21: "you must ... follow the guidance to create a failing test. Otherwise, the changes should be rejected immediately"). **The `Fails first` workflow** (`andon fails-first`) enforces it: a PR that changes `.go` code must change a test (a `_test.go` file or golden `testdata/`), and those tests must fail on the commit the branch left from and pass at the head. A change no user or caller can observe (a refactor, a version bump) says why in the PR body with a line `No failing test needed: <why>`. Never use the opt-out for a fix or a feature. A flaky test makes this check unreliable: fix the flake, never retry until green.
+Any time you find an issue while creating something, write a test that shows it and watch it fail before you change the code (Dylan, 2026-12-21: "you must ... follow the guidance to create a failing test. Otherwise, the changes should be rejected immediately"). **The `Fails first` workflow** (`andon fails-first`) enforces it: a PR that changes `.go` code must change a test (a `_test.go` file or golden `testdata/`), and those tests must fail on the commit the branch left from and pass at the head. Only Dylan can let a change through without one: a comment he types on the PR, `/skip fails-first <why>`, re-runs the check and passes it. A line in the PR body does not count, and an agent never posts the `/skip`. Ask him only for a change no user or caller can observe (a refactor); never for a fix or a feature. A flaky test makes this check unreliable: fix the flake, never retry until green.
 
 ## Tools
 
@@ -81,3 +81,7 @@ Any time you find an issue while creating something, write a test that shows it 
 - Run `task quality` to assess quality.
 - GoReleaser is used for releases on GitHub.
 
+
+## The factory's rules change only with Dylan's approval
+
+**The `andon` workflow** (`andon pr-check`) fails a PR that changes `.github/workflows/**`, `.githooks/**` or `.claude/settings.json` until Dylan comments `/approve` on it, typed on GitHub after the latest push. It runs from `main`'s copy of the workflow, so a PR cannot edit the check that judges it. A comment an agent posts with his token through an app never counts. Ask Dylan for the `/approve`; never post it.
