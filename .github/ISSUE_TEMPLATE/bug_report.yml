@@ -1,0 +1,49 @@
+name: Report a bug
+description: Something gives a wrong answer, an error you didn't expect, or doesn't work.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting this. The quickest bugs to fix come with the exact text that goes wrong.
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where did it happen?
+      options:
+        - calcmark.app (the web app)
+        - cm command line tool or terminal editor
+        - Obsidian plugin
+        - Hugo module
+        - VS Code, Zed or another code editor
+        - calcmark.org docs
+        - Somewhere else
+    validations:
+      required: true
+  - type: textarea
+    id: input
+    attributes:
+      label: What did you type?
+      description: Paste the lines or document that go wrong. Leave out anything private.
+      render: markdown
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?
+      placeholder: "lunch should be $13.00"
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: What happened instead?
+      description: The result or error you saw. Screenshots help; drag them into this box.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: "`cm version` in a terminal, or the version beside CalcMark in Obsidian's Settings → Community plugins. Leave blank for calcmark.app."

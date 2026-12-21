@@ -38,8 +38,10 @@ export function obsidianBinary(version = OBSIDIAN_VERSION) {
  * plugin is already in .obsidian/plugins/calcmark/ and turned on; without,
  * the vault is a fresh one a person would install the plugin into.
  */
-export function makeVault(notes, { installed = true } = {}) {
-	const vault = mkdtempSync(join(tmpdir(), 'calcmark-vault-'));
+export function makeVault(notes, { installed = true, name = 'My notes' } = {}) {
+	// Obsidian shows the folder's name as the vault's, so give it a plain one.
+	const vault = join(mkdtempSync(join(tmpdir(), 'calcmark-vault-')), name);
+	mkdirSync(vault);
 	for (const [name, text] of Object.entries(notes)) writeFileSync(join(vault, name), text);
 	if (!installed) return vault;
 	const plugin = join(vault, '.obsidian', 'plugins', 'calcmark');
@@ -92,7 +94,7 @@ function closeWith(stop, config, vault) {
 		await stop();
 		const retry = { recursive: true, force: true, maxRetries: 5, retryDelay: 500 };
 		rmSync(config, retry);
-		rmSync(vault, retry);
+		rmSync(dirname(vault), retry);
 	};
 }
 
@@ -105,7 +107,7 @@ export async function openSettings(page) {
 	);
 }
 
-async function start(config, port) {
+export async function start(config, port, { waitForVault = true } = {}) {
 	const app = spawn(
 		obsidianBinary(),
 		['--no-sandbox', '--disable-gpu', `--remote-debugging-port=${port}`],
@@ -113,8 +115,8 @@ async function start(config, port) {
 	);
 	const exited = new Promise((r) => app.once('exit', r));
 	const browser = await connect(port);
-	const page = await mainWindow(browser);
-	await page.waitForFunction(() => window.app?.workspace?.layoutReady, null, { timeout: 30000 });
+	const page = await mainWindow(browser, waitForVault);
+	if (waitForVault) await page.waitForFunction(() => window.app?.workspace?.layoutReady, null, { timeout: 30000 });
 	const stop = async () => {
 		await browser.close().catch(() => {});
 		try {
@@ -148,9 +150,9 @@ async function connect(port) {
 	throw new Error('Obsidian did not start');
 }
 
-async function mainWindow(browser) {
+async function mainWindow(browser, vaultWindow = true) {
 	for (let i = 0; i < 60; i++) {
-		const page = browser.contexts()[0]?.pages().find((p) => p.url().includes('obsidian.md'));
+		const page = browser.contexts()[0]?.pages().find((p) => !vaultWindow || p.url().includes('obsidian.md/index.html'));
 		if (page) return page;
 		await sleep(500);
 	}

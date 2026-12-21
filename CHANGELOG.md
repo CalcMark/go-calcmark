@@ -12,6 +12,11 @@ track every release going forward.
 
 ### Added
 
+- **calcmark.org: Report a Bug.** A page on filing bugs and feature
+  requests, linked from the top menu and the footer, and GitHub issue
+  forms for both. The Plugins page now has a screenshot for every Obsidian
+  install step, taken from the real app by `npm run docs:screenshots`.
+
 - **Suggestions inside frontmatter settings.** After `volume:` the language
   server offers `us` and `imperial` with what each means, and the same for
   every entry of `measurement:`, `scale:` and `convert_to:`. Settings that
@@ -27,6 +32,15 @@ track every release going forward.
   server underlines the entry itself instead of line 1 (#238).
 
 ### Fixed
+
+- **Obsidian: `*` in a fence is multiplication.** Obsidian pairs `*` as
+  Markdown emphasis even inside code fences, so typing `2 * 3` in a cm
+  fence gave `2 * 3*`. Inside cm fences the plugin now inserts `*` as
+  typed; prose keeps Obsidian's pairing.
+- **calcmark.org: every docs page is in the sidebar.** Plugins, IDE &
+  Editor Setup, Hugo Sites, Custom HTML Templates and Contributing were
+  live but not linked from the docs menu. A test now fails when a page is
+  left out.
 
 - **Obsidian: the engine no longer stops after an error underline.** When
   a note's errors arrived while Obsidian was still applying an edit, the

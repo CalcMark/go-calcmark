@@ -48,3 +48,4 @@ The engine is `cmd/calcmark-wasm` in this repository, built with `GOOS=js GOARCH
 
 - `npm test`: unit tests against a fake Obsidian API and the real WebAssembly engine.
 - `npm run build && xvfb-run -a npm run test:obsidian`: the built plugin inside the real Obsidian desktop app (Linux; downloads Obsidian into `e2e/.cache` the first time). `e2e/install.e2e.mjs` follows the install guide with the release zip; `e2e/plugin.e2e.mjs` checks results in Reading view and Live Preview, later fences following an edit, autocomplete, error underlines with hover, and the settings form. A failed wait saves a screenshot to `e2e/.cache/failures/`. CI runs both on every pull request.
+- `npm run build && xvfb-run -a npm run docs:screenshots`: retakes the screenshots on calcmark.org's Plugins page from the real app, following the install guide, into `site/static/images/obsidian/`.
