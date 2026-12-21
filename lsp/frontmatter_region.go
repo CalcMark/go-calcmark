@@ -244,12 +244,25 @@ func classifyInNamespace(region FrontmatterRegion, line, col int, text string) C
 	if strings.TrimSpace(text) == "" {
 		return CursorContext{InRegion: true, Position: CursorKey, Namespaced: true}
 	}
+	// `  mea`: a key being typed, at the level of its siblings.
+	if settingIndent, ok := region.namespaceIndent(); ok && leadingSpace(text) <= settingIndent {
+		return CursorContext{InRegion: true, Position: CursorKey, Namespaced: true}
+	}
 	for i := line - 1; i > region.namespaceStart; i-- {
 		if name, ok := region.NamespaceKeyLines[i]; ok {
 			return CursorContext{InRegion: true, Position: CursorValue, Key: name, Namespaced: true}
 		}
 	}
 	return CursorContext{InRegion: true, Position: CursorKey, Namespaced: true}
+}
+
+// namespaceIndent returns the indentation of the settings under `calcmark:`,
+// or false when there are none yet.
+func (r FrontmatterRegion) namespaceIndent() (int, bool) {
+	for i := range r.NamespaceKeyLines {
+		return leadingSpace(r.lines[i]), true
+	}
+	return 0, false
 }
 
 // parentKey scans backward from line-1 to find the nearest top-level key in

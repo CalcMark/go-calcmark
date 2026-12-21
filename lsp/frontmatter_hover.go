@@ -43,6 +43,16 @@ func buildFrontmatterHover(source string, position protocol.Position) *lspHover 
 			Contents: protocol.MarkupContent{Kind: protocol.MarkupKindMarkdown, Value: namespaceHoverText},
 		}
 	}
+	if fc, ok := fieldAt(region, position); ok {
+		if field, ok := fc.key.LookupField(fc.name); ok {
+			return &lspHover{
+				Contents: protocol.MarkupContent{
+					Kind:  protocol.MarkupKindMarkdown,
+					Value: renderFrontmatterFieldHover(fc.key, field),
+				},
+			}
+		}
+	}
 	key, ok := calcMarkKeyAt(ctx)
 	if !ok {
 		return nil
@@ -81,4 +91,18 @@ func frontmatterTypeLabel(key specDoc.RegisteredKey) string {
 	default:
 		return key.Type.String()
 	}
+}
+
+// renderFrontmatterFieldHover formats the Markdown body for one sub-key of a
+// setting: what it is, then each accepted value and what it means.
+func renderFrontmatterFieldHover(key specDoc.RegisteredKey, field specDoc.RegisteredField) string {
+	var b strings.Builder
+	fmt.Fprintf(&b, "**%s.%s**\n\n%s", key.Name, field.Name, field.Doc)
+	for i, opt := range field.Options {
+		if i == 0 {
+			b.WriteString("\n")
+		}
+		fmt.Fprintf(&b, "\n- `%s`: %s", opt.Value, opt.Doc)
+	}
+	return b.String()
 }
