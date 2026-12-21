@@ -218,6 +218,11 @@ type DateLiteral struct {
 	// drifts with whitespace / future lexer changes).
 	HasExplicitDay bool
 
+	// Weekday is the canonical weekday the user wrote before the date
+	// ("Sunday" for "Sun, Jan 3, 2027"), or "" when none was written.
+	// Evaluation checks it against the date (go-calcmark#224).
+	Weekday string
+
 	SourceText string
 	Range      *Range
 }

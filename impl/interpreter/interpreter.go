@@ -1,6 +1,7 @@
 package interpreter
 
 import (
+	"errors"
 	"fmt"
 	"time"
 
@@ -239,6 +240,12 @@ func (interp *Interpreter) evalDirectiveRef(ref *ast.DirectiveRef) (types.Type, 
 	case "globals":
 		value, ok, err := interp.directive.ResolveGlobal(ref.Field)
 		if err != nil {
+			// A plain-words reason (spec/document.GlobalValueError) already
+			// says what to type; don't repeat the global's name.
+			var gv interface{ Reason() string }
+			if errors.As(err, &gv) {
+				return nil, fmt.Errorf("@globals.%s: %s", ref.Field, gv.Reason())
+			}
 			return nil, fmt.Errorf("@globals.%s: %w", ref.Field, err)
 		}
 		if !ok {

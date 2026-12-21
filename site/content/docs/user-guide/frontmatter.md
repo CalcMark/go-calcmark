@@ -60,12 +60,12 @@ Globals support all CalcMark literal types:
 - **Numbers**: `42`, `3.14`, `1.5K`, `25%`
 - **Quantities**: `10 meters`, `5 kg`, `100 MB`
 - **Currencies**: `$100`, `50 EUR`
-- **Dates**: `Jan 15 2025`
+- **Dates**: `Jan 15 2025`, `Jan 15, 2025`, `Wed, Jan 15, 2025`, `2025-01-15`
 - **Durations**: `5 days`, `2 weeks`
 - **Rates**: `100 MB/s`, `$50/hour`
 - **Booleans**: `true`, `false`
 
-Globals must be literal values. Expressions like `1 + 1` are not allowed.
+Globals must be single values. Expressions like `1 + 1` are not allowed. A value CalcMark can't read is flagged on its own frontmatter line, and the message says what to type, for example `start_date: CalcMark can't read "3rd of Jan" as a value. A date looks like Jan 3, 2027.`
 
 ### @Directive References {#directive-references}
 

@@ -260,7 +260,12 @@ func (l *Lexer) readDateLiteral() Token {
 			day = numStr
 			hasExplicitDay = true
 
-			// Try to read year (4-digit number)
+			// Try to read year (4-digit number), optionally after a
+			// comma: "January 15 2026" or "January 15, 2026".
+			if n := l.commaYearLength(); n > 0 {
+				l.advance() // ','
+				l.skipWhitespace()
+			}
 			if unicode.IsDigit(l.currentChar()) {
 				year = l.readNumberString()
 			}
