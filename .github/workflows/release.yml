@@ -51,3 +51,37 @@ jobs:
           repository: CalcMark/cmw
           event-type: go-calcmark-release
           client-payload: '{"tag": "${{ github.ref_name }}"}'
+
+  # Every CalcMark release carries the Obsidian plugin, with the engine's
+  # version. It is attached only after it passes its tests inside the real
+  # Obsidian app, so a release whose plugin is broken has no plugin files.
+  obsidian:
+    name: Obsidian plugin
+    needs: release
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: editors/obsidian-calcmark
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install
+        run: npm ci
+      - name: Unit tests
+        run: npm test
+      - name: Build
+        run: npm run build
+      - name: Test in Obsidian
+        run: xvfb-run -a npm run test:obsidian
+      - name: Attach to the release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          npm run package -- "$TAG"
+          gh release upload "$TAG" dist/calcmark-obsidian.zip dist/calcmark/main.js dist/calcmark/manifest.json dist/calcmark/styles.css --clobber

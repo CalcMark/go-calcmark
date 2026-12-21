@@ -3,7 +3,6 @@
 package main
 
 import (
-	"encoding/json"
 	"syscall/js"
 
 	"github.com/CalcMark/go-calcmark/v2/lsp"
@@ -20,17 +19,13 @@ func main() {
 		}
 		return fenceResultsJSON(source, options)
 	}))
-	server := lsp.NewLocal(func(method string, params any) {
+	server := lsp.NewLocal(guardNotify(func(method, params string) {
 		notify := js.Global().Get("calcmarkLSPNotify")
 		if notify.Type() != js.TypeFunction {
 			return
 		}
-		raw, err := json.Marshal(params)
-		if err != nil {
-			return
-		}
-		notify.Invoke(method, string(raw))
-	})
+		notify.Invoke(method, params)
+	}))
 	js.Global().Set("calcmarkLSP", js.FuncOf(func(_ js.Value, args []js.Value) any {
 		method, params := "", ""
 		if len(args) > 0 {

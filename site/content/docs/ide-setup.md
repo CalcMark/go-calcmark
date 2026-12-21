@@ -305,7 +305,7 @@ With eglot (built-in since Emacs 29):
 
 The CalcMark plugin for [Obsidian](https://obsidian.md) shows results beside each ` ```cm ` fence of a note, in Reading view and Live Preview. Nothing is written into the note. The fences share one top-down scope, so a fence sees every name defined in the fences above it, and editing a fence updates the results of every fence below it as you type, and CalcMark settings go under the note's `calcmark:` frontmatter key. The engine runs inside the plugin, so no `cm` binary is needed.
 
-**Install:** download `main.js`, `manifest.json` and `styles.css` from the latest `obsidian-v*` [release](https://github.com/CalcMark/go-calcmark/releases), put them in `<vault>/.obsidian/plugins/calcmark/`, and turn on **CalcMark** under Settings → Community plugins.
+**Install:** download [calcmark-obsidian.zip](https://github.com/CalcMark/go-calcmark/releases/latest/download/calcmark-obsidian.zip) from the latest CalcMark release, unzip it into `<vault>/.obsidian/plugins/`, and turn on **CalcMark** under Settings → Community plugins. [Plugins](/docs/plugins/#obsidian) walks through every step for someone new to Obsidian.
 
 **Editor help.** Inside a cm fence, Live Preview and Source mode get the same help as other editors, from the CalcMark language server built into the plugin:
 

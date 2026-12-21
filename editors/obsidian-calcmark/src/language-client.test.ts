@@ -46,4 +46,32 @@ describe('LanguageClient', () => {
 		await expect.poll(() => got.flat().map((d) => d.message).join(' '), { timeout: 3000 }).toContain('nope');
 		expect(got.flat()[0].range.start.line).toBe(1);
 	});
+
+	// The engine reports diagnostics while it handles a sync. A sync made from
+	// inside a CodeMirror update must not have the listener update the editor
+	// then: CodeMirror throws, and the engine stops for the session.
+	it('delivers diagnostics after the sync that caused them has returned', async () => {
+		let syncing = false;
+		const during: boolean[] = [];
+		const client = new LanguageClient(engine, () => during.push(syncing));
+		const uri = noteUri('During.md');
+		syncing = true;
+		client.sync(uri, '```cm\na = nope + 1\n```\n');
+		syncing = false;
+		await expect.poll(() => during.length, { timeout: 3000 }).toBeGreaterThan(0);
+		expect(during).not.toContain(true);
+	});
+
+	it('keeps answering after a diagnostics listener throws', async () => {
+		let thrown = 0;
+		const client = new LanguageClient(engine, () => {
+			thrown++;
+			throw new Error('Calls to EditorView.update are not allowed while an update is in progress');
+		});
+		const uri = noteUri('Throws.md');
+		client.sync(uri, '```cm\nlunch = $12\nb = nope\n```\n');
+		await expect.poll(() => thrown, { timeout: 3000 }).toBeGreaterThan(0);
+		client.sync(uri, '```cm\nlunch = $12\nb = lu\n```\n');
+		expect(client.complete(uri, { line: 2, character: 6 }).map((i) => i.label)).toContain('lunch');
+	});
 });

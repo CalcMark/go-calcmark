@@ -12,6 +12,13 @@ track every release going forward.
 
 ### Fixed
 
+- **Obsidian: the engine no longer stops after an error underline.** When
+  a note's errors arrived while Obsidian was still applying an edit, the
+  editor refused the update and the CalcMark engine stopped, taking
+  results and autocomplete with it until Obsidian restarted. Errors are now
+  shown just after the edit, and a failure there can't stop the engine.
+  Found by the new tests that run the plugin in the real Obsidian app.
+
 - **Obsidian: later fences follow an edit.** Editing a fence now redraws
   every fence of the note on screen, so a later fence no longer shows
   answers worked out from the old text. Source and results also use the
@@ -23,6 +30,13 @@ track every release going forward.
   Hugo site that has no `data` directory yet.
 
 ### Added
+
+- **The Obsidian plugin ships with every release.** Each go-calcmark
+  release attaches `calcmark-obsidian.zip` (and the three plugin files),
+  versioned like the release, once the plugin passes its tests in the real
+  Obsidian app. The separate `obsidian-v*` releases are gone. A new
+  [Plugins](https://calcmark.org/docs/plugins/) page walks through
+  installing it, and the Hugo module and code editor setups, step by step.
 
 - **Obsidian: editor help and a settings form** (plugin 0.2.0). Inside cm
   fences the plugin now suggests names, `@globals`, functions and units as
