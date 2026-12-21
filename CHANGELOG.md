@@ -24,6 +24,18 @@ track every release going forward.
 
 ### Added
 
+- **Obsidian: editor help and a settings form** (plugin 0.2.0). Inside cm
+  fences the plugin now suggests names, `@globals`, functions and units as
+  you type, shows a function's signature, underlines errors and shows
+  values on hover, from the language server compiled into the plugin. A
+  "CalcMark settings" form (header button or command) edits a note's
+  globals, exchange rates and units under `calcmark:`, checking each
+  global as you type.
+- **`lsp.NewLocal`** runs the language server in process, JSON in and out,
+  for editor plugins with no stdio. The WebAssembly engine exposes it as
+  `calcmarkLSP(method, params)`. The stdio and WebSocket transports moved
+  to a file the WebAssembly build leaves out.
+
 - **Dates the way people write them** (#224). `Jan 3, 2027` and
   `January 3, 2027` take a comma before the year, and a leading weekday
   (`Sun, Jan 3, 2027`, the form CalcMark prints) is accepted and checked:

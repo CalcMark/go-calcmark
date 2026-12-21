@@ -10,6 +10,10 @@ export interface EngineOptions {
 
 export interface Engine {
 	fenceResults(note: string, options?: EngineOptions): NoteEvaluation;
+	/** Runs one language server request in process; see lsp/local.go. */
+	lsp(method: string, params: unknown): { result?: unknown; error?: string };
+	/** Receives the server's notifications, such as diagnostics. */
+	onNotify(handler: (method: string, params: unknown) => void): void;
 }
 
 interface GoRuntime {
@@ -21,6 +25,8 @@ type Globals = typeof globalThis & {
 	Go: new () => GoRuntime;
 	calcmarkReady?: () => void;
 	calcmarkFenceResults?: (source: string, options: string) => string;
+	calcmarkLSP?: (method: string, params: string) => string;
+	calcmarkLSPNotify?: (method: string, params: string) => void;
 };
 
 /**
@@ -37,10 +43,17 @@ export async function startEngine(wasm: Uint8Array<ArrayBuffer>): Promise<Engine
 	void go.run(instance);
 	await ready;
 	const call = g.calcmarkFenceResults;
-	if (!call) throw new Error('CalcMark engine did not start');
+	const lsp = g.calcmarkLSP;
+	if (!call || !lsp) throw new Error('CalcMark engine did not start');
 	return {
 		fenceResults(note, options = {}) {
 			return JSON.parse(call(note, JSON.stringify(options))) as NoteEvaluation;
+		},
+		lsp(method, params) {
+			return JSON.parse(lsp(method, JSON.stringify(params ?? {})));
+		},
+		onNotify(handler) {
+			g.calcmarkLSPNotify = (method, params) => handler(method, JSON.parse(params));
 		}
 	};
 }

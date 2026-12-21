@@ -8,7 +8,8 @@ await build({
 	format: 'cjs',
 	platform: 'browser',
 	target: 'es2022',
-	external: ['obsidian', 'electron'],
+	// Obsidian provides these at runtime; bundling a second copy breaks CM6.
+	external: ['obsidian', 'electron', '@codemirror/state', '@codemirror/view'],
 	loader: { '.gz': 'binary' },
 	outfile: 'main.js',
 	minify: true,

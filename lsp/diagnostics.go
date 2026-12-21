@@ -1,8 +1,6 @@
 package lsp
 
 import (
-	"fmt"
-	"os"
 	"strings"
 	"time"
 
@@ -38,10 +36,6 @@ func diagnosticsParams(uri string, snap *DocumentSnapshot) protocol.PublishDiagn
 		params.Version = &version
 	}
 	return params
-}
-
-func debugLog(format string, args ...any) {
-	fmt.Fprintf(os.Stderr, "[calcmark-lsp] "+format+"\n", args...)
 }
 
 // textDocumentDidOpen handles the textDocument/didOpen notification.

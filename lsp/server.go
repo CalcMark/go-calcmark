@@ -12,10 +12,7 @@ import (
 	implDoc "github.com/CalcMark/go-calcmark/v2/impl/document"
 	"github.com/CalcMark/go-calcmark/v2/impl/embedded"
 	specDoc "github.com/CalcMark/go-calcmark/v2/spec/document"
-	"github.com/gorilla/websocket"
-	"github.com/tliron/commonlog"
 	"github.com/tliron/glsp"
-	glspServer "github.com/tliron/glsp/server"
 
 	protocol "github.com/tliron/glsp/protocol_3_16"
 )
@@ -113,9 +110,11 @@ func (ds *documentState) setSource(src string) {
 
 // Server is the CalcMark LSP server.
 type Server struct {
-	handler       protocol.Handler
-	server        *glspServer.Server
-	log           commonlog.Logger
+	handler protocol.Handler
+	// wire is the handler a transport serves: the protocol.Handler with the
+	// intercepts in handler_wrap.go. See transport.go and local.go.
+	wire          *interceptingHandler
+	log           logger
 	htmlFormatter format.HTMLFormatter
 
 	mu        sync.RWMutex
@@ -126,7 +125,7 @@ type Server struct {
 func NewServer() *Server {
 	s := &Server{
 		documents: make(map[string]*documentState),
-		log:       commonlog.GetLogger(serverName),
+		log:       newLogger(),
 	}
 
 	s.handler = protocol.Handler{
@@ -157,22 +156,9 @@ func NewServer() *Server {
 
 	// Wrap the handler so textDocument/signatureHelp can return our extended
 	// wire shape with per-parameter `data`. See lsp/handler_wrap.go.
-	wrapped := &interceptingHandler{inner: &s.handler, server: s}
-	s.server = glspServer.NewServer(wrapped, serverName, false)
+	s.wire = &interceptingHandler{inner: &s.handler, server: s}
 
 	return s
-}
-
-// RunStdio starts the LSP server over stdio.
-func (s *Server) RunStdio() error {
-	return s.server.RunStdio()
-}
-
-// ServeWebSocket serves the LSP protocol over an existing WebSocket connection.
-// This blocks until the connection is closed. Intended for embedding the LSP
-// inside an HTTP server that handles the WebSocket upgrade externally.
-func (s *Server) ServeWebSocket(conn *websocket.Conn) {
-	s.server.ServeWebSocket(conn)
 }
 
 // initialize handles the LSP initialize request.

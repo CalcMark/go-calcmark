@@ -6,3 +6,12 @@
 .calcmark-value::before { content: "→ "; color: var(--text-faint); }
 .calcmark-error { color: var(--text-error); white-space: normal; }
 .calcmark-blank td { height: 0.8em; }
+.calcmark-squiggle { text-decoration: wavy underline var(--text-error); text-decoration-skip-ink: none; }
+.calcmark-tooltip { padding: 0.4em 0.6em; max-width: 28em; font-size: var(--font-ui-small); }
+.calcmark-tooltip-error { color: var(--text-error); }
+.calcmark-signature-doc { color: var(--text-muted); }
+.calcmark-suggestion-detail { margin-left: 0.8em; color: var(--text-muted); font-size: var(--font-ui-smaller); }
+.calcmark-reads { font-size: var(--font-ui-smaller); color: var(--text-accent); }
+.calcmark-reads-problem { color: var(--text-error); }
+.calcmark-settings .calcmark-global-row .setting-item-control input,
+.calcmark-settings .calcmark-rate-row .setting-item-control input { min-width: 0; width: 9em; }
