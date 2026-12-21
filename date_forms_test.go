@@ -188,3 +188,23 @@ func TestDateForms_UseSiteMessage(t *testing.T) {
 		t.Errorf("error %q, want it to contain %q", err.Error(), want)
 	}
 }
+
+// Weekday names stay what they were outside a date: variables named after
+// a weekday abbreviation, and bare weekdays as relative dates.
+func TestDateForms_WeekdayWordsElsewhereUnchanged(t *testing.T) {
+	cases := map[string]string{
+		"sun = 5\nx = sun * 2\n": "10",
+		"mon = 3\nx = mon + 1\n": "4",
+	}
+	for src, want := range cases {
+		if got := evalValue(t, src); got != want {
+			t.Errorf("%q = %q, want %q", src, got, want)
+		}
+	}
+	for _, src := range []string{"d = next Friday", "d = sunday"} {
+		result, err := Eval(src)
+		if err != nil || result == nil || result.Value == nil {
+			t.Errorf("%q: want a date, got err=%v", src, err)
+		}
+	}
+}
