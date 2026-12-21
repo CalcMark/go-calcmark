@@ -415,7 +415,7 @@ The LSP provides context-sensitive completions:
 - **Enum values** — for parameters like `throughput(|)`, only valid network types (`gigabit`, `wifi`, etc.) are offered.
 - **Units** — after `in` or `as` keywords for unit conversion.
 - **Date keywords** — `today`, `next Friday`, `this quarter`, etc.
-- **Frontmatter settings** — under `calcmark:`, every setting; inside `measurement:`, `scale:` and `convert_to:`, the entries you haven't set yet. After the colon, the accepted values and what each one means: `volume:` offers `us` (1 gallon = 3.79 l) and `imperial` (1 gallon = 4.55 l).
+- **Frontmatter settings** — under `calcmark:`, the settings you haven't added yet; inside `measurement:`, `scale:` and `convert_to:`, the entries you haven't set yet. After the colon, the accepted values and what each one means: `volume:` offers `us` (1 gallon = 3.79 l) and `imperial` (1 gallon = 4.55 l).
 
 ### Signature Help Details
 

@@ -62,6 +62,7 @@ func TestFrontmatterCompletion_SettingsAlreadyThere(t *testing.T) {
 		"the older top-level form":        {"scale: 2\ncalcmark:\n  s|\n", "scale", "mode"},
 		"the setting being renamed":       {"calcmark:\n  mode|: freeform\n", "", "mode"},
 		"calcmark: itself":                {"calcmark:\n  mode: freeform\nca|\n", "calcmark", ""},
+		"a setting at the margin":         {"calcmark:\n  mode: freeform\nca|\n", "calendar_year_offset", ""},
 		"the first calcmark:":             {"title: a\nca|\n", "", "calcmark"},
 	}
 	for name, tc := range cases {

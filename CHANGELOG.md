@@ -14,7 +14,8 @@ track every release going forward.
 
 - **Suggestions inside frontmatter settings.** After `volume:` the language
   server offers `us` and `imperial` with what each means, and the same for
-  every entry of `measurement:`, `scale:` and `convert_to:`.
+  every entry of `measurement:`, `scale:` and `convert_to:`. Settings that
+  are already there aren't offered again.
 
 ### Changed
 

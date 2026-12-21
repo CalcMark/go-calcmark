@@ -27,11 +27,11 @@ func TestNamespace_KeyCompletionInsideTheNamespace(t *testing.T) {
 	src := "---\ncalcmark:\n  globals:\n    a: 1\n  \n---\n"
 	items := buildFrontmatterCompletions(src, pos(4, 2))
 	got := itemLabelList(items)
-	if len(got) != len(specDoc.Registry) {
-		t.Fatalf("completions = %v, want every registered key", got)
+	if len(got) != len(specDoc.Registry)-1 {
+		t.Fatalf("completions = %v, want every registered key but globals", got)
 	}
-	if !slices.Contains(got, "mode") || !slices.Contains(got, "globals") {
-		t.Errorf("completions = %v, want mode and globals among them", got)
+	if !slices.Contains(got, "mode") || slices.Contains(got, "globals") {
+		t.Errorf("completions = %v, want mode and not globals among them", got)
 	}
 }
 
