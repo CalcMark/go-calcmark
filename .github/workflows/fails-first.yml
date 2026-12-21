@@ -1,0 +1,46 @@
+name: Fails first
+
+# Every change to code comes with a test that fails without it and passes
+# with it (Dylan, 2026-12-21: "Any time you're creating something and you
+# find an issue, you must ... create a failing test"). andon fails-first
+# lays the PR's changed tests over the commit the branch left from (they
+# must fail there) and runs them at the head (they must pass). A refactor or
+# version bump says "No failing test needed: <why>" in the PR body.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fails-first-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  fails-first:
+    name: a test fails without the change
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      # The TUI's clipboard tests need a real clipboard, as in presubmit.
+      - name: Install clipboard support
+        run: sudo apt-get update -q && sudo apt-get install -y -q xclip xvfb
+      - name: Install andon
+        run: GOTOOLCHAIN=auto go install github.com/dvhthomas/andon/cmd/andon@v0.2.6-0.20261221180237-e64f35b09f96
+      - name: Check the change's tests fail without it
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+          BASE_REF: ${{ github.base_ref }}
+        run: >-
+          xvfb-run -a andon fails-first --base "origin/$BASE_REF"
+          --code '*.go' --code 'spec/**/*.go' --code 'impl/**/*.go' --code 'format/**/*.go'
+          --code 'lsp/**/*.go' --code 'cmd/**/*.go'
+          --prove '**/*_test.go=go test {dirs}'
+          --prove 'testdata/**=go test . ./spec/... ./impl/... ./format/...'
+          --prove '**/testdata/**=go test . ./spec/... ./impl/... ./format/...'
