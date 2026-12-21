@@ -3,14 +3,18 @@ name: andon
 # The factory's own rules change only with Dylan's typed approval. andon
 # pr-check refuses a pull request that changes CI workflows, git hooks or
 # the agent harness's settings until @dvhthomas comments /approve on it,
-# typed on GitHub (not posted through an app) after the latest push. It runs
-# main's copy of this file (pull_request_target), so a pull request cannot
-# change the check that judges it, and it reads only what GitHub records,
-# never the pull request's code. It sets the commit status "andon", which
-# the ruleset on main requires.
+# typed on GitHub (not posted through an app) after the latest push. It
+# starts when Pre-submit starts on a pull request (workflow_run) or Dylan
+# comments; both run main's copy of this file, so a pull request cannot
+# change the check that judges it. (GitHub blocks pull_request_target in
+# public repos since 2026-12-02.) It reads only what GitHub records, never
+# the pull request's code, and sets the commit status "andon" on the head,
+# which the ruleset on main requires. A pull request that renames
+# Pre-submit never gets the status, so it cannot merge.
 on:
-  pull_request_target:
-    types: [opened, synchronize, reopened]
+  workflow_run:
+    workflows: ["Pre-submit"]
+    types: [requested]
   issue_comment:
     types: [created]
 
@@ -21,14 +25,15 @@ permissions:
   statuses: write
 
 concurrency:
-  group: andon-${{ github.event.pull_request.number || github.event.issue.number }}
+  group: andon-${{ github.event.workflow_run.pull_requests[0].number || github.event.issue.number }}
   cancel-in-progress: true
 
 jobs:
   pr-check:
     name: the person approved changes to the factory's rules
     if: >-
-      github.event_name == 'pull_request_target' ||
+      (github.event_name == 'workflow_run' && github.event.workflow_run.event == 'pull_request' &&
+       github.event.workflow_run.pull_requests[0] != null) ||
       (github.event.issue.pull_request && github.event.comment.user.login == 'dvhthomas' &&
        startsWith(github.event.comment.body, '/approve'))
     runs-on: ubuntu-latest
@@ -43,5 +48,5 @@ jobs:
       - name: Check the pull request
         env:
           GH_TOKEN: ${{ github.token }}
-          PR: ${{ github.event.pull_request.number || github.event.issue.number }}
+          PR: ${{ github.event.workflow_run.pull_requests[0].number || github.event.issue.number }}
         run: andon pr-check --pr "$PR" --repo "$GITHUB_REPOSITORY" --person dvhthomas --status
