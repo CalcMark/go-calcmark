@@ -1,0 +1,33 @@
+---
+calcmark:
+  scale:
+    factor: 2
+    unit_categories: [Length]
+  globals:
+    tax_rate: 8%
+    dist: 5 km
+    count: 3
+    start: Jan 3 2027
+---
+# `@name` is short for `@globals.name`
+
+a = 100 * @tax_rate
+# Expected: 8
+
+b = @count * 2
+# Expected: 6
+
+c = @count + @globals.count
+# Expected: 6
+
+d = 10 / @scale
+# Expected: 5
+
+@dist in m
+@tax_rate * 100
+@start + 1 day
+
+@sam thanks for the help
+@media print
+
+Ask sam@example.com, or @sam, about the {{@tax_rate}} rate.
