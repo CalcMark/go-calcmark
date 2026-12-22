@@ -230,12 +230,10 @@ func arrayElements(arr *types.Array, df display.Formatter) []JSONResult {
 	return out
 }
 
-// statementError returns the message of the first error-severity
-// diagnostic on the given block-relative line. Falls back to the
-// block-level error only when no diagnostic is line-attributed (parse
-// failures and other block-wide errors), so a statement never inherits
-// an error that belongs to another line.
-func statementError(block *document.CalcBlock, line int) string {
+// buildBlockErrorIndex indexes the first non-warning, non-info diagnostic
+// message per block-relative line once per CalcBlock, avoiding O(S*D) scans.
+// When no diagnostic is line-attributed, fallback holds the block-level error.
+func buildBlockErrorIndex(block *document.CalcBlock) (byLine map[int]string, fallback string) {
 	attributed := false
 	for _, d := range block.Diagnostics() {
 		if d.Line > 0 {
@@ -244,14 +242,19 @@ func statementError(block *document.CalcBlock, line int) string {
 		// Warnings and informational notes never cost a line its value,
 		// so they are not "the reason this result is missing". Errors
 		// and cascading hints are.
-		if d.Line == line && d.Severity != "warning" && d.Severity != "info" {
-			return d.Message
+		if d.Severity != "warning" && d.Severity != "info" {
+			if byLine == nil {
+				byLine = make(map[int]string)
+			}
+			if _, exists := byLine[d.Line]; !exists {
+				byLine[d.Line] = d.Message
+			}
 		}
 	}
 	if !attributed && block.Error() != nil {
-		return block.Error().Error()
+		fallback = block.Error().Error()
 	}
-	return ""
+	return byLine, fallback
 }
 
 // Format writes the document as JSON to the writer.
@@ -309,6 +312,7 @@ func (f *JSONFormatter) Format(w io.Writer, doc *document.Document, opts Options
 			jb.Type = "calculation"
 
 			stmts := AlignResults(block)
+			diagByLine, fallbackErr := buildBlockErrorIndex(block)
 			for _, stmt := range stmts {
 				if stmt.IsBlank || stmt.IsResultLine {
 					continue
@@ -320,10 +324,12 @@ func (f *JSONFormatter) Format(w io.Writer, doc *document.Document, opts Options
 					if arr, ok := stmt.Result.(*types.Array); ok {
 						jr.Elements = arrayElements(arr, df)
 					}
-				} else if msg := statementError(block, stmt.Line); msg != "" {
+				} else if msg, ok := diagByLine[stmt.Line]; ok && msg != "" {
 					// Per-result error: the diagnostic reported against THIS
 					// line, never a neighbor's (go-calcmark#113).
 					jr.Error = msg
+				} else if fallbackErr != "" {
+					jr.Error = fallbackErr
 				}
 				jr.Variable = stmt.Variable
 				jb.Results = append(jb.Results, jr)

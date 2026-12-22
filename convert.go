@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"html/template"
 	"strings"
+	"sync"
 
 	"github.com/microcosm-cc/bluemonday"
 	"github.com/yuin/goldmark"
@@ -384,6 +385,68 @@ func markdownToHTML(markdown string) (string, error) {
 	return buf.String(), nil
 }
 
+var (
+	embeddedTemplatesOnce sync.Once
+	embeddedPartialsBase  *template.Template
+	embeddedDefaultTmpl   *template.Template
+	embeddedPreviewTmpl   *template.Template
+	embeddedTemplatesErr  error
+)
+
+func initEmbeddedTemplates() {
+	embeddedTemplatesOnce.Do(func() {
+		base, err := template.New("embedded").Parse(format.PartialsTemplate())
+		if err != nil {
+			embeddedTemplatesErr = fmt.Errorf("partials parse error: %w", err)
+			return
+		}
+		embeddedPartialsBase = base
+
+		def, err := base.Clone()
+		if err != nil {
+			embeddedTemplatesErr = err
+			return
+		}
+		if _, err := def.Parse(format.DefaultHTMLTemplate()); err != nil {
+			embeddedTemplatesErr = err
+			return
+		}
+		embeddedDefaultTmpl = def
+
+		prev, err := base.Clone()
+		if err != nil {
+			embeddedTemplatesErr = err
+			return
+		}
+		if _, err := prev.Parse(format.PreviewHTMLTemplate()); err != nil {
+			embeddedTemplatesErr = err
+			return
+		}
+		embeddedPreviewTmpl = prev
+	})
+}
+
+func resolveEmbeddedTemplate(templateContent string) (*template.Template, error) {
+	initEmbeddedTemplates()
+	if embeddedTemplatesErr != nil {
+		return nil, embeddedTemplatesErr
+	}
+	if templateContent == format.DefaultHTMLTemplate() {
+		return embeddedDefaultTmpl, nil
+	}
+	if templateContent == format.PreviewHTMLTemplate() {
+		return embeddedPreviewTmpl, nil
+	}
+	tmpl, err := embeddedPartialsBase.Clone()
+	if err != nil {
+		return nil, err
+	}
+	if _, err := tmpl.Parse(templateContent); err != nil {
+		return nil, err
+	}
+	return tmpl, nil
+}
+
 // wrapEmbeddedHTML wraps a sanitized HTML fragment in a Go template.
 // The template receives the same data struct as HTMLFormatter.Format() — with
 // Frontmatter, Blocks, and Content fields — so a single template can serve both
@@ -391,12 +454,8 @@ func markdownToHTML(markdown string) (string, error) {
 // Content is typed as template.HTML because it has already been sanitized
 // by bluemonday before reaching this function.
 func wrapEmbeddedHTML(htmlContent string, templateContent string) (string, error) {
-	// Parse shared partials first so custom templates can call cm-content etc.
-	tmpl, err := template.New("embedded").Parse(format.PartialsTemplate())
+	tmpl, err := resolveEmbeddedTemplate(templateContent)
 	if err != nil {
-		return "", fmt.Errorf("partials parse error: %w", err)
-	}
-	if _, err := tmpl.Parse(templateContent); err != nil {
 		return "", err
 	}
 

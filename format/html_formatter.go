@@ -126,22 +126,72 @@ type TemplateExchange struct {
 	Rate string
 }
 
+var (
+	htmlTemplatesOnce    sync.Once
+	basePartialsTemplate *template.Template
+	defaultCompiledTmpl  *template.Template
+	previewCompiledTmpl  *template.Template
+	htmlTemplatesErr     error
+)
+
+func initHTMLTemplates() {
+	htmlTemplatesOnce.Do(func() {
+		base, err := template.New("html").Parse(partialsTemplate)
+		if err != nil {
+			htmlTemplatesErr = fmt.Errorf("partials parse error: %w", err)
+			return
+		}
+		basePartialsTemplate = base
+
+		def, err := base.Clone()
+		if err != nil {
+			htmlTemplatesErr = err
+			return
+		}
+		if _, err := def.Parse(defaultHTMLTemplate); err != nil {
+			htmlTemplatesErr = err
+			return
+		}
+		defaultCompiledTmpl = def
+
+		prev, err := base.Clone()
+		if err != nil {
+			htmlTemplatesErr = err
+			return
+		}
+		if _, err := prev.Parse(previewHTMLTemplate); err != nil {
+			htmlTemplatesErr = err
+			return
+		}
+		previewCompiledTmpl = prev
+	})
+}
+
+func resolveHTMLTemplate(custom string) (*template.Template, error) {
+	initHTMLTemplates()
+	if htmlTemplatesErr != nil {
+		return nil, htmlTemplatesErr
+	}
+	if custom == "" || custom == defaultHTMLTemplate {
+		return defaultCompiledTmpl, nil
+	}
+	if custom == previewHTMLTemplate {
+		return previewCompiledTmpl, nil
+	}
+	tmpl, err := basePartialsTemplate.Clone()
+	if err != nil {
+		return nil, err
+	}
+	if _, err := tmpl.Parse(custom); err != nil {
+		return nil, err
+	}
+	return tmpl, nil
+}
+
 // Format writes the document as HTML to the writer.
 func (f *HTMLFormatter) Format(w io.Writer, doc *document.Document, opts Options) error {
-	// Use custom template if provided, otherwise use default
-	templateContent := defaultHTMLTemplate
-	if opts.Template != "" {
-		templateContent = opts.Template
-	}
-
-	// Parse shared partials first, then the page template into the same set.
-	// This makes cm-content, cm-frontmatter, cm-blocks, etc. available to
-	// both internal and custom templates via {{template "cm-..." .}}.
-	tmpl, err := template.New("html").Parse(partialsTemplate)
+	tmpl, err := resolveHTMLTemplate(opts.Template)
 	if err != nil {
-		return fmt.Errorf("partials parse error: %w", err)
-	}
-	if _, err := tmpl.Parse(templateContent); err != nil {
 		return err
 	}
 

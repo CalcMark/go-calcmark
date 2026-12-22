@@ -44,14 +44,26 @@ func firstAssignmentLines(doc *document.Document) map[string]int {
 	return defs
 }
 
-// explainDefinedBelow names the line a diagnostic is about. It adds the
+// explainDefinedBelowWithCache names the line a diagnostic is about. It adds the
 // first definition's line to a cross-block reassignment error, and it adds "— it is defined below, on line N" to an
 // undefined-variable error when a later line assigns the name, so the
 // message points at reordering instead of reading like a typo
 // (UI fix plan, decision A1). The definitions are scanned only when such
-// an error exists.
-func explainDefinedBelow(diags []semantic.Diagnostic, doc *document.Document, lineOff int) {
-	var defs map[string]int
+// an error exists, and cached in cache when non-nil.
+func explainDefinedBelowWithCache(diags []semantic.Diagnostic, doc *document.Document, lineOff int, cache *map[string]int) {
+	var localDefs map[string]int
+	getDefs := func() map[string]int {
+		if cache != nil {
+			if *cache == nil {
+				*cache = firstAssignmentLines(doc)
+			}
+			return *cache
+		}
+		if localDefs == nil {
+			localDefs = firstAssignmentLines(doc)
+		}
+		return localDefs
+	}
 	for i := range diags {
 		d := &diags[i]
 		if d.Range == nil {
@@ -60,9 +72,7 @@ func explainDefinedBelow(diags []semantic.Diagnostic, doc *document.Document, li
 		if d.Code == semantic.DiagVariableRedefinition && !strings.Contains(d.Message, "first defined at line") {
 			// A first definition in an earlier block reaches the checker
 			// without a position, so its line comes from the scan.
-			if defs == nil {
-				defs = firstAssignmentLines(doc)
-			}
+			defs := getDefs()
 			if m := redefinedName.FindStringSubmatch(d.Message); m != nil {
 				if def, ok := defs[m[1]]; ok && def < d.Range.Start.Line+lineOff {
 					d.Message += " (first defined at line " + strconv.Itoa(def) + ")"
@@ -77,9 +87,7 @@ func explainDefinedBelow(diags []semantic.Diagnostic, doc *document.Document, li
 		if m == nil {
 			continue
 		}
-		if defs == nil {
-			defs = firstAssignmentLines(doc)
-		}
+		defs := getDefs()
 		useLine := d.Range.Start.Line + lineOff
 		if def, ok := defs[m[1]]; ok && def > useLine {
 			d.Message += " — it is defined below, on line " + strconv.Itoa(def)
