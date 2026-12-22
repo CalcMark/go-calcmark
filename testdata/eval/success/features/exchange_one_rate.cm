@@ -1,0 +1,18 @@
+---
+calcmark:
+  exchange:
+    GBP_USD: 1.25
+---
+# One rate, both directions
+
+32 GBP in USD
+32 USD in GBP
+32 USD to GBP
+10 USD to GBP + 1 GBP
+(10 USD + 5 USD) to GBP
+5 GBP/hour + 3 USD/hour
+
+# `to` with units
+
+10 km to m
+10 km/hour to m/s
