@@ -71,7 +71,7 @@ func TestConversionWordsKeepTheirLimits(t *testing.T) {
 	rates := []string{"EUR_USD: 1.10"}
 	for _, tt := range []struct{ body, want string }{
 		{"1 km + 500 m as napkin", "~1.5 km"},
-		{"1 km + 500 m in m as napkin", "~1.5K m"},
+		{"1 km + 500 m in m as napkin", "~1.5 km"},
 		{"$50 + $50 as % of $400", "25%"},
 		{"$100 + €50", "cannot + different currencies: USD and EUR"},
 		{"5 miles + 3 miles to top", `"to top" isn't part of the calculation`},

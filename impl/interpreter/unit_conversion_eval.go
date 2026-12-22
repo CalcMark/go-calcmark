@@ -18,19 +18,13 @@ func (interp *Interpreter) evalUnitConversion(u *ast.UnitConversion) (types.Type
 	targetUnit := interp.resolveUnit(u.TargetUnit)
 
 	// Evaluate the quantity expression
-	result, err := interp.evalNode(u.Quantity)
+	result, err := interp.evalForConversion(u.Quantity, targetUnit)
 	if err != nil {
 		return nil, err
 	}
 
 	// Check if this is currency conversion (currency codes are not affected by measurement conventions)
 	if currency, ok := result.(*types.Currency); ok {
-		_, isQuantityUnit := units.NormalizeUnitName(targetUnit)
-		isDuration := types.IsValidDurationUnit(targetUnit)
-		if isQuantityUnit || isDuration {
-			return nil, fmt.Errorf("cannot convert currency (%s) to unit '%s'; use a currency code like USD, EUR, GBP",
-				currency.Code, targetUnit)
-		}
 		return interp.evalCurrencyConversion(currency, targetUnit)
 	}
 
@@ -137,10 +131,50 @@ func (interp *Interpreter) evalUnitConversion(u *ast.UnitConversion) (types.Type
 	return out, nil
 }
 
+// evalForConversion evaluates the value a conversion applies to. Amounts in
+// different currencies can't be added, but once the target is known each can
+// be converted to it first: "$100 + €50 in USD" adds $100 and $55. Every
+// other value evaluates as usual.
+func (interp *Interpreter) evalForConversion(node ast.Node, target string) (types.Type, error) {
+	sum, ok := node.(*ast.BinaryOp)
+	if !ok || (sum.Operator != "+" && sum.Operator != "-") {
+		return interp.evalNode(node)
+	}
+	if off, ok := sum.Right.(*ast.PercentOff); ok && off.Base == nil {
+		return interp.evalNode(node) // "price - 10% off" is a discount, not a sum
+	}
+
+	left, err := interp.evalForConversion(sum.Left, target)
+	if err != nil {
+		return nil, err
+	}
+	right, err := interp.evalForConversion(sum.Right, target)
+	if err != nil {
+		return nil, err
+	}
+	leftMoney, leftOK := left.(*types.Currency)
+	rightMoney, rightOK := right.(*types.Currency)
+	if leftOK && rightOK && !leftMoney.IsSameCurrency(rightMoney) {
+		if left, err = interp.evalCurrencyConversion(leftMoney, target); err != nil {
+			return nil, err
+		}
+		if right, err = interp.evalCurrencyConversion(rightMoney, target); err != nil {
+			return nil, err
+		}
+	}
+	return interp.applyBinaryOp(sum, left, right)
+}
+
 // evalCurrencyConversion converts a currency value to another currency.
 // Requires an exchange rate, in either direction, in the frontmatter.
 // Example: "100 USD in EUR" with exchange rate USD_EUR: 0.92 → €92.00
 func (interp *Interpreter) evalCurrencyConversion(currency *types.Currency, targetCode string) (types.Type, error) {
+	_, isQuantityUnit := units.NormalizeUnitName(targetCode)
+	if isQuantityUnit || types.IsValidDurationUnit(targetCode) {
+		return nil, fmt.Errorf("cannot convert currency (%s) to unit '%s'; use a currency code like USD, EUR, GBP",
+			currency.Code, targetCode)
+	}
+
 	// Normalize the target currency code
 	normalizedTarget := types.NormalizeCurrencyCode(targetCode)
 

@@ -417,95 +417,109 @@ func (p *RecursiveDescentParser) parseComparison() (ast.Node, error) {
 	return left, nil
 }
 
-// parseAdditive parses addition and subtraction.
-// Additive → Multiplicative ( ('+'|'-') Multiplicative )*
+// parseAdditive parses addition, subtraction and conversions. A conversion
+// applies to the whole sum before it, and the sum can carry on after it:
+// "1 km + 500 m in m" is 1,500 m and "10 USD in GBP + 1 GBP" is £9.
+// Additive → Multiplicative ( ('+'|'-') Multiplicative | Conversion )*
 func (p *RecursiveDescentParser) parseAdditive() (ast.Node, error) {
 	left, err := p.parseMultiplicative()
 	if err != nil {
 		return nil, err
 	}
 
-	for p.match(lexer.PLUS, lexer.MINUS) {
-		op := p.previous()
-		right, err := p.parseMultiplicative()
-		if err != nil {
-			return nil, err
-		}
-
-		left = &ast.BinaryOp{
-			Operator: string(op.Value),
-			Left:     left,
-			Right:    right,
-			Range:    ast.SpanNodes(left, right),
-		}
-	}
-
-	// Check for "as % of", "as napkin", or "as <unit>" keyword
-	// Do this at expression level to allow it to apply to entire sub-expressions
-	// including those in parentheses
-	if p.match(lexer.AS) {
-		// "X as % of Y" or "X as a % of Y" — compute X/Y as a percentage
-		// Accept optional article "a" between "as" and "%"
-		if p.check(lexer.IDENTIFIER) && string(p.peek().Value) == "a" && p.peekAhead(1).Type == lexer.MODULUS {
-			p.advance() // consume "a"
-		}
-		if p.check(lexer.MODULUS) {
-			p.advance() // consume "%"
-			if !p.match(lexer.OF) {
-				return nil, p.error("expected 'of' after 'as %'")
-			}
-			denominator, err := p.parseExpression()
+	// Only "as" may follow a conversion directly: "1 km in m in cm" is not
+	// a calculation, "1 km in m as napkin" is.
+	justConverted := false
+	for {
+		switch {
+		case p.match(lexer.PLUS, lexer.MINUS):
+			op := p.previous()
+			right, err := p.parseMultiplicative()
 			if err != nil {
 				return nil, err
 			}
-			return &ast.AsPercentOf{
-				Numerator:   left,
-				Denominator: denominator,
-				Range:       left.GetRange(),
-			}, nil
-		}
-		if p.match(lexer.NAPKIN) {
-			return &ast.NapkinConversion{
-				Expression: left,
-				Range:      left.GetRange(),
-			}, nil
-		}
-		if p.match(lexer.PRECISE) {
-			return &ast.PreciseConversion{
-				Expression: left,
-				Range:      left.GetRange(),
-			}, nil
-		}
-		// Accept any identifier or currency code after "as" — validation happens
-		// in the evaluator where we have runtime type information. This ensures
-		// lines with "as <anything>" stay classified as calculations (not TEXT).
-		// Mirrors the "in" keyword pattern at parseMultiplicative which also
-		// accepts both IDENTIFIER and CURRENCY_CODE.
-		if p.check(lexer.IDENTIFIER) || p.check(lexer.CURRENCY_CODE) {
-			targetUnit := string(p.peek().Value)
-			p.advance() // always consume the target
-
-			resolvedUnit := resolveConversionTarget(targetUnit)
-
-			node := &ast.UnitConversion{
-				Quantity:   left,
-				TargetUnit: resolvedUnit,
-				Range:      left.GetRange(),
+			left = &ast.BinaryOp{
+				Operator: string(op.Value),
+				Left:     left,
+				Right:    right,
+				Range:    ast.SpanNodes(left, right),
 			}
-			// Allow chaining: "1 second as hour as precise" or "as napkin"
-			if p.match(lexer.AS) {
-				if p.match(lexer.PRECISE) {
-					return &ast.PreciseConversion{Expression: node, Range: left.GetRange()}, nil
-				}
-				if p.match(lexer.NAPKIN) {
-					return &ast.NapkinConversion{Expression: node, Range: left.GetRange()}, nil
-				}
-				return nil, p.error("expected 'napkin' or 'precise' after unit conversion 'as'")
+			justConverted = false
+
+		case !justConverted && (p.match(lexer.IN) || p.matchConversionTo(left)):
+			left, err = p.parseConversionTarget(left)
+			if err != nil {
+				return nil, err
 			}
-			return node, nil
+			justConverted = true
+
+		case p.match(lexer.AS):
+			left, err = p.parseAs(left)
+			if err != nil {
+				return nil, err
+			}
+			if _, ok := left.(*ast.UnitConversion); !ok {
+				return left, nil
+			}
+			justConverted = true
+
+		default:
+			return left, nil
 		}
+	}
+}
+
+// parseAs parses what follows "as": "% of <total>", "napkin", "precise", or
+// anything "in" converts to. The display words end the expression.
+func (p *RecursiveDescentParser) parseAs(value ast.Node) (ast.Node, error) {
+	// "X as % of Y" or "X as a % of Y" — compute X/Y as a percentage
+	if p.check(lexer.IDENTIFIER) && string(p.peek().Value) == "a" && p.peekAhead(1).Type == lexer.MODULUS {
+		p.advance() // consume "a"
+	}
+	if p.match(lexer.MODULUS) {
+		if !p.match(lexer.OF) {
+			return nil, p.error("expected 'of' after 'as %'")
+		}
+		denominator, err := p.parseExpression()
+		if err != nil {
+			return nil, err
+		}
+		return &ast.AsPercentOf{
+			Numerator:   value,
+			Denominator: denominator,
+			Range:       value.GetRange(),
+		}, nil
+	}
+	if display := p.matchDisplayWord(value); display != nil {
+		return display, nil
+	}
+	// Any other word is a target. The evaluator checks it, so that a line
+	// with "as <anything>" stays a calculation and not prose.
+	if !p.check(lexer.IDENTIFIER) && !p.check(lexer.CURRENCY_CODE) {
 		return nil, p.error("expected 'napkin', 'precise', or a valid unit after 'as'")
 	}
+	conversion, err := p.parseConversionTarget(value)
+	if err != nil {
+		return nil, err
+	}
+	// "1 second as hour as precise"
+	if p.match(lexer.AS) {
+		if display := p.matchDisplayWord(conversion); display != nil {
+			return display, nil
+		}
+		return nil, p.error("expected 'napkin' or 'precise' after unit conversion 'as'")
+	}
+	return conversion, nil
+}
 
-	return left, nil
+// matchDisplayWord consumes "napkin" or "precise" and wraps value in it, or
+// returns nil when neither is next.
+func (p *RecursiveDescentParser) matchDisplayWord(value ast.Node) ast.Node {
+	switch {
+	case p.match(lexer.NAPKIN):
+		return &ast.NapkinConversion{Expression: value, Range: value.GetRange()}
+	case p.match(lexer.PRECISE):
+		return &ast.PreciseConversion{Expression: value, Range: value.GetRange()}
+	}
+	return nil
 }

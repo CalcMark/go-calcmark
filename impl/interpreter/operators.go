@@ -29,7 +29,11 @@ func (interp *Interpreter) evalBinaryOp(b *ast.BinaryOp) (types.Type, error) {
 	if err != nil {
 		return nil, err
 	}
+	return interp.applyBinaryOp(b, left, right)
+}
 
+// applyBinaryOp applies b's operator to its evaluated operands.
+func (interp *Interpreter) applyBinaryOp(b *ast.BinaryOp, left, right types.Type) (types.Type, error) {
 	// Cross-currency rate normalization. `evalBinaryOperation` is a
 	// pure function with no access to the interpreter env, but
 	// currency conversion needs the frontmatter exchange table — so

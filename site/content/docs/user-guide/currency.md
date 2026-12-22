@@ -58,6 +58,22 @@ calcmark:
 
 The results are $125.00 and £79.00. CalcMark does not go through a third currency: with `GBP_USD` and `USD_EUR`, converting GBP to EUR still needs its own rate.
 
+### Adding different currencies {#adding-currencies}
+
+Say which currency you want at the end of the sum. Each amount is converted, then they are added:
+
+```calcmark
+---
+calcmark:
+  exchange:
+    EUR_USD: 1.10
+---
+
+trip = $100 + €50 in USD
+```
+
+`trip` is $155.00. `to USD` and `as USD` give the same result. Without a currency at the end, `$100 + €50` is an error.
+
 ### Currency codes are written in capitals {#capitals}
 
 `GBP` is pounds, but `gbp` is a unit you made up. When capitals would fix a line, the error shows the fixed line, and editors offer it as a one-click fix for every code or for one at a time:

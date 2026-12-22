@@ -101,7 +101,7 @@ Reference the scale factor from frontmatter in expressions. Resolves to a number
     per_loaf = total_cost / @scale → $10.00
 
 ### as
-Convert to a different unit (alias for 'in')
+Convert to a different unit or currency (same as 'in')
 Syntax: `value as unit`
 
     1 mile as km → 1.609 km
@@ -131,7 +131,7 @@ Syntax: `demand at capacity per unit [with N% buffer]`
     10 TB at 2 TB per disk → 5 disk
 
 ### in
-Convert to a different unit
+Convert to a different unit or currency. At the end of a sum, converts the whole sum.
 Syntax: `value in unit`
 
     100 cm in inches → 39.37 inches

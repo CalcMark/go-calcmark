@@ -24,6 +24,18 @@ track every release going forward.
 
 ### Changed
 
+- **`in` and `to` convert the whole sum, as `as` already did.**
+  `1 km + 500 m in m` used to show 1.5 km, because only the 500 m was
+  converted; it now shows 1,500 m. Existing documents with a conversion at
+  the end of a sum can show a new result, or a new error where the sum
+  can't be converted (`today + 2 weeks in days`). Use parentheses to
+  convert one part: `1 km + (500 m in cm)` (#245).
+- **`as` takes everything `in` does:** rates (`10 km/hour as m/s`),
+  two-word units (`10 km as nautical miles`), and more sum after it
+  (`10 USD as GBP + 1 GBP`) (#245).
+- **Different currencies add up when the line names one.**
+  `$100 + €50 as USD` is $155.00, the same with `in` and `to`, and in any
+  order. Each amount is converted, then added (#245).
 - **An empty frontmatter entry counts as not set.** `volume:` with no value
   used to stop the whole document. It now uses the default, and the language
   server warns on that line once the cursor leaves it (#238).
