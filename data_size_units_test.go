@@ -7,7 +7,7 @@ import (
 
 // Storage and network people read GB as 10^9 bytes and GiB as 2^30.
 // Usability study SYS-01..03: "1 GB in GiB" was a no-op and "1 Mb in
-// bytes" gave 1,048,576. Dylan approved the SI/IEC split (2026-12-13).
+// bytes" gave 1,048,576. Decision (2026-12-13): split SI and IEC units.
 func TestDataSizeUnitsDecimalAndBinary(t *testing.T) {
 	cases := []struct{ src, want string }{
 		// Decimal bytes.

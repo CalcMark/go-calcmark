@@ -22,8 +22,7 @@ func completeAt(t *testing.T, src string) []protocol.CompletionItem {
 		protocol.Position{Line: protocol.UInteger(line), Character: protocol.UInteger(col)})
 }
 
-// Dylan, 2026-12-21: with the cursor after `volume:` the editor should say
-// what the options are.
+// With the cursor after `volume:`, the editor says what the options are.
 func TestFrontmatterCompletion_NestedSettings(t *testing.T) {
 	cases := map[string]struct {
 		body string
