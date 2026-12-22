@@ -239,6 +239,11 @@ func toLSPDiagnostic(d specDoc.Diagnostic) protocol.Diagnostic {
 		endChar = d.EndColumn - 1
 	}
 
+	data := d.Data
+	if data == nil && quickFixCodes[code] {
+		data = quickFixData{QuickFix: code}
+	}
+
 	return protocol.Diagnostic{
 		Range: protocol.Range{
 			Start: protocol.Position{Line: protocol.UInteger(startLine), Character: protocol.UInteger(startChar)},
@@ -248,7 +253,7 @@ func toLSPDiagnostic(d specDoc.Diagnostic) protocol.Diagnostic {
 		Code:     &protocol.IntegerOrString{Value: code},
 		Source:   strPtr(serverName),
 		Message:  message,
-		Data:     d.Data,
+		Data:     data,
 	}
 }
 

@@ -6,12 +6,13 @@ import (
 	"strings"
 
 	"github.com/CalcMark/go-calcmark/v2/format/display"
+	"github.com/CalcMark/go-calcmark/v2/spec/ast"
 	"github.com/CalcMark/go-calcmark/v2/spec/document"
 	"github.com/CalcMark/go-calcmark/v2/spec/transform"
 	"github.com/CalcMark/go-calcmark/v2/spec/types"
 )
 
-// interpolationPattern matches {{variable_name}}, {{@scale}}, or {{@globals.field}}
+// interpolationPattern matches {{variable_name}}, {{@scale}}, {{@globals.field}} or {{@field}}
 // with optional whitespace and optional surrounding backticks.
 // Backticks are consumed so interpolated values render as plain inline text.
 var interpolationPattern = regexp.MustCompile("`?" + `\{\{\s*(@?\w+(?:\.\w+)?)\s*\}\}` + "`?")
@@ -213,13 +214,13 @@ func resolveDirectiveForInterpolation(ref string, fm *document.Frontmatter, pars
 		return types.NewNumber(fm.Scale.Factor)
 	}
 
-	// @globals.field
-	if field, ok := strings.CutPrefix(name, "globals."); ok {
-		if parsedGlobals != nil {
-			return parsedGlobals[field]
-		}
+	// @globals.field, or @field for short
+	field, long := strings.CutPrefix(name, "globals.")
+	if !long && (ast.IsReservedDirective(name) || strings.Contains(name, ".")) {
 		return nil
 	}
-
+	if value, ok := parsedGlobals[field]; ok {
+		return value
+	}
 	return nil
 }

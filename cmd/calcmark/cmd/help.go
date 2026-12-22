@@ -298,7 +298,7 @@ func printFrontmatter() {
 	fmt.Fprintln(w, "      base_price: $100")
 	fmt.Fprintln(w)
 	fmt.Fprintln(w, "  Values are CalcMark expressions evaluated before the document body.")
-	fmt.Fprintln(w, "  Reference in expressions with @globals.name (e.g., @globals.tax_rate).")
+	fmt.Fprintln(w, "  Reference in expressions with @name (e.g., @tax_rate), short for @globals.name.")
 	fmt.Fprintln(w)
 
 	// scale

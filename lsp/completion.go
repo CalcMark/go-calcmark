@@ -71,12 +71,16 @@ func (s *Server) textDocumentCompletion(_ *glsp.Context, params *protocol.Comple
 
 	case completionContextInterpolation:
 		// Bug B (2026-05-06): cursor inside `{{ ... }}` in prose. Only
-		// variable references resolve here — surface those, nothing else.
+		// variables, @scale and globals resolve here, so nothing else.
 		// No required type filter (interpolation accepts any value).
 		if snap.Evaluator == nil {
 			return []protocol.CompletionItem{}, nil
 		}
-		return variableCompletionItems(snap, prefix, line, ""), nil
+		items := variableCompletionItems(snap, prefix, line, "")
+		if snap.Document != nil {
+			items = append(items, directiveCompletionItems(snap, prefix)...)
+		}
+		return items, nil
 
 	case completionContextAfterUnitKeyword:
 		// After "in" or "as" -> units + conversion keywords (napkin, precise)

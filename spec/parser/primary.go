@@ -305,8 +305,10 @@ func (p *RecursiveDescentParser) parsePrimaryNode() (ast.Node, error) {
 		}, nil
 	}
 
-	// Directive references: @scale, @globals.tax_rate
+	// Directive references: @scale, @globals.tax_rate, and @tax_rate, which
+	// is short for @globals.tax_rate.
 	if p.match(lexer.AT_SIGN) {
+		at := p.previous()
 		if !p.match(lexer.IDENTIFIER) {
 			return nil, p.error("expected directive name after '@' (e.g., @scale, @globals.name)")
 		}
@@ -333,6 +335,10 @@ func (p *RecursiveDescentParser) parsePrimaryNode() (ast.Node, error) {
 			Directive: directive,
 			Field:     field,
 		}
+		if !ast.IsReservedDirective(directive) {
+			ref.Directive, ref.Field, ref.Short = "globals", directive, true
+		}
+		ref.Range = p.spanFrom(at)
 
 		// Check for unit annotation: "@scale meters", "@globals.rate kg"
 		if unitName, consumed := p.tryConsumeUnit(); consumed {

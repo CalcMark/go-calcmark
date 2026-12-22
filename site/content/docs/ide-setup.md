@@ -309,7 +309,7 @@ The CalcMark plugin for [Obsidian](https://obsidian.md) shows results beside eac
 
 **Editor help.** Inside a cm fence, Live Preview and Source mode get the same help as other editors, from the CalcMark language server built into the plugin:
 
-- Suggestions as you type: names defined above, `@globals`, functions, units and keywords, each with its current value or signature. Accepting a function leaves its argument selected for typing over.
+- Suggestions as you type: names defined above, globals (type `@`), functions, units and keywords, each with its current value or signature. Accepting a function leaves its argument selected for typing over.
 - The function's signature while you type its arguments, such as `sqrt(value)`.
 - A wavy underline under an error, with the message when you hover over it.
 - Hovering over a name shows its value.

@@ -2,9 +2,12 @@ package features
 
 import (
 	"fmt"
+	"maps"
+	"slices"
 	"strings"
 	"unicode"
 
+	"github.com/CalcMark/go-calcmark/v2/spec/ast"
 	"github.com/CalcMark/go-calcmark/v2/spec/units"
 )
 
@@ -218,7 +221,9 @@ func VariableSuggestions(vars map[string]string, prefix string, cursorLine int, 
 	return suggestions
 }
 
-// DirectiveSuggestions returns @scale and @globals.field suggestions.
+// DirectiveSuggestions returns @scale and the frontmatter globals. Each
+// global is offered in its short form, `@tax_rate`, with its value; typing
+// `@globals.` offers the long form.
 // scaleFactor is the string representation of the scale factor (empty if no scale).
 // globals maps global names to their values (nil or empty if no globals).
 func DirectiveSuggestions(prefix string, scaleFactor string, globals map[string]string) []Suggestion {
@@ -226,47 +231,37 @@ func DirectiveSuggestions(prefix string, scaleFactor string, globals map[string]
 	if !strings.HasPrefix(prefix, "@") {
 		return nil
 	}
+	typed := strings.ToLower(prefix[1:])
 
 	var suggestions []Suggestion
 
 	// @scale -- offered when a scale factor is configured
-	if scaleFactor != "" {
-		name := "@scale"
-		if MatchesPrefix(name, strings.ToLower(prefix)) {
-			suggestions = append(suggestions, Suggestion{
-				Name:        "@scale",
-				Category:    "directive",
-				Description: fmt.Sprintf("Scale factor (%s)", scaleFactor),
-				InsertText:  "@scale",
-			})
+	if scaleFactor != "" && MatchesPrefix("scale", typed) {
+		suggestions = append(suggestions, directiveSuggestion("@scale", fmt.Sprintf("Scale factor (%s)", scaleFactor)))
+	}
+
+	field, long := strings.CutPrefix(typed, "globals.")
+	for _, name := range slices.Sorted(maps.Keys(globals)) {
+		switch {
+		case long && MatchesPrefix(name, field):
+			suggestions = append(suggestions, directiveSuggestion("@globals."+name, globals[name]))
+		case !long && MatchesPrefix(name, typed):
+			suggestions = append(suggestions, directiveSuggestion(ast.ShortGlobalRef(name), globals[name]))
 		}
 	}
 
-	// @globals.field -- offered when globals are defined
-	if len(globals) > 0 {
-		if strings.HasPrefix("@globals", strings.ToLower(prefix)) && !strings.Contains(prefix, ".") {
-			suggestions = append(suggestions, Suggestion{
-				Name:        "@globals",
-				Category:    "directive",
-				Description: fmt.Sprintf("%d global(s) defined", len(globals)),
-				InsertText:  "@globals.",
-			})
-		} else if strings.HasPrefix(strings.ToLower(prefix), "@globals.") {
-			fieldPrefix := strings.ToLower(prefix[len("@globals."):])
-			for name, value := range globals {
-				if MatchesPrefix(name, fieldPrefix) {
-					suggestions = append(suggestions, Suggestion{
-						Name:        "@globals." + name,
-						Category:    "directive",
-						Description: value,
-						InsertText:  "@globals." + name,
-					})
-				}
-			}
-		}
+	// @globals -- the way into the long form
+	if len(globals) > 0 && !long && strings.HasPrefix("globals", typed) {
+		s := directiveSuggestion("@globals", fmt.Sprintf("%d global(s) defined", len(globals)))
+		s.InsertText = "@globals."
+		suggestions = append(suggestions, s)
 	}
 
 	return suggestions
+}
+
+func directiveSuggestion(ref, description string) Suggestion {
+	return Suggestion{Name: ref, Category: "directive", Description: description, InsertText: ref}
 }
 
 // templateDateNames lists registry entries whose name is a TEMPLATE

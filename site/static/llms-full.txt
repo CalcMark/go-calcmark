@@ -90,10 +90,10 @@ Syntax: `11 3/8`
 ## Keywords
 
 ### @globals
-Reference a named global variable from frontmatter in expressions. Resolves to the typed value of the global.
-Syntax: `@globals.name`
+Reference a named global variable from frontmatter in expressions. Resolves to the typed value of the global. @tax_rate is short for @globals.tax_rate; use the long form for a global named scale, because @scale is the scale factor.
+Syntax: `@name or @globals.name`
 
-    tax = income * @globals.tax_rate → $32,000.00
+    tax = income * @tax_rate → $32,000.00
 
 ### @scale
 Reference the scale factor from frontmatter in expressions. Resolves to a number.

@@ -290,7 +290,7 @@ budget = €4500
 budget_usd = budget in USD
 ```
 
-Reference globals with `@globals.name`. An exchange key `EUR_USD: 1.09` means 1 EUR = 1.09 USD. An agent can look up current rates and write them here, but should tell the user the rate and its date.
+Reference globals with `@name`, short for `@globals.name`. An exchange key `EUR_USD: 1.09` means 1 EUR = 1.09 USD. An agent can look up current rates and write them here, but should tell the user the rate and its date.
 
 Scaling is handy for recipes:
 

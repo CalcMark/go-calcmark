@@ -35,10 +35,12 @@ func (s *Server) textDocumentCodeAction(_ *glsp.Context, params *protocol.CodeAc
 // quickFixCodes are the diagnostics whose message ends in a "did you mean"
 // suggestion that can replace the diagnostic's range verbatim.
 var quickFixCodes = map[string]bool{
-	semantic.DiagUndefinedVariable: true,
-	implDoc.DiagHyphenatedName:     true,
-	implDoc.DiagUnitOnName:         true,
-	implDoc.DiagLabelValue:         true,
+	semantic.DiagUndefinedVariable:  true,
+	semantic.DiagUndefinedGlobal:    true,
+	semantic.DiagMissingFrontmatter: true,
+	implDoc.DiagHyphenatedName:      true,
+	implDoc.DiagUnitOnName:          true,
+	implDoc.DiagLabelValue:          true,
 }
 
 // quickFixes returns one "Replace with" action per suggestion in diag's
@@ -68,9 +70,23 @@ func quickFixes(uri protocol.DocumentUri, diag protocol.Diagnostic) []protocol.C
 	return actions
 }
 
+// quickFixData repeats a diagnostic's code in its data. glsp drops the code
+// of a diagnostic an editor sends back with a codeAction request, and the
+// data comes back whole.
+type quickFixData struct {
+	QuickFix string `json:"quickFix"`
+}
+
 // diagnosticCode extracts the code string from an LSP diagnostic.
 func diagnosticCode(diag protocol.Diagnostic) string {
 	if diag.Code == nil || diag.Code.Value == nil {
+		switch data := diag.Data.(type) {
+		case quickFixData:
+			return data.QuickFix
+		case map[string]any:
+			code, _ := data["quickFix"].(string)
+			return code
+		}
 		return ""
 	}
 	return fmt.Sprintf("%v", diag.Code.Value)

@@ -126,7 +126,7 @@ globals:
 
 Globals support all CalcMark literal types (numbers, currencies, quantities, dates, durations, rates, booleans, percentages). Expressions like `1 + 1` are not allowed -- only literal values.
 
-Globals are not plain variables. Reference them with the `@globals.` prefix, as in `@globals.tax_rate` (see [@Directive References](#directive-references)). A bare `tax_rate` is undefined unless the document assigns it, and the error suggests the prefixed form.
+Globals are not plain variables. Reference them with an `@`, as in `@tax_rate`, or in full as `@globals.tax_rate` (see [@Directive References](#directive-references)). A bare `tax_rate` is undefined unless the document assigns it, and the error suggests the prefixed form.
 
 ### Scale {#scale}
 
@@ -162,29 +162,46 @@ Valid categories: `Acceleration`, `All`, `Area`, `Currency`, `Custom`, `DataSize
 
 ### @Directive References {#directive-references}
 
-Use `@scale` and `@globals.name` to reference frontmatter values in expressions:
+Use `@scale` and `@name` to reference frontmatter values in expressions. `@name` is short for `@globals.name`, and both always give the same result:
 
-```text
-per_unit = total_cost / @scale
-tax = income * @globals.tax_rate
+```calcmark
+---
+calcmark:
+  scale: 4
+  globals:
+    tax_rate: 8%
+    distance: 5 km
+---
+income = $2000
+tax = income * @tax_rate
+same_tax = income * @globals.tax_rate
+per_unit = $100 / @scale
+@distance in m
 ```
+
+The results are $160.00, $160.00, $25.00 and 5,000 m.
 
 **`@scale`** resolves to the numeric scale factor from frontmatter. Requires `scale:` to be defined.
 
-**`@globals.name`** resolves to the typed value of a named global. Requires `globals:` with that key.
+**`@name`** and **`@globals.name`** resolve to the typed value of a named global. Both require `globals:` with that key, spelled the same way, capitals included.
+
+`@scale` is always the scale factor. A global named `scale` can only be referenced as `@globals.scale`.
 
 **Validation rules:**
 
 | Reference | Valid when | Error otherwise |
 |-----------|-----------|-----------------|
 | `@scale` | `scale:` defined in frontmatter | `@scale requires 'scale:' in frontmatter` |
+| `@name` in a calculation | `globals:` has `name` key | `undefined global "@name"; did you mean "@names"?`, or the list of defined globals when none is close |
 | `@globals.name` | `globals:` has `name` key | `undefined global 'name'; defined globals: ...` |
+| `@name = 5` | Never | `"@name" is set under 'globals:' in frontmatter, not in a calculation` |
 | `name` (bare, no prefix) | `name` is assigned in the document | `undefined variable "name" — did you mean "@globals.name"?` when `name` is a global |
 | `@globals` (no field) | Never | Parser error: `@globals requires a field name` |
 | `@globals.a.b` | Never | Parser error: nested dots not supported |
-| `@exchange`, `@convert_to`, `@foo` | Never | `not a supported directive; use @scale or @globals.name` |
 
-`@scale` always resolves to a `Number`. `@globals.name` resolves to whatever type the global is (Number, Currency, Quantity, etc.).
+**Mentions are text.** Outside a `cm` fence, a line that starts with `@name` is a calculation only when `name` is a global (or `scale`) and the whole line reads as a calculation. So `@sam thanks for the help`, `@media print` and `@types/node` are ordinary text. If the name is close to a global, as in `@tax_rat * 100`, the line is still text and carries a hint: `no global named "tax_rat": did you mean "@tax_rate"?` An `@` later in a line of prose, or in an email address, is never read as a reference.
+
+`@scale` always resolves to a `Number`. `@name` resolves to whatever type the global is (Number, Currency, Quantity, etc.).
 
 ### Convert To {#convert-to}
 
@@ -375,7 +392,7 @@ Interpolation works naturally in Markdown tables. Use it for dashboard-style sum
 | Scope | Text blocks only — `{{var}}` inside a CalcBlock is a syntax error, not interpolation |
 | Round-trip safety | Saving a `.cm` file preserves raw `{{var}}` tags (interpolation is render-time only) |
 | Empty / expression tags | `{{}}` and `{{a + b}}` are not matched |
-| Directives | `{{@scale}}` and `{{@globals.name}}` are not currently supported — use a variable alias |
+| Directives | `{{@scale}}`, `{{@name}}` and `{{@globals.name}}` show the frontmatter value |
 
 **JSON output:** The JSON formatter includes both `source` (raw text with `{{var}}` tags) and `interpolated_source` (resolved text) for programmatic consumers.
 
@@ -473,7 +490,7 @@ Primary         ::= Number | Currency | Quantity | Percentage
                    | DirectiveRef | Identifier
                    | FunctionCall | "(" Expression ")"
 FunctionCall    ::= FunctionName "(" (Expression ("," Expression)*)? ")"
-DirectiveRef    ::= "@scale" | "@globals." IDENTIFIER
+DirectiveRef    ::= "@scale" | "@globals." IDENTIFIER | "@" IDENTIFIER
 ```
 
 ### Operator Precedence
@@ -1255,7 +1272,7 @@ An incomplete line that does not look like a calculation at all, such as `x *`, 
 | `invalid_leap_year` | Error | Feb 29 in a non-leap year |
 | `invalid_date_operation` | Error | Invalid operation on date types |
 | `invalid_directive` | Error | Invalid `@` directive reference |
-| `undefined_global` | Error | `@globals.name` references undefined global |
+| `undefined_global` | Error, or Hint on a text line | `@name` or `@globals.name` references undefined global |
 | `missing_frontmatter` | Warning | Directive requires frontmatter section |
 | `undefined_variable` | Warning | Variable used before definition |
 | `variable_redefinition` | Warning | Variable assigned more than once |

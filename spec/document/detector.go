@@ -39,6 +39,9 @@ type Detector struct {
 	// fencesOnly makes closed cm fences the only calc lines: bare lines
 	// are always text (calcmark.mode: embedded).
 	fencesOnly bool
+	// isGlobal reports whether a name is a frontmatter global; nil when
+	// the detector has no document.
+	isGlobal func(name string) bool
 }
 
 // WithFencesOnly returns the detector reading only closed ```cm and
@@ -560,6 +563,11 @@ func (d *Detector) classifyLine(line string, knownNames map[string]bool, editing
 		return false, nil
 	}
 
+	unfinished := editing && parseErr != nil && parseErrorAtEndOfLine(source, parseErr)
+	if d.startsWithMention(meaningfulTokens, parseErr == nil, unfinished) {
+		return false, nil
+	}
+
 	if parseErr != nil {
 		// User-asked 2026-05-07: `5% of` mid-typing classified as
 		// text because the strict parser rejected the partial input.
@@ -594,7 +602,7 @@ func (d *Detector) classifyLine(line string, knownNames map[string]bool, editing
 		// line that still does not parse is text. Assignment-shaped
 		// prose (`x = the thing we want`) fails mid-line and stays
 		// text either way.
-		if editing && isAssignmentLead(meaningfulTokens) && parseErrorAtEndOfLine(source, parseErr) {
+		if unfinished && isAssignmentLead(meaningfulTokens) {
 			return true, nil
 		}
 		return false, nil

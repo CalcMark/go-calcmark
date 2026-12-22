@@ -588,6 +588,9 @@ func (m Model) renderReadingPane(width, height int, aligned alignedPanes) string
 func (m Model) renderCalcLine(r LineResult, width int) string {
 	// Use the detector to check if this line is actually a calculation
 	detector := document.NewDetector()
+	if m.doc != nil {
+		detector.WithGlobals(m.doc.GetFrontmatter().HasGlobal)
+	}
 	isActuallyCalc, _ := detector.IsCalculation(r.Source)
 
 	pvBg := m.previewPaneBg()

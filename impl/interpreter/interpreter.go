@@ -244,9 +244,9 @@ func (interp *Interpreter) evalDirectiveRef(ref *ast.DirectiveRef) (types.Type, 
 			// says what to type; don't repeat the global's name.
 			var gv interface{ Reason() string }
 			if errors.As(err, &gv) {
-				return nil, fmt.Errorf("@globals.%s: %s", ref.Field, gv.Reason())
+				return nil, fmt.Errorf("%s: %s", ref.Written(), gv.Reason())
 			}
-			return nil, fmt.Errorf("@globals.%s: %w", ref.Field, err)
+			return nil, fmt.Errorf("%s: %w", ref.Written(), err)
 		}
 		if !ok {
 			return nil, fmt.Errorf("undefined global '%s'", ref.Field)

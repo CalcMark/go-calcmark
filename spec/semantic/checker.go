@@ -521,10 +521,14 @@ func (c *Checker) checkDirectiveRef(d *ast.DirectiveRef) {
 	switch d.Directive {
 	case "scale":
 		if c.frontmatter == nil || !c.frontmatter.HasScale() {
+			msg := "@scale requires 'scale:' in frontmatter"
+			if c.isFrontmatterGlobal("scale") {
+				msg = `@scale is the scale factor, and 'scale:' isn't set in frontmatter; did you mean "@globals.scale"?`
+			}
 			c.diagnostics = append(c.diagnostics, Diagnostic{
 				Severity: Error,
 				Code:     DiagMissingFrontmatter,
-				Message:  "@scale requires 'scale:' in frontmatter",
+				Message:  msg,
 				Detailed: "Add a scale directive to the document frontmatter, e.g.:\n---\nscale: 3\n---",
 				Range:    d.Range,
 			})
@@ -532,22 +536,24 @@ func (c *Checker) checkDirectiveRef(d *ast.DirectiveRef) {
 
 	case "globals":
 		if c.frontmatter == nil || !c.frontmatter.HasGlobals() {
+			msg := "@globals requires 'globals:' in frontmatter"
+			if d.Short {
+				msg = d.Written() + " is not defined: add " + d.Field + " under 'globals:' in frontmatter"
+			}
 			c.diagnostics = append(c.diagnostics, Diagnostic{
 				Severity: Error,
 				Code:     DiagMissingFrontmatter,
-				Message:  "@globals requires 'globals:' in frontmatter",
+				Message:  msg,
 				Detailed: "Add globals to the document frontmatter, e.g.:\n---\nglobals:\n  tax_rate: 0.085\n---",
 				Range:    d.Range,
 			})
 			return
 		}
 		if d.Field != "" && !c.frontmatter.HasGlobal(d.Field) {
-			// List defined globals for discoverability
-			defined := c.frontmatter.GlobalKeys()
 			c.diagnostics = append(c.diagnostics, Diagnostic{
 				Severity: Error,
 				Code:     DiagUndefinedGlobal,
-				Message:  "undefined global '" + d.Field + "'; defined globals: " + strings.Join(defined, ", "),
+				Message:  undefinedGlobalMessage(d, c.frontmatter.GlobalKeys()),
 				Detailed: "Check the spelling of the global name, or add it to the frontmatter globals section.",
 				Range:    d.Range,
 			})
@@ -562,6 +568,47 @@ func (c *Checker) checkDirectiveRef(d *ast.DirectiveRef) {
 			Range:    d.Range,
 		})
 	}
+}
+
+// undefinedGlobalMessage says a reference names no global. A short-form
+// reference gets the closest globals when there are any, and otherwise the
+// list of what is defined, spelled the way each can be typed.
+func undefinedGlobalMessage(d *ast.DirectiveRef, defined []string) string {
+	if !d.Short {
+		return "undefined global '" + d.Field + "'; defined globals: " + strings.Join(defined, ", ")
+	}
+	msg := `undefined global "` + d.Written() + `"; `
+	if similar := SimilarGlobals(d.Field, defined); len(similar) > 0 {
+		return msg + DidYouMean(similar)
+	}
+	refs := make([]string, len(defined))
+	for i, name := range defined {
+		refs[i] = ast.ShortGlobalRef(name)
+	}
+	return msg + "defined globals: " + strings.Join(refs, ", ")
+}
+
+// SimilarGlobals returns references to the globals whose names are close to
+// name, by the rule misspelled variable names use.
+func SimilarGlobals(name string, defined []string) []string {
+	candidates := make(map[string]struct{}, len(defined))
+	for _, d := range defined {
+		candidates[d] = struct{}{}
+	}
+	var refs []string
+	for _, similar := range findSimilarNames(name, candidates) {
+		refs = append(refs, ast.ShortGlobalRef(similar))
+	}
+	return refs
+}
+
+// DidYouMean words one or more suggestions so editors can offer each as a
+// quick fix.
+func DidYouMean(suggestions []string) string {
+	if len(suggestions) == 1 {
+		return `did you mean "` + suggestions[0] + `"?`
+	}
+	return "did you mean one of: " + strings.Join(suggestions, ", ") + "?"
 }
 
 // checkFractionLiteral validates fraction literals.

@@ -27,6 +27,13 @@ type Document struct {
 	blockIndex  map[string]*BlockNode // UUID -> Block for fast lookup
 	varToBlocks map[string][]string   // Dependency graph: Variable -> Block UUIDs
 	frontmatter *Frontmatter          // Parsed frontmatter (exchange rates, globals)
+	fencesOnly  bool                  // Only cm fences calculate; every other line is text
+}
+
+// FencesOnly reports whether only cm fences calculate in this document, so
+// no other line was ever meant to.
+func (d *Document) FencesOnly() bool {
+	return d.fencesOnly
 }
 
 // BlockNode wraps a Block with metadata for incremental updates.
@@ -102,6 +109,10 @@ func newDocument(source string, editingLine int, mode Mode) (*Document, error) {
 	}
 	if mode == ModeEmbedded {
 		detector.WithFencesOnly()
+		doc.fencesOnly = true
+	}
+	if fm != nil {
+		detector.WithGlobals(fm.HasGlobal)
 	}
 	if editingLine >= 0 {
 		// The detector sees the source after the frontmatter.

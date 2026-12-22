@@ -1386,9 +1386,9 @@ func getFrontmatterFeatures() []Feature {
 		{
 			Name:        "@globals",
 			Category:    CategoryKeyword,
-			Syntax:      "@globals.name",
-			Description: "Reference a named global variable from frontmatter in expressions. Resolves to the typed value of the global.",
-			Example:     "tax = income * @globals.tax_rate",
+			Syntax:      "@name or @globals.name",
+			Description: "Reference a named global variable from frontmatter in expressions. Resolves to the typed value of the global. @tax_rate is short for @globals.tax_rate; use the long form for a global named scale, because @scale is the scale factor.",
+			Example:     "tax = income * @tax_rate",
 		},
 		{
 			Name:        "{{variable}}",

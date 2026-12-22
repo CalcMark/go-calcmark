@@ -117,7 +117,7 @@ Values that every fence can use, exchange rates and unit settings live in the no
 
 <img src="/images/obsidian/11-settings-button.png" alt="The calculator icon at the top right of the note ringed" width="700">
 
-The form shows how CalcMark reads each value as you type, and flags one it can't read. Click **Save** to write them into the note. Use a value in a fence as `@globals.name`, such as `@globals.days_a_week`.
+The form shows how CalcMark reads each value as you type, and flags one it can't read. Click **Save** to write them into the note. Use a value in a fence as `@name`, such as `@days_a_week`, or in full as `@globals.days_a_week`.
 
 <img src="/images/obsidian/12-settings-form.png" alt="The CalcMark settings form with a value named days_a_week set to 3, which reads as 3" width="700">
 
