@@ -109,3 +109,13 @@ func TestCurrencyCaseReplacesTheError(t *testing.T) {
 		t.Errorf("32 gbp shows %q, want it unchanged", got)
 	}
 }
+
+// A line that only uses the failed value is blocked, not misspelled: it
+// gets no capitals fix of its own.
+func TestCurrencyCaseStaysOnItsLine(t *testing.T) {
+	source := withRates([]string{"GBP_USD: 1.25"}, "a = 32 gbp in usd\nb = a * 2")
+	got := caseDiagnostics(t, source)
+	if len(got) != 1 || got[0].Line != 1 {
+		t.Errorf("want one finding, on line 1, got %+v", got)
+	}
+}
