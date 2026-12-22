@@ -3,7 +3,9 @@ package document
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/CalcMark/go-calcmark/v2/spec/lexer"
 )
@@ -1111,5 +1113,67 @@ func TestDetector_PerSyntaxRateConversion(t *testing.T) {
 				t.Errorf("IsCalculation(%q) = false, want true (calc-shape `<rate> per <period>`)", src)
 			}
 		})
+	}
+}
+
+func TestDetectBlocks_UnclosedFenceLinearScaling(t *testing.T) {
+	// Alternating unclosed ```cm openers with 4-space-indented ``` lines must
+	// not trigger O(L^2) rescans to EOF in DetectBlocks.
+	const pairs = 6000 // 12,000 lines
+	var sb strings.Builder
+	for range pairs {
+		sb.WriteString("```cm\n    ```\n")
+	}
+	source := sb.String()
+
+	detector := NewDetector()
+	start := time.Now()
+	blocks, err := detector.DetectBlocks(source)
+	elapsed := time.Since(start)
+	if err != nil {
+		t.Fatalf("DetectBlocks() error = %v", err)
+	}
+	if len(blocks) != 1 || blocks[0].Type() != BlockText {
+		t.Fatalf("expected 1 text block, got %d blocks", len(blocks))
+	}
+	if gotLines := len(blocks[0].Source()); gotLines != pairs*2 {
+		t.Fatalf("expected %d source lines in text block, got %d", pairs*2, gotLines)
+	}
+	if elapsed > 100*time.Millisecond {
+		t.Fatalf("DetectBlocks took %v for %d alternating unclosed fence lines (want <= 100ms, indicates quadratic scan)", elapsed, pairs*2)
+	}
+}
+
+func TestDetectBlocks_UnclosedLongFenceBeforeShortClosedFence(t *testing.T) {
+	// An unclosed 4-backtick cm fence followed by a 4-space-indented 4-backtick
+	// line (which closes markdown fence mode) and then a valid 3-backtick cm
+	// fence must still detect the second fence as a calculation block.
+	source := strings.Join([]string{
+		"````cm",
+		"    ````",
+		"```cm",
+		"x = 42",
+		"```",
+		"~~~~cm",
+		"    ~~~~",
+		"~~~cm",
+		"y = x + 1",
+		"~~~",
+	}, "\n")
+
+	detector := NewDetector()
+	blocks, err := detector.DetectBlocks(source)
+	if err != nil {
+		t.Fatalf("DetectBlocks() error = %v", err)
+	}
+
+	var calcCount int
+	for _, b := range blocks {
+		if b.Type() == BlockCalculation {
+			calcCount++
+		}
+	}
+	if calcCount != 2 {
+		t.Fatalf("expected 2 fenced CalcBlocks, got %d (total blocks: %d)", calcCount, len(blocks))
 	}
 }

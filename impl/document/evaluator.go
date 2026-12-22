@@ -45,8 +45,14 @@ func toFYLabelMode(off document.CalendarYearOffset) types.FYLabelMode {
 	return types.FYLabelByEndYear
 }
 
+type cachedGlobal struct {
+	raw string
+	val types.Type
+}
+
 type frontmatterDirectiveResolver struct {
-	fm *document.Frontmatter
+	fm    *document.Frontmatter
+	cache map[string]cachedGlobal
 }
 
 func (r *frontmatterDirectiveResolver) ScaleFactor() (decimal.Decimal, bool) {
@@ -64,11 +70,19 @@ func (r *frontmatterDirectiveResolver) ResolveGlobal(name string) (types.Type, b
 	if !ok {
 		return nil, false, nil
 	}
+	if cached, hit := r.cache[name]; hit && cached.raw == exprStr {
+		return cached.val, true, nil
+	}
 	parsed, err := document.ParseGlobals(map[string]string{name: exprStr})
 	if err != nil {
 		return nil, false, err
 	}
-	return parsed.Values[name], true, nil
+	val := parsed.Values[name]
+	if r.cache == nil {
+		r.cache = make(map[string]cachedGlobal, len(r.fm.Globals))
+	}
+	r.cache[name] = cachedGlobal{raw: exprStr, val: val}
+	return val, true, nil
 }
 
 // Evaluator evaluates CalcMark documents using the interpreter.
@@ -138,18 +152,20 @@ func (e *Evaluator) Evaluate(doc *document.Document) error {
 	// Continue past block errors to collect all diagnostics across the document.
 	var hasErrors bool
 	seenTables := make(map[string]bool)
+	pass := newEvalPassState(doc)
 	for _, node := range doc.GetBlocks() {
+		lineOff := pass.lineOffset(doc, node.ID)
 		switch block := node.Block.(type) {
 		case *document.CalcBlock:
 			// Pass doc so @global/@exchange update frontmatter
-			if err := e.evaluateCalcBlockWithDoc(node.ID, block, doc); err != nil {
+			if err := e.evaluateCalcBlockWithPass(node.ID, block, doc, pass); err != nil {
 				hasErrors = true
 			}
 		case *document.TextBlock:
 			// Check TextBlocks for lines that look like failed calculations
-			e.checkTextBlockForLikelyCalculations(doc, node.ID, block, blockLineOffset(doc, node.ID))
+			e.checkTextBlockForLikelyCalculations(doc, node.ID, block, lineOff)
 			// Register named tables so calc blocks below can read them (#118).
-			extractNamedTables(node.ID, block, e.env, seenTables, blockLineOffset(doc, node.ID))
+			extractNamedTables(node.ID, block, e.env, seenTables, lineOff)
 			if hasErrorDiagnostic(block.Diagnostics()) {
 				hasErrors = true
 			}
@@ -160,7 +176,7 @@ func (e *Evaluator) Evaluate(doc *document.Document) error {
 	applyTransforms(doc, nil)
 
 	// Resolve {{var}} tags in TextBlocks against the final environment
-	interpolateTextBlocks(doc, e.env.GetAllVariables(), e.getDisplayFormatter())
+	interpolateTextBlocksWithOffsets(doc, e.env.GetAllVariables(), e.getDisplayFormatter(), pass.lineOffsets)
 
 	if hasErrors {
 		return ErrPartialEvaluation
@@ -354,12 +370,14 @@ func (e *Evaluator) EvaluateBlock(doc *document.Document, blockID string) error 
 	nonRecoverableBlocks := make(map[string]bool) // blocks with parse/redefinition errors (skip in pass 2)
 	var hasErrors bool
 	seenTables := make(map[string]bool)
+	pass := newEvalPassState(doc)
 
 	for _, node := range doc.GetBlocks() {
 		if tb, ok := node.Block.(*document.TextBlock); ok {
+			lineOff := pass.lineOffset(doc, node.ID)
 			// Named tables register in pass 1 so both passes see them (#118).
-			e.checkTextBlockForLikelyCalculations(doc, node.ID, tb, blockLineOffset(doc, node.ID))
-			extractNamedTables(node.ID, tb, e.env, seenTables, blockLineOffset(doc, node.ID))
+			e.checkTextBlockForLikelyCalculations(doc, node.ID, tb, lineOff)
+			extractNamedTables(node.ID, tb, e.env, seenTables, lineOff)
 			if hasErrorDiagnostic(tb.Diagnostics()) {
 				hasErrors = true
 			}
@@ -397,12 +415,15 @@ func (e *Evaluator) EvaluateBlock(doc *document.Document, blockID string) error 
 			// If the block HAS been evaluated (has results), we allow re-evaluation of
 			// the same variables it defined before.
 			hasBeenEvaluated := len(cb.Results()) > 0 && !cb.IsDirty()
-			previouslyDefined := cb.Variables()
+			var previouslyDefinedSet map[string]struct{}
+			if hasBeenEvaluated {
+				previouslyDefinedSet = stringSet(cb.Variables())
+			}
 
 			blockHasRedefError := false
 			for _, varName := range currentlyDefining {
 				// Skip if this block previously defined this variable
-				if hasBeenEvaluated && slices.Contains(previouslyDefined, varName) {
+				if _, ok := previouslyDefinedSet[varName]; ok {
 					continue
 				}
 				// Check for conflict with other blocks
@@ -434,7 +455,7 @@ func (e *Evaluator) EvaluateBlock(doc *document.Document, blockID string) error 
 			}
 
 			// Now evaluate the block
-			if err := e.evaluateCalcBlockWithDoc(node.ID, cb, doc); err != nil {
+			if err := e.evaluateCalcBlockWithPass(node.ID, cb, doc, pass); err != nil {
 				hasErrors = true
 			}
 
@@ -479,7 +500,7 @@ func (e *Evaluator) EvaluateBlock(doc *document.Document, blockID string) error 
 			if nonRecoverableBlocks[node.ID] {
 				continue
 			}
-			if err := e.evaluateCalcBlockSelective(node.ID, cb, reactiveEnv, lastDefBlock, doc); err != nil {
+			if err := e.evaluateCalcBlockSelective(node.ID, cb, reactiveEnv, lastDefBlock, doc, pass); err != nil {
 				hasErrors = true
 			}
 		}
@@ -492,7 +513,7 @@ func (e *Evaluator) EvaluateBlock(doc *document.Document, blockID string) error 
 	applyTransforms(doc, nil)
 
 	// Resolve {{var}} tags in TextBlocks against the final environment
-	interpolateTextBlocks(doc, e.env.GetAllVariables(), e.getDisplayFormatter())
+	interpolateTextBlocksWithOffsets(doc, e.env.GetAllVariables(), e.getDisplayFormatter(), pass.lineOffsets)
 
 	if hasErrors {
 		return ErrPartialEvaluation
@@ -513,6 +534,7 @@ func (e *Evaluator) EvaluateBlock(doc *document.Document, blockID string) error 
 // The environment is NOT reset - it maintains accumulated state from previous evaluations.
 func (e *Evaluator) EvaluateAffectedBlocks(doc *document.Document, blockIDs []string) error {
 	var hasErrors bool
+	pass := newEvalPassState(doc)
 	for _, blockID := range blockIDs {
 		node, ok := doc.GetBlock(blockID)
 		if !ok {
@@ -525,12 +547,13 @@ func (e *Evaluator) EvaluateAffectedBlocks(doc *document.Document, blockIDs []st
 				hasErrors = true
 			}
 		case *document.TextBlock:
+			lineOff := pass.lineOffset(doc, blockID)
 			// An edited text block may have changed a named table; re-register
 			// it so dependent calc blocks (evaluated after it in dependency
 			// order) read fresh data (#118). No duplicate check: this is the
 			// block's own table being refreshed.
-			e.checkTextBlockForLikelyCalculations(doc, blockID, b, blockLineOffset(doc, blockID))
-			extractNamedTables(blockID, b, e.env, nil, blockLineOffset(doc, blockID))
+			e.checkTextBlockForLikelyCalculations(doc, blockID, b, lineOff)
+			extractNamedTables(blockID, b, e.env, nil, lineOff)
 			if hasErrorDiagnostic(b.Diagnostics()) {
 				hasErrors = true
 			}
@@ -542,7 +565,7 @@ func (e *Evaluator) EvaluateAffectedBlocks(doc *document.Document, blockIDs []st
 	applyTransforms(doc, blockIDs)
 
 	// Re-run interpolation on all TextBlocks — variable values may have changed.
-	interpolateTextBlocks(doc, e.env.GetAllVariables(), e.getDisplayFormatter())
+	interpolateTextBlocksWithOffsets(doc, e.env.GetAllVariables(), e.getDisplayFormatter(), pass.lineOffsets)
 
 	if hasErrors {
 		return ErrPartialEvaluation
@@ -553,7 +576,7 @@ func (e *Evaluator) EvaluateAffectedBlocks(doc *document.Document, blockIDs []st
 // evaluateCalcBlockSelective evaluates a CalcBlock, but only updates the environment
 // for variables where this block is the authoritative (last) definition.
 // This ensures reactive semantics: later assignments "win" over earlier ones.
-func (e *Evaluator) evaluateCalcBlockSelective(blockID string, block *document.CalcBlock, env *interpreter.Environment, lastDefBlock map[string]string, doc *document.Document) error {
+func (e *Evaluator) evaluateCalcBlockSelective(blockID string, block *document.CalcBlock, env *interpreter.Environment, lastDefBlock map[string]string, doc *document.Document, pass *evalPassState) error {
 	// Clear previous errors and diagnostics
 	block.SetError(nil)
 	block.ClearDiagnostics()
@@ -561,7 +584,7 @@ func (e *Evaluator) evaluateCalcBlockSelective(blockID string, block *document.C
 	// Compute line offset for document-absolute line numbers in diagnostics
 	var lineOff int
 	if doc != nil {
-		lineOff = blockLineOffset(doc, blockID)
+		lineOff = pass.lineOffset(doc, blockID)
 	}
 
 	// 1. Parse source to AST
@@ -593,16 +616,16 @@ func (e *Evaluator) evaluateCalcBlockSelective(blockID string, block *document.C
 	// but EXCLUDE variables that were PREVIOUSLY successfully evaluated in THIS block
 	// to avoid false redefinition errors during incremental re-evaluation.
 	// If the block's source has changed to define NEW variables, those WILL be checked.
-	previouslyDefinedVars := block.Variables()
+	previouslyDefinedSet := stringSet(block.Variables())
 	for varName, value := range env.GetAllVariables() {
 		// Skip variables that this block previously defined successfully
-		if !slices.Contains(previouslyDefinedVars, varName) {
+		if _, prev := previouslyDefinedSet[varName]; !prev {
 			checker.GetEnvironment().Set(varName, value)
 		}
 	}
 	// Also register errored variables so the semantic checker treats them as "defined".
 	for varName := range env.GetAllErroredVars() {
-		if !slices.Contains(previouslyDefinedVars, varName) {
+		if _, prev := previouslyDefinedSet[varName]; !prev {
 			if _, alreadySet := checker.GetEnvironment().Get(varName); !alreadySet {
 				checker.GetEnvironment().Set(varName, nil)
 			}
@@ -617,7 +640,7 @@ func (e *Evaluator) evaluateCalcBlockSelective(blockID string, block *document.C
 
 	diagnostics := checker.Check(nodes)
 	if doc != nil {
-		explainDefinedBelow(diagnostics, doc, lineOff)
+		explainDefinedBelowWithCache(diagnostics, doc, lineOff, pass.firstDefsPtr())
 	}
 
 	// Collect ALL semantic errors (not just the first) so every
@@ -915,12 +938,12 @@ func attachNotes(block *document.CalcBlock, notes []interpreter.Note, stmt ast.N
 // evaluateCalcBlock evaluates a single CalcBlock.
 // Steps: parse → semantic check → interpret → store results
 func (e *Evaluator) evaluateCalcBlock(blockID string, block *document.CalcBlock) error {
-	return e.evaluateCalcBlockWithDoc(blockID, block, nil)
+	return e.evaluateCalcBlockWithPass(blockID, block, nil, nil)
 }
 
-// evaluateCalcBlockWithDoc evaluates a CalcBlock and optionally updates document frontmatter.
+// evaluateCalcBlockWithPass evaluates a CalcBlock and optionally updates document frontmatter.
 // If doc is non-nil, frontmatter assignments (@global, @exchange) update the document.
-func (e *Evaluator) evaluateCalcBlockWithDoc(blockID string, block *document.CalcBlock, doc *document.Document) error {
+func (e *Evaluator) evaluateCalcBlockWithPass(blockID string, block *document.CalcBlock, doc *document.Document, pass *evalPassState) error {
 	// Clear previous errors and diagnostics
 	block.SetError(nil)
 	block.ClearDiagnostics()
@@ -928,7 +951,7 @@ func (e *Evaluator) evaluateCalcBlockWithDoc(blockID string, block *document.Cal
 	// Compute line offset for document-absolute line numbers in diagnostics
 	var lineOff int
 	if doc != nil {
-		lineOff = blockLineOffset(doc, blockID)
+		lineOff = pass.lineOffset(doc, blockID)
 	}
 
 	// 1. Parse source to AST
@@ -962,11 +985,14 @@ func (e *Evaluator) evaluateCalcBlockWithDoc(blockID string, block *document.Cal
 	// Note: Variables() may be populated by dependency analysis before evaluation,
 	// so we check if the block has Results to determine if it's been evaluated before.
 	hasBeenEvaluated := len(block.Results()) > 0 && !block.IsDirty()
-	previouslyDefinedVars := block.Variables()
+	var previouslyDefinedSet map[string]struct{}
+	if hasBeenEvaluated {
+		previouslyDefinedSet = stringSet(block.Variables())
+	}
 
 	for varName, value := range e.env.GetAllVariables() {
 		// Skip variables that this block previously evaluated successfully
-		if hasBeenEvaluated && slices.Contains(previouslyDefinedVars, varName) {
+		if _, prev := previouslyDefinedSet[varName]; prev {
 			continue
 		}
 		checker.GetEnvironment().Set(varName, value)
@@ -974,7 +1000,7 @@ func (e *Evaluator) evaluateCalcBlockWithDoc(blockID string, block *document.Cal
 	// Also register errored variables so the semantic checker treats them as "defined".
 	// The interpreter will detect them as errored and produce CascadingError.
 	for varName := range e.env.GetAllErroredVars() {
-		if hasBeenEvaluated && slices.Contains(previouslyDefinedVars, varName) {
+		if _, prev := previouslyDefinedSet[varName]; prev {
 			continue
 		}
 		if _, alreadySet := checker.GetEnvironment().Get(varName); !alreadySet {
@@ -990,7 +1016,7 @@ func (e *Evaluator) evaluateCalcBlockWithDoc(blockID string, block *document.Cal
 
 	diagnostics := checker.Check(nodes)
 	if doc != nil {
-		explainDefinedBelow(diagnostics, doc, lineOff)
+		explainDefinedBelowWithCache(diagnostics, doc, lineOff, pass.firstDefsPtr())
 	}
 
 	// Collect ALL semantic errors (not just the first).
@@ -1108,6 +1134,69 @@ func (e *Evaluator) evaluateCalcBlockWithDoc(blockID string, block *document.Cal
 	block.SetDirty(false)
 
 	return nil
+}
+
+// evalPassState holds per-pass caches computed once per document evaluation
+// so per-block helpers stay O(1) instead of rescanning the document.
+type evalPassState struct {
+	lineOffsets map[string]int
+	firstDefs   map[string]int
+}
+
+func newEvalPassState(doc *document.Document) *evalPassState {
+	if doc == nil {
+		return nil
+	}
+	return &evalPassState{
+		lineOffsets: blockLineOffsets(doc),
+	}
+}
+
+func (p *evalPassState) lineOffset(doc *document.Document, blockID string) int {
+	if p != nil {
+		if off, ok := p.lineOffsets[blockID]; ok {
+			return off
+		}
+	}
+	return blockLineOffset(doc, blockID)
+}
+
+func (p *evalPassState) firstDefsPtr() *map[string]int {
+	if p == nil {
+		return nil
+	}
+	return &p.firstDefs
+}
+
+func stringSet(items []string) map[string]struct{} {
+	if len(items) == 0 {
+		return nil
+	}
+	set := make(map[string]struct{}, len(items))
+	for _, s := range items {
+		set[s] = struct{}{}
+	}
+	return set
+}
+
+// blockLineOffsets computes document-absolute line offsets for all blocks in a
+// single O(B) pass, avoiding O(B^2) repeated prefix walks.
+func blockLineOffsets(doc *document.Document) map[string]int {
+	blocks := doc.GetBlocks()
+	offsets := make(map[string]int, len(blocks))
+	offset := 0
+	if fm := doc.GetFrontmatter(); fm != nil {
+		offset = fm.LineCount()
+	}
+	for _, node := range blocks {
+		if node.HostLineOffset > 0 {
+			offsets[node.ID] = node.HostLineOffset
+		} else {
+			offsets[node.ID] = offset
+		}
+		offset += len(node.Block.Source())
+	}
+	return offsets
 }
 
 // blockLineOffset computes the document-absolute line offset for a block.

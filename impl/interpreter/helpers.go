@@ -65,27 +65,25 @@ func expandNumberLiteral(s string) (decimal.Decimal, error) {
 	return base.Mul(multiplier), nil
 }
 
+var interpreterMonthNames = map[string]int{
+	"jan": 1, "january": 1,
+	"feb": 2, "february": 2,
+	"mar": 3, "march": 3,
+	"apr": 4, "april": 4,
+	"may": 5,
+	"jun": 6, "june": 6,
+	"jul": 7, "july": 7,
+	"aug": 8, "august": 8,
+	"sep": 9, "september": 9,
+	"oct": 10, "october": 10,
+	"nov": 11, "november": 11,
+	"dec": 12, "december": 12,
+}
+
 // parseMonth converts a month string to month number (1-12).
 // Accepts both 3-letter abbreviations and full month names.
 func parseMonth(monthStr string) (int, error) {
-	normalized := strings.ToLower(monthStr)
-
-	months := map[string]int{
-		"jan": 1, "january": 1,
-		"feb": 2, "february": 2,
-		"mar": 3, "march": 3,
-		"apr": 4, "april": 4,
-		"may": 5,
-		"jun": 6, "june": 6,
-		"jul": 7, "july": 7,
-		"aug": 8, "august": 8,
-		"sep": 9, "september": 9,
-		"oct": 10, "october": 10,
-		"nov": 11, "november": 11,
-		"dec": 12, "december": 12,
-	}
-
-	month, ok := months[normalized]
+	month, ok := interpreterMonthNames[strings.ToLower(monthStr)]
 	if !ok {
 		return 0, fmt.Errorf("invalid month: %q", monthStr)
 	}

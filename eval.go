@@ -97,13 +97,6 @@ func evaluate(input string, env *interpreter.Environment) (*Result, error) {
 	}
 	diagnostics := checker.Check(nodes)
 
-	// Update interpreter environment with new definitions from semantic check
-	for name := range checker.GetEnvironment().GetAllVariables() {
-		if !env.Has(name) && semEnv.Has(name) {
-			// New variable defined during this eval - it'll get a value during interpretation
-		}
-	}
-
 	// 3. Check for blocking errors
 	hasError := false
 	for _, d := range diagnostics {

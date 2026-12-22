@@ -100,9 +100,9 @@ func TestHTMLFormatterWithError(t *testing.T) {
 	if !strings.Contains(output, "<!DOCTYPE html>") {
 		t.Error("Expected HTML doctype")
 	}
-	// Should mention error
+	// Should render the error message
 	if !strings.Contains(output, "Error") && !strings.Contains(output, "error") {
-		t.Log("Warning: Expected error mention in HTML")
+		t.Errorf("Expected error mention in HTML output, got:\n%s", output)
 	}
 }
 

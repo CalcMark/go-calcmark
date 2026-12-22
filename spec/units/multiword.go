@@ -2,6 +2,41 @@ package units
 
 import "strings"
 
+var (
+	multiWordUnits        map[string]struct{}
+	hyphenatedUnits       map[string]struct{}
+	hyphenatedTripleUnits map[string]struct{}
+)
+
+func init() {
+	multiWordUnits = make(map[string]struct{})
+	hyphenatedUnits = make(map[string]struct{})
+	hyphenatedTripleUnits = make(map[string]struct{})
+
+	indexName := func(name string, includeMultiWord bool) {
+		norm := normalized(name)
+		if includeMultiWord && strings.Contains(norm, " ") {
+			multiWordUnits[norm] = struct{}{}
+		}
+		if hyphens := strings.Count(norm, "-"); hyphens >= 1 {
+			hyphenatedUnits[norm] = struct{}{}
+			if hyphens >= 2 {
+				hyphenatedTripleUnits[norm] = struct{}{}
+			}
+		}
+	}
+
+	for key, unit := range StandardUnits {
+		indexName(key, true)
+		for _, alias := range unit.Aliases {
+			indexName(alias, true)
+		}
+	}
+	for key := range conversionRegistry {
+		indexName(key, false)
+	}
+}
+
 // IsMultiWordUnit checks if the combination of two words is a known multi-word unit.
 // Returns the combined form if found (preserving user's spelling), empty string otherwise.
 // Examples: ("nautical", "mile") -> "nautical mile"
@@ -11,22 +46,9 @@ import "strings"
 func IsMultiWordUnit(word1, word2 string) string {
 	// Combine (preserving case for output)
 	combined := word1 + " " + word2
-	normalizedCombined := normalized(combined)
-
-	// Check if the combined form exists as a map key
-	if _, exists := StandardUnits[normalizedCombined]; exists {
+	if _, exists := multiWordUnits[normalized(combined)]; exists {
 		return combined // Return user's input, not canonical
 	}
-
-	// Check if the combined form matches any alias
-	for _, unit := range StandardUnits {
-		for _, alias := range unit.Aliases {
-			if normalized(alias) == normalizedCombined {
-				return combined // Return user's input
-			}
-		}
-	}
-
 	return ""
 }
 
@@ -38,28 +60,9 @@ func IsMultiWordUnit(word1, word2 string) string {
 //	("kilowatt", "hour") -> "kilowatt-hour"
 func IsHyphenatedUnit(word1, word2 string) string {
 	combined := word1 + "-" + word2
-	normalizedCombined := normalized(combined)
-
-	// Check if the combined form exists as a map key
-	if _, exists := StandardUnits[normalizedCombined]; exists {
+	if _, exists := hyphenatedUnits[normalized(combined)]; exists {
 		return combined
 	}
-
-	// Check if the combined form matches any alias
-	for _, unit := range StandardUnits {
-		for _, alias := range unit.Aliases {
-			if normalized(alias) == normalizedCombined {
-				return combined
-			}
-		}
-	}
-
-	// Also check the conversion registry for units not in StandardUnits
-	// (e.g., "kilowatt-hour" is registered in conversion.go aliases)
-	if _, ok := conversionRegistry[normalizedCombined]; ok {
-		return combined
-	}
-
 	return ""
 }
 
@@ -67,24 +70,9 @@ func IsHyphenatedUnit(word1, word2 string) string {
 // Examples: ("pound-force", "second") -> "pound-force-second"
 func IsHyphenatedTripleUnit(prefix, word3 string) string {
 	combined := prefix + "-" + word3
-	normalizedCombined := normalized(combined)
-
-	if _, exists := StandardUnits[normalizedCombined]; exists {
+	if _, exists := hyphenatedTripleUnits[normalized(combined)]; exists {
 		return combined
 	}
-
-	for _, unit := range StandardUnits {
-		for _, alias := range unit.Aliases {
-			if normalized(alias) == normalizedCombined {
-				return combined
-			}
-		}
-	}
-
-	if _, ok := conversionRegistry[normalizedCombined]; ok {
-		return combined
-	}
-
 	return ""
 }
 

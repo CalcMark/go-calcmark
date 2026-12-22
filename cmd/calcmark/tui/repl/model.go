@@ -15,6 +15,11 @@ import (
 	"github.com/CalcMark/go-calcmark/v2/spec/types"
 )
 
+const (
+	maxCommandHistory = 100
+	maxOutputHistory  = 1000
+)
+
 // Model represents the Simple REPL mode state.
 // The Simple REPL is a minimal, scrolling history view.
 // No split panes, no pinned panel - just input → output in a list.
@@ -141,12 +146,12 @@ func (m *Model) populateFromDocument() {
 			if calcBlock.LastValue() != nil {
 				output = fmt.Sprintf("= %s", m.displayFormat(calcBlock.LastValue()))
 			}
-			m.outputHistory = append(m.outputHistory, shared.HistoryEntry{
+			m.appendOutputHistory(shared.HistoryEntry{
 				Input:   trimmed,
 				Output:  output,
 				IsError: calcBlock.Error() != nil,
 			})
-			m.history = append(m.history, trimmed)
+			m.appendCommandHistory(trimmed)
 		}
 	}
 }
@@ -305,10 +310,7 @@ func (m Model) handleEnter() (tea.Model, tea.Cmd) {
 
 	// Add to history
 	if len(m.history) == 0 || m.history[len(m.history)-1] != input {
-		m.history = append(m.history, input)
-		if len(m.history) > 100 {
-			m.history = m.history[1:]
-		}
+		m.appendCommandHistory(input)
 	}
 
 	// Evaluate
@@ -317,6 +319,26 @@ func (m Model) handleEnter() (tea.Model, tea.Cmd) {
 	m.input.SetValue("")
 	m.historyIdx = -1
 	return m, nil
+}
+
+func (m *Model) appendCommandHistory(input string) {
+	m.history = append(m.history, input)
+	if len(m.history) > maxCommandHistory {
+		excess := len(m.history) - maxCommandHistory
+		copy(m.history, m.history[excess:])
+		clear(m.history[maxCommandHistory:])
+		m.history = m.history[:maxCommandHistory]
+	}
+}
+
+func (m *Model) appendOutputHistory(entry shared.HistoryEntry) {
+	m.outputHistory = append(m.outputHistory, entry)
+	if len(m.outputHistory) > maxOutputHistory {
+		excess := len(m.outputHistory) - maxOutputHistory
+		copy(m.outputHistory, m.outputHistory[excess:])
+		clear(m.outputHistory[maxOutputHistory:])
+		m.outputHistory = m.outputHistory[:maxOutputHistory]
+	}
 }
 
 // handleCommand processes REPL commands.
@@ -330,7 +352,7 @@ func (m Model) handleCommand(cmd string) (Model, tea.Cmd) {
 	case "vars", "v":
 		// List all defined variables
 		varsOutput := m.formatVariables()
-		m.outputHistory = append(m.outputHistory, shared.HistoryEntry{
+		m.appendOutputHistory(shared.HistoryEntry{
 			Input:   ":vars",
 			Output:  varsOutput,
 			IsError: false,
@@ -390,7 +412,7 @@ func (m Model) handleCommand(cmd string) (Model, tea.Cmd) {
 
 	case "help", "h", "?":
 		helpText := RenderHelpText(m.width)
-		m.outputHistory = append(m.outputHistory, shared.HistoryEntry{
+		m.appendOutputHistory(shared.HistoryEntry{
 			Input:   ":help",
 			Output:  helpText,
 			IsError: false,
@@ -499,7 +521,7 @@ func (m *Model) addResultToHistory(expr string) {
 	}
 
 	if calcBlock.Error() != nil {
-		m.outputHistory = append(m.outputHistory, shared.HistoryEntry{
+		m.appendOutputHistory(shared.HistoryEntry{
 			Input:   expr,
 			Output:  calcBlock.Error().Error(),
 			IsError: true,
@@ -508,7 +530,7 @@ func (m *Model) addResultToHistory(expr string) {
 	}
 
 	if calcBlock.LastValue() != nil {
-		m.outputHistory = append(m.outputHistory, shared.HistoryEntry{
+		m.appendOutputHistory(shared.HistoryEntry{
 			Input:   expr,
 			Output:  fmt.Sprintf("= %s", m.displayFormat(calcBlock.LastValue())),
 			IsError: false,
@@ -518,7 +540,7 @@ func (m *Model) addResultToHistory(expr string) {
 
 // addErrorToHistory adds an error to output history.
 func (m *Model) addErrorToHistory(expr string, err error) {
-	m.outputHistory = append(m.outputHistory, shared.HistoryEntry{
+	m.appendOutputHistory(shared.HistoryEntry{
 		Input:   expr,
 		Output:  err.Error(),
 		IsError: true,

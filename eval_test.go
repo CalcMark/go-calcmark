@@ -1,6 +1,7 @@
 package calcmark
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 )
@@ -42,7 +43,10 @@ func TestEvalSimple(t *testing.T) {
 				t.Errorf("Eval() error = %v, wantErr %v", err, tt.wantErr)
 				return
 			}
-			if err == nil && result.Value != nil {
+			if err == nil {
+				if result == nil || result.Value == nil {
+					t.Fatalf("Eval(%q) returned nil result or value", tt.input)
+				}
 				got := result.Value.String()
 				if got != tt.want {
 					t.Errorf("Eval() = %v, want %v", got, tt.want)
@@ -65,6 +69,15 @@ func TestSession(t *testing.T) {
 		t.Errorf("Expected 10, got %v", result.Value)
 	}
 
+	// GetVariable returns the stored value
+	v, ok := session.GetVariable("x")
+	if !ok || v == nil || fmt.Sprint(v) != "10" {
+		t.Errorf("GetVariable('x') = (%v, %v), want (10, true)", v, ok)
+	}
+	if _, missing := session.GetVariable("nonexistent"); missing {
+		t.Error("GetVariable('nonexistent') = true, want false")
+	}
+
 	// Use variable
 	result, err = session.Eval("x + 5")
 	if err != nil {
@@ -76,6 +89,10 @@ func TestSession(t *testing.T) {
 
 	// Reset session
 	session.Reset()
+
+	if _, ok := session.GetVariable("x"); ok {
+		t.Error("Expected GetVariable('x') to be false after reset")
+	}
 
 	// Variable should be gone
 	result, err = session.Eval("x")
@@ -141,31 +158,30 @@ func TestEvalDiagnostics(t *testing.T) {
 // Test error handling
 func TestEvalErrors(t *testing.T) {
 	tests := []struct {
-		name        string
-		input       string
-		shouldBlock bool // Should block interpretation
+		name           string
+		input          string
+		wantErrContain string
 	}{
 		{
-			name:        "division by zero",
-			input:       "10 / 0",
-			shouldBlock: false, // Warning, not error
+			name:           "division by zero",
+			input:          "10 / 0",
+			wantErrContain: "division by zero",
 		},
 		{
-			name:        "invalid syntax",
-			input:       "1 +",
-			shouldBlock: true, // Parse error
+			name:           "invalid syntax",
+			input:          "1 +",
+			wantErrContain: "parse error",
 		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			result, err := Eval(tt.input)
-
-			if tt.shouldBlock {
-				// Should either return error or have ERROR diagnostics
-				if err == nil && !hasErrorDiagnostic(result) {
-					t.Error("Expected blocking error")
-				}
+			if err == nil && !hasErrorDiagnostic(result) {
+				t.Fatalf("Eval(%q): expected error containing %q, got result=%+v err=nil", tt.input, tt.wantErrContain, result)
+			}
+			if err != nil && !strings.Contains(strings.ToLower(err.Error()), tt.wantErrContain) {
+				t.Errorf("Eval(%q) error = %q, want substring %q", tt.input, err.Error(), tt.wantErrContain)
 			}
 		})
 	}

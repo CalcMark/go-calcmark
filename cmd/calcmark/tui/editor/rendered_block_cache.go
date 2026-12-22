@@ -1,6 +1,9 @@
 package editor
 
-import "strings"
+import (
+	"container/list"
+	"strings"
+)
 
 // RenderedBlockCache memoizes glamour-rendered TextBlock content for the preview pane.
 //
@@ -15,7 +18,7 @@ import "strings"
 //   - Clear() is only called from Update() (resetForNewDocument)
 type RenderedBlockCache struct {
 	entries  map[cacheKey]*cacheEntry
-	order    []cacheKey // LRU order: most recent at end
+	order    *list.List // LRU order: oldest at Front, most recent at Back
 	capacity int
 	renderer *MarkdownRenderer
 	width    int // width the renderer was created for
@@ -29,6 +32,7 @@ type cacheKey struct {
 
 type cacheEntry struct {
 	lines []string
+	elem  *list.Element
 }
 
 // NewRenderedBlockCache creates a cache with the given capacity.
@@ -38,7 +42,7 @@ func NewRenderedBlockCache(capacity int) *RenderedBlockCache {
 	}
 	return &RenderedBlockCache{
 		entries:  make(map[cacheKey]*cacheEntry, capacity),
-		order:    make([]cacheKey, 0, capacity),
+		order:    list.New(),
 		capacity: capacity,
 	}
 }
@@ -51,9 +55,9 @@ func (c *RenderedBlockCache) Render(blockID string, interpolatedLines []string, 
 	content := strings.Join(interpolatedLines, "\n")
 	key := cacheKey{blockID: blockID, content: content, width: width}
 
-	// Cache hit: move to end of LRU order and return.
+	// Cache hit: move to back of LRU list in O(1) and return.
 	if entry, ok := c.entries[key]; ok {
-		c.touch(key)
+		c.order.MoveToBack(entry.elem)
 		return entry.lines
 	}
 
@@ -64,16 +68,17 @@ func (c *RenderedBlockCache) Render(blockID string, interpolatedLines []string, 
 	if len(c.entries) >= c.capacity {
 		c.evictOldest()
 	}
-	c.entries[key] = &cacheEntry{lines: rendered}
-	c.order = append(c.order, key)
+	elem := c.order.PushBack(key)
+	c.entries[key] = &cacheEntry{lines: rendered, elem: elem}
 
 	return rendered
 }
 
-// Clear removes all cached entries. Called on new file open.
+// Clear removes all cached entries and releases all retained strings.
+// Called on new file open.
 func (c *RenderedBlockCache) Clear() {
-	c.entries = make(map[cacheKey]*cacheEntry, c.capacity)
-	c.order = c.order[:0]
+	clear(c.entries)
+	c.order.Init()
 }
 
 // Len returns the number of cached entries.
@@ -108,23 +113,14 @@ func (c *RenderedBlockCache) getRenderer(width int) *MarkdownRenderer {
 	return r
 }
 
-// touch moves a key to the end of the LRU order (most recently used).
-func (c *RenderedBlockCache) touch(key cacheKey) {
-	for i, k := range c.order {
-		if k == key {
-			c.order = append(c.order[:i], c.order[i+1:]...)
-			c.order = append(c.order, key)
-			return
-		}
-	}
-}
-
-// evictOldest removes the least recently used entry.
+// evictOldest removes the least recently used entry in O(1).
 func (c *RenderedBlockCache) evictOldest() {
-	if len(c.order) == 0 {
+	front := c.order.Front()
+	if front == nil {
 		return
 	}
-	oldest := c.order[0]
-	c.order = c.order[1:]
-	delete(c.entries, oldest)
+	c.order.Remove(front)
+	if oldest, ok := front.Value.(cacheKey); ok {
+		delete(c.entries, oldest)
+	}
 }

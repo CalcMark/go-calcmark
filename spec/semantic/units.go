@@ -22,111 +22,75 @@ const (
 	QuantityUnknown     QuantityType = "Unknown"
 )
 
-// GetQuantityType returns the quantity type for a given unit
-func GetQuantityType(unit string) QuantityType {
+var unitQuantityTypes = map[string]QuantityType{
 	// Length units
-	lengthUnits := map[string]bool{
-		"millimeter": true, "millimeters": true, "millimetre": true, "millimetres": true, "mm": true,
-		"centimeter": true, "centimeters": true, "centimetre": true, "centimetres": true, "cm": true,
-		"meter": true, "meters": true, "metre": true, "metres": true, "m": true,
-		"kilometer": true, "kilometers": true, "kilometre": true, "kilometres": true, "km": true,
-		"inch": true, "inches": true, "in": true,
-		"foot": true, "feet": true, "ft": true,
-		"yard": true, "yards": true, "yd": true,
-		"mile": true, "miles": true, "mi": true,
-		"nautical mile": true, "nautical miles": true, "nmi": true,
-	}
+	"millimeter": QuantityLength, "millimeters": QuantityLength, "millimetre": QuantityLength, "millimetres": QuantityLength, "mm": QuantityLength,
+	"centimeter": QuantityLength, "centimeters": QuantityLength, "centimetre": QuantityLength, "centimetres": QuantityLength, "cm": QuantityLength,
+	"meter": QuantityLength, "meters": QuantityLength, "metre": QuantityLength, "metres": QuantityLength, "m": QuantityLength,
+	"kilometer": QuantityLength, "kilometers": QuantityLength, "kilometre": QuantityLength, "kilometres": QuantityLength, "km": QuantityLength,
+	"inch": QuantityLength, "inches": QuantityLength, "in": QuantityLength,
+	"foot": QuantityLength, "feet": QuantityLength, "ft": QuantityLength,
+	"yard": QuantityLength, "yards": QuantityLength, "yd": QuantityLength,
+	"mile": QuantityLength, "miles": QuantityLength, "mi": QuantityLength,
+	"nautical mile": QuantityLength, "nautical miles": QuantityLength, "nmi": QuantityLength,
 
 	// Mass units
-	massUnits := map[string]bool{
-		"milligram": true, "milligrams": true, "mg": true,
-		"gram": true, "grams": true, "g": true,
-		"kilogram": true, "kilograms": true, "kg": true,
-		"metric ton": true, "metric tons": true, "tonne": true, "tonnes": true, "t": true,
-		"ounce": true, "ounces": true, "oz": true,
-		"pound": true, "pounds": true, "lb": true, "lbs": true,
-	}
+	"milligram": QuantityMass, "milligrams": QuantityMass, "mg": QuantityMass,
+	"gram": QuantityMass, "grams": QuantityMass, "g": QuantityMass,
+	"kilogram": QuantityMass, "kilograms": QuantityMass, "kg": QuantityMass,
+	"metric ton": QuantityMass, "metric tons": QuantityMass, "tonne": QuantityMass, "tonnes": QuantityMass, "t": QuantityMass,
+	"ounce": QuantityMass, "ounces": QuantityMass, "oz": QuantityMass,
+	"pound": QuantityMass, "pounds": QuantityMass, "lb": QuantityMass, "lbs": QuantityMass,
 
 	// Time units (handled separately by duration literals)
-	timeUnits := map[string]bool{
-		"second": true, "seconds": true, "s": true,
-		"minute": true, "minutes": true, "min": true,
-		"hour": true, "hours": true, "h": true, "hr": true,
-		"day": true, "days": true,
-		"week": true, "weeks": true,
-		"month": true, "months": true,
-		"year": true, "years": true,
-	}
+	"second": QuantityTime, "seconds": QuantityTime, "s": QuantityTime,
+	"minute": QuantityTime, "minutes": QuantityTime, "min": QuantityTime,
+	"hour": QuantityTime, "hours": QuantityTime, "h": QuantityTime, "hr": QuantityTime,
+	"day": QuantityTime, "days": QuantityTime,
+	"week": QuantityTime, "weeks": QuantityTime,
+	"month": QuantityTime, "months": QuantityTime,
+	"year": QuantityTime, "years": QuantityTime,
 
 	// Volume units
-	volumeUnits := map[string]bool{
-		"milliliter": true, "milliliters": true, "millilitre": true, "millilitres": true, "ml": true, "mL": true,
-		"liter": true, "liters": true, "litre": true, "litres": true, "l": true, "L": true,
-		"teaspoon": true, "teaspoons": true, "tsp": true,
-		"tablespoon": true, "tablespoons": true, "tbsp": true,
-		"cup": true, "cups": true,
-		"pint": true, "pints": true, "pt": true,
-		"quart": true, "quarts": true, "qt": true,
-		"gallon": true, "gallons": true, "gal": true,
-	}
+	"milliliter": QuantityVolume, "milliliters": QuantityVolume, "millilitre": QuantityVolume, "millilitres": QuantityVolume, "ml": QuantityVolume, "mL": QuantityVolume,
+	"liter": QuantityVolume, "liters": QuantityVolume, "litre": QuantityVolume, "litres": QuantityVolume, "l": QuantityVolume, "L": QuantityVolume,
+	"teaspoon": QuantityVolume, "teaspoons": QuantityVolume, "tsp": QuantityVolume,
+	"tablespoon": QuantityVolume, "tablespoons": QuantityVolume, "tbsp": QuantityVolume,
+	"cup": QuantityVolume, "cups": QuantityVolume,
+	"pint": QuantityVolume, "pints": QuantityVolume, "pt": QuantityVolume,
+	"quart": QuantityVolume, "quarts": QuantityVolume, "qt": QuantityVolume,
+	"gallon": QuantityVolume, "gallons": QuantityVolume, "gal": QuantityVolume,
 
 	// Temperature units
-	temperatureUnits := map[string]bool{
-		"celsius": true, "c": true, "°c": true, "degc": true,
-		"fahrenheit": true, "f": true, "°f": true, "degf": true,
-		"kelvin": true, "k": true,
-	}
+	"celsius": QuantityTemperature, "c": QuantityTemperature, "°c": QuantityTemperature, "degc": QuantityTemperature,
+	"fahrenheit": QuantityTemperature, "f": QuantityTemperature, "°f": QuantityTemperature, "degf": QuantityTemperature,
+	"kelvin": QuantityTemperature, "k": QuantityTemperature,
 
 	// Speed units
-	speedUnits := map[string]bool{
-		"m/s": true, "mps": true, "meters per second": true,
-		"km/h": true, "kph": true, "kmh": true, "kilometers per hour": true,
-		"mph": true, "miles per hour": true,
-		"knot": true, "knots": true,
-	}
+	"m/s": QuantitySpeed, "mps": QuantitySpeed, "meters per second": QuantitySpeed,
+	"km/h": QuantitySpeed, "kph": QuantitySpeed, "kmh": QuantitySpeed, "kilometers per hour": QuantitySpeed,
+	"mph": QuantitySpeed, "miles per hour": QuantitySpeed,
+	"knot": QuantitySpeed, "knots": QuantitySpeed,
 
 	// Energy units
-	energyUnits := map[string]bool{
-		"joule": true, "joules": true, "j": true,
-		"kilojoule": true, "kilojoules": true, "kj": true,
-		"calorie": true, "calories": true, "cal": true,
-		"kilocalorie": true, "kilocalories": true, "kcal": true,
-		"kwh": true, "kilowatt-hour": true, "kilowatt-hours": true,
-	}
+	"joule": QuantityEnergy, "joules": QuantityEnergy, "j": QuantityEnergy,
+	"kilojoule": QuantityEnergy, "kilojoules": QuantityEnergy, "kj": QuantityEnergy,
+	"calorie": QuantityEnergy, "calories": QuantityEnergy, "cal": QuantityEnergy,
+	"kilocalorie": QuantityEnergy, "kilocalories": QuantityEnergy, "kcal": QuantityEnergy,
+	"kwh": QuantityEnergy, "kilowatt-hour": QuantityEnergy, "kilowatt-hours": QuantityEnergy,
 
 	// Power units
-	powerUnits := map[string]bool{
-		"watt": true, "watts": true, "w": true,
-		"kilowatt": true, "kilowatts": true, "kw": true,
-		"megawatt": true, "megawatts": true, "mw": true,
-		"horsepower": true, "hp": true,
-	}
+	"watt": QuantityPower, "watts": QuantityPower, "w": QuantityPower,
+	"kilowatt": QuantityPower, "kilowatts": QuantityPower, "kw": QuantityPower,
+	"megawatt": QuantityPower, "megawatts": QuantityPower, "mw": QuantityPower,
+	"horsepower": QuantityPower, "hp": QuantityPower,
+}
 
-	if lengthUnits[unit] {
-		return QuantityLength
+// GetQuantityType returns the quantity type for a given unit
+func GetQuantityType(unit string) QuantityType {
+	if qt, ok := unitQuantityTypes[unit]; ok {
+		return qt
 	}
-	if massUnits[unit] {
-		return QuantityMass
-	}
-	if timeUnits[unit] {
-		return QuantityTime
-	}
-	if volumeUnits[unit] {
-		return QuantityVolume
-	}
-	if temperatureUnits[unit] {
-		return QuantityTemperature
-	}
-	if speedUnits[unit] {
-		return QuantitySpeed
-	}
-	if energyUnits[unit] {
-		return QuantityEnergy
-	}
-	if powerUnits[unit] {
-		return QuantityPower
-	}
-
 	return QuantityUnknown
 }
 
@@ -212,47 +176,32 @@ const (
 	DataSizeBaseDecimal
 )
 
-// GetDataSizeBase returns the numeric base for a data size unit.
-// Returns DataSizeBaseNone if the unit is not a recognized data size unit.
-func GetDataSizeBase(unit string) DataSizeBase {
-	lower := strings.ToLower(unit)
-
+var dataSizeUnitBases = map[string]DataSizeBase{
 	// Explicit binary units (IEC): KiB, MiB, GiB, TiB, PiB, EiB
 	// These are unambiguously 1024-based
-	binaryUnits := map[string]bool{
-		"kib": true, "mib": true, "gib": true, "tib": true, "pib": true, "eib": true,
-		"kibibyte": true, "mebibyte": true, "gibibyte": true, "tebibyte": true,
-		"pebibyte": true, "exbibyte": true,
-		"kibibit": true, "mebibit": true, "gibibit": true, "tebibit": true,
-	}
+	"kib": DataSizeBaseBinary, "mib": DataSizeBaseBinary, "gib": DataSizeBaseBinary,
+	"tib": DataSizeBaseBinary, "pib": DataSizeBaseBinary, "eib": DataSizeBaseBinary,
+	"kibibyte": DataSizeBaseBinary, "mebibyte": DataSizeBaseBinary, "gibibyte": DataSizeBaseBinary,
+	"tebibyte": DataSizeBaseBinary, "pebibyte": DataSizeBaseBinary, "exbibyte": DataSizeBaseBinary,
+	"kibibit": DataSizeBaseBinary, "mebibit": DataSizeBaseBinary, "gibibit": DataSizeBaseBinary,
+	"tebibit": DataSizeBaseBinary,
 
 	// Decimal (SI) units: KB/MB/GB/TB bytes and kbit/Mbps-style bits.
 	// All are 1000-based, as disk and network vendors use them.
-	decimalUnits := map[string]bool{
-		"kbit": true, "mbit": true, "gbit": true, "tbit": true,
-		"bps": true, "kbps": true, "mbps": true, "gbps": true, "tbps": true,
-		"kilobit": true, "megabit": true, "gigabit": true, "terabit": true,
-		"kb": true, "mb": true, "gb": true, "tb": true, "pb": true, "eb": true,
-		"kilobyte": true, "megabyte": true, "gigabyte": true, "terabyte": true,
-		"petabyte": true, "exabyte": true,
-	}
+	"kbit": DataSizeBaseDecimal, "mbit": DataSizeBaseDecimal, "gbit": DataSizeBaseDecimal, "tbit": DataSizeBaseDecimal,
+	"bps": DataSizeBaseDecimal, "kbps": DataSizeBaseDecimal, "mbps": DataSizeBaseDecimal, "gbps": DataSizeBaseDecimal, "tbps": DataSizeBaseDecimal,
+	"kilobit": DataSizeBaseDecimal, "megabit": DataSizeBaseDecimal, "gigabit": DataSizeBaseDecimal, "terabit": DataSizeBaseDecimal,
+	"kb": DataSizeBaseDecimal, "mb": DataSizeBaseDecimal, "gb": DataSizeBaseDecimal, "tb": DataSizeBaseDecimal, "pb": DataSizeBaseDecimal, "eb": DataSizeBaseDecimal,
+	"kilobyte": DataSizeBaseDecimal, "megabyte": DataSizeBaseDecimal, "gigabyte": DataSizeBaseDecimal, "terabyte": DataSizeBaseDecimal,
+	"petabyte": DataSizeBaseDecimal, "exabyte": DataSizeBaseDecimal,
+}
 
-	// Base unit (bits and bytes - no prefix, no base distinction)
-	baseUnits := map[string]bool{
-		"bit": true, "bits": true, "byte": true, "bytes": true,
+// GetDataSizeBase returns the numeric base for a data size unit.
+// Returns DataSizeBaseNone if the unit is not a recognized data size unit.
+func GetDataSizeBase(unit string) DataSizeBase {
+	if base, ok := dataSizeUnitBases[strings.ToLower(unit)]; ok {
+		return base
 	}
-
-	if binaryUnits[lower] {
-		return DataSizeBaseBinary
-	}
-	if decimalUnits[lower] {
-		return DataSizeBaseDecimal
-	}
-	if baseUnits[lower] {
-		// Base units are compatible with both
-		return DataSizeBaseNone
-	}
-
 	return DataSizeBaseNone
 }
 

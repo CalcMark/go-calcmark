@@ -88,18 +88,17 @@ func (c *Checker) checkDateLiteral(node *ast.DateLiteral) {
 
 // Helper functions for date validation
 
+var canonicalMonthNumbers = map[string]int{
+	"January": 1, "February": 2, "March": 3, "April": 4,
+	"May": 5, "June": 6, "July": 7, "August": 8,
+	"September": 9, "October": 10, "November": 11, "December": 12,
+}
+
 // monthNameToNumber converts a month name to its number (1-12).
 // Uses lexer.MonthNames as the single source of truth for month name recognition.
 func monthNameToNumber(name string) int {
-	// Month number lookup (canonical names only)
-	monthNumbers := map[string]int{
-		"January": 1, "February": 2, "March": 3, "April": 4,
-		"May": 5, "June": 6, "July": 7, "August": 8,
-		"September": 9, "October": 10, "November": 11, "December": 12,
-	}
-
 	// First try direct lookup (handles canonical names)
-	if num, ok := monthNumbers[name]; ok {
+	if num, ok := canonicalMonthNumbers[name]; ok {
 		return num
 	}
 
@@ -109,7 +108,7 @@ func monthNameToNumber(name string) int {
 		return 0
 	}
 
-	return monthNumbers[canonical]
+	return canonicalMonthNumbers[canonical]
 }
 
 func daysInMonth(month, year int) int {

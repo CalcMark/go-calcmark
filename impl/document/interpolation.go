@@ -20,6 +20,10 @@ var interpolationPattern = regexp.MustCompile("`?" + `\{\{\s*(@?\w+(?:\.\w+)?)\s
 // interpolateTextBlocks resolves {{var}} tags in all TextBlocks against
 // the final environment. Called after evaluation completes.
 func interpolateTextBlocks(doc *document.Document, env map[string]types.Type, df display.Formatter) {
+	interpolateTextBlocksWithOffsets(doc, env, df, blockLineOffsets(doc))
+}
+
+func interpolateTextBlocksWithOffsets(doc *document.Document, env map[string]types.Type, df display.Formatter, lineOffsets map[string]int) {
 	fm := doc.GetFrontmatter()
 
 	// Pre-parse globals once for the entire interpolation pass to avoid
@@ -38,13 +42,34 @@ func interpolateTextBlocks(doc *document.Document, env map[string]types.Type, df
 			continue
 		}
 		lines := tb.Source()
+		// Fast-path: if no line in the block contains "{{", skip table scanning
+		// and slice allocations completely.
+		hasTag := false
+		for _, line := range lines {
+			if strings.Contains(line, "{{") {
+				hasTag = true
+				break
+			}
+		}
+		if !hasTag {
+			continue
+		}
+
 		rows := markdownTableRows(lines)
 		interpolated := make([]string, len(lines))
 		interpolatedHTML := make([]string, len(lines))
 		changed := false
 		mismatches := map[string]bool{} // "var@tableStart" → reported once per table
-		lineOff := blockLineOffset(doc, node.ID)
+		lineOff, hasOff := lineOffsets[node.ID]
+		if !hasOff {
+			lineOff = blockLineOffset(doc, node.ID)
+		}
 		for i, line := range lines {
+			if !strings.Contains(line, "{{") {
+				interpolated[i] = line
+				interpolatedHTML[i] = line
+				continue
+			}
 			row := rows[i]
 			onMismatch := func(name string, have int) {
 				key := fmt.Sprintf("%s@%d", name, row.tableStart)
@@ -63,9 +88,9 @@ func interpolateTextBlocks(doc *document.Document, env map[string]types.Type, df
 					EndLine: row.tableStart + 1 + lineOff,
 				})
 			}
-			plain := interpolateLineInRow(line, env, df, fm, parsedGlobals, false, row, onMismatch)
+			plain, html := interpolateLineBoth(line, env, df, fm, parsedGlobals, row, onMismatch)
 			interpolated[i] = plain
-			interpolatedHTML[i] = interpolateLineInRow(line, env, df, fm, parsedGlobals, true, row, onMismatch)
+			interpolatedHTML[i] = html
 			if plain != line {
 				changed = true
 			}
@@ -121,21 +146,43 @@ func markdownTableRows(lines []string) []tableRow {
 // Unresolved tags are left as-is. When wrapHTML is true, resolved values
 // are wrapped with STX/ETX sentinels for post-processing into <span> tags.
 func interpolateLine(line string, env map[string]types.Type, df display.Formatter, fm *document.Frontmatter, parsedGlobals map[string]types.Type, wrapHTML bool) string {
-	return interpolateLineInRow(line, env, df, fm, parsedGlobals, wrapHTML, notInTable, nil)
+	plain, html := interpolateLineBoth(line, env, df, fm, parsedGlobals, notInTable, nil)
+	if wrapHTML {
+		return html
+	}
+	return plain
 }
 
-// interpolateLineInRow is interpolateLine with table-row awareness: an
-// Array value inside a data row substitutes the element for that row
-// (R15). A length mismatch leaves the tag unresolved and reports through
-// onMismatch. Outside a table an Array renders as `[a, b]`.
-func interpolateLineInRow(line string, env map[string]types.Type, df display.Formatter, fm *document.Frontmatter, parsedGlobals map[string]types.Type, wrapHTML bool, row tableRow, onMismatch func(name string, have int)) string {
-	return interpolationPattern.ReplaceAllStringFunc(line, func(match string) string {
-		// Extract variable name from the match
-		submatch := interpolationPattern.FindStringSubmatch(match)
-		if len(submatch) < 2 {
-			return match
+// interpolateLineBoth resolves all {{var}} tags in a single line once,
+// returning both the plain text and STX/ETX-wrapped HTML forms without
+// duplicate regex matching, transform application, or formatting.
+func interpolateLineBoth(line string, env map[string]types.Type, df display.Formatter, fm *document.Frontmatter, parsedGlobals map[string]types.Type, row tableRow, onMismatch func(name string, have int)) (plain, html string) {
+	if !strings.Contains(line, "{{") {
+		return line, line
+	}
+	matches := interpolationPattern.FindAllStringSubmatchIndex(line, -1)
+	if len(matches) == 0 {
+		return line, line
+	}
+
+	var plainBuf, htmlBuf strings.Builder
+	plainBuf.Grow(len(line))
+	htmlBuf.Grow(len(line) + len(matches)*2)
+	prev := 0
+
+	for _, loc := range matches {
+		matchStart, matchEnd := loc[0], loc[1]
+		plainBuf.WriteString(line[prev:matchStart])
+		htmlBuf.WriteString(line[prev:matchStart])
+		prev = matchEnd
+
+		match := line[matchStart:matchEnd]
+		if len(loc) < 4 || loc[2] < 0 || loc[3] < 0 {
+			plainBuf.WriteString(match)
+			htmlBuf.WriteString(match)
+			continue
 		}
-		ref := submatch[1]
+		ref := line[loc[2]:loc[3]]
 
 		var value types.Type
 		isDirective := strings.HasPrefix(ref, "@")
@@ -146,7 +193,9 @@ func interpolateLineInRow(line string, env map[string]types.Type, df display.For
 		}
 
 		if value == nil {
-			return match // Leave unresolved tags as-is
+			plainBuf.WriteString(match)
+			htmlBuf.WriteString(match)
+			continue
 		}
 
 		if arr, ok := value.(*types.Array); ok && row.index >= 0 {
@@ -154,7 +203,9 @@ func interpolateLineInRow(line string, env map[string]types.Type, df display.For
 				if onMismatch != nil {
 					onMismatch(ref, arr.Len())
 				}
-				return match
+				plainBuf.WriteString(match)
+				htmlBuf.WriteString(match)
+				continue
 			}
 			value = arr.Elements[row.index]
 		}
@@ -167,11 +218,15 @@ func interpolateLineInRow(line string, env map[string]types.Type, df display.For
 		}
 
 		formatted := df.Format(value)
-		if wrapHTML {
-			return "\x02" + formatted + "\x03"
-		}
-		return formatted
-	})
+		plainBuf.WriteString(formatted)
+		htmlBuf.WriteByte('\x02')
+		htmlBuf.WriteString(formatted)
+		htmlBuf.WriteByte('\x03')
+	}
+
+	plainBuf.WriteString(line[prev:])
+	htmlBuf.WriteString(line[prev:])
+	return plainBuf.String(), htmlBuf.String()
 }
 
 // resolveEnvRef looks up a plain `name` or a dotted `table.column`

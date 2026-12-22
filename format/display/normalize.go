@@ -17,8 +17,9 @@ type UnitScale struct {
 // UnitFamily represents a group of related units that can be normalized.
 // Units are ordered from smallest to largest (by magnitude of what they measure).
 type UnitFamily struct {
-	BaseUnit string      // The reference unit (ToBase = 1)
-	Units    []UnitScale // Ordered smallest to largest
+	BaseUnit string            // The reference unit (ToBase = 1)
+	Units    []UnitScale       // Ordered smallest to largest
+	minBases []decimal.Decimal // Precomputed Units[i].ToBase * oneMinusEpsilon
 }
 
 // unitFamilies defines all known unit hierarchies for display normalization.
@@ -250,6 +251,10 @@ func buildUnitFamilies() {
 // registerFamily adds a unit family and maps all aliases to it.
 // aliasMap maps canonical unit symbol -> list of aliases (including the symbol itself)
 func registerFamily(name string, family *UnitFamily, aliasMap map[string][]string) {
+	family.minBases = make([]decimal.Decimal, len(family.Units))
+	for i := range family.Units {
+		family.minBases[i] = family.Units[i].ToBase.Mul(oneMinusEpsilon)
+	}
 	unitFamilies[name] = family
 	for canonicalUnit, aliases := range aliasMap {
 		for _, alias := range aliases {
@@ -259,8 +264,14 @@ func registerFamily(name string, family *UnitFamily, aliasMap map[string][]strin
 	}
 }
 
-// epsilon for floating-point comparisons to handle decimal precision issues
-var epsilon = decimal.NewFromFloat(0.0001)
+// Hoisted decimal constants for display normalization and rounding.
+var (
+	epsilon         = decimal.NewFromFloat(0.0001)
+	dec1            = decimal.NewFromInt(1)
+	dec10           = decimal.NewFromInt(10)
+	dec100          = decimal.NewFromInt(100)
+	oneMinusEpsilon = dec1.Sub(epsilon) // Allow 0.9999... to be treated as >= 1
+)
 
 // NormalizeForDisplay converts a value+unit to the most human-readable form.
 // It finds the largest unit in the same family where the value is >= 1.
@@ -304,32 +315,18 @@ func NormalizeForDisplay(value decimal.Decimal, unit string) (decimal.Decimal, s
 	isNegative := baseValue.IsNegative()
 	absBaseValue := baseValue.Abs()
 
-	// Find the best unit: the LARGEST unit where abs(value) >= 1 (with epsilon tolerance)
-	// We iterate from smallest to largest, keeping track of the last valid one
-	var bestUnit *UnitScale
-	var bestValue decimal.Decimal
-	one := decimal.NewFromInt(1)
-	oneMinusEpsilon := one.Sub(epsilon) // Allow 0.9999... to be treated as >= 1
-
-	for i := range family.Units {
-		scale := &family.Units[i]
-		// Convert from base to this unit: baseValue / ToBase
-		// e.g., 1 meter / 1000 = 0.001 km, or 1 meter / 0.001 = 1000 mm
-		testValue := absBaseValue.Div(scale.ToBase)
-
-		// If this unit gives us a value >= 1 (with tolerance), it's a candidate
-		// Keep updating to find the largest valid unit
-		if testValue.GreaterThanOrEqual(oneMinusEpsilon) {
-			bestUnit = scale
-			bestValue = testValue
+	// Find the best unit: the LARGEST unit where abs(value) >= 1 (with epsilon tolerance).
+	// Comparing absBaseValue >= family.minBases[i] avoids calling Div for non-winning units.
+	bestUnit := &family.Units[0]
+	for i := len(family.Units) - 1; i >= 0; i-- {
+		if absBaseValue.GreaterThanOrEqual(family.minBases[i]) {
+			bestUnit = &family.Units[i]
+			break
 		}
 	}
 
-	// If no unit gives value >= 1, use the smallest unit
-	if bestUnit == nil {
-		bestUnit = &family.Units[0]
-		bestValue = absBaseValue.Div(bestUnit.ToBase)
-	}
+	// Convert from base to the chosen unit once.
+	bestValue := absBaseValue.Div(bestUnit.ToBase)
 
 	// Restore sign
 	if isNegative {
@@ -445,17 +442,17 @@ func roundForDisplay(value decimal.Decimal) decimal.Decimal {
 	absValue := value.Abs()
 
 	// For values >= 100, show no decimals
-	if absValue.GreaterThanOrEqual(decimal.NewFromInt(100)) {
+	if absValue.GreaterThanOrEqual(dec100) {
 		return value.Round(0)
 	}
 
 	// For values >= 10, show 1 decimal
-	if absValue.GreaterThanOrEqual(decimal.NewFromInt(10)) {
+	if absValue.GreaterThanOrEqual(dec10) {
 		return value.Round(1)
 	}
 
 	// For values >= 1, show 2 decimals
-	if absValue.GreaterThanOrEqual(decimal.NewFromInt(1)) {
+	if absValue.GreaterThanOrEqual(dec1) {
 		return value.Round(2)
 	}
 

@@ -277,30 +277,30 @@ func expandNumber(s string) (decimal.Decimal, error) {
 	return val.Mul(multiplier), nil
 }
 
+// Canonical month names as defined in spec/lexer/date_keywords.go
+var canonicalMonths = map[string]int{
+	"January":   1,
+	"February":  2,
+	"March":     3,
+	"April":     4,
+	"May":       5,
+	"June":      6,
+	"July":      7,
+	"August":    8,
+	"September": 9,
+	"October":   10,
+	"November":  11,
+	"December":  12,
+}
+
 // canonicalMonthToNumber converts a canonical month name (from lexer.MonthNames)
 // to a month number (1-12). The lexer normalizes abbreviations (e.g., "dec" -> "December")
 // so we only need to handle the canonical forms here.
 func canonicalMonthToNumber(name string) (int, error) {
-	// Canonical month names as defined in spec/lexer/date_keywords.go
-	months := map[string]int{
-		"January":   1,
-		"February":  2,
-		"March":     3,
-		"April":     4,
-		"May":       5,
-		"June":      6,
-		"July":      7,
-		"August":    8,
-		"September": 9,
-		"October":   10,
-		"November":  11,
-		"December":  12,
-	}
-
-	month, ok := months[name]
+	month, ok := canonicalMonths[name]
 	if !ok {
 		// Fall back to case-insensitive for robustness
-		for canonical, num := range months {
+		for canonical, num := range canonicalMonths {
 			if strings.EqualFold(name, canonical) {
 				return num, nil
 			}

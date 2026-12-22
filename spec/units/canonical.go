@@ -3,7 +3,10 @@
 // abbreviations and full names.
 package units
 
-import "strings"
+import (
+	"slices"
+	"strings"
+)
 
 // Canonical unit names and abbreviations based on UCUM (Unified Code for Units of Measure)
 // and NIST SP 811 / Handbook 44 standards.
@@ -964,27 +967,42 @@ var StandardUnits = map[string]UnitMapping{
 	// ========== END OF UNITS ==========
 }
 
+// aliasToCanonical maps lowercased unit keys and aliases to their canonical
+// unit name. Built once at init for O(1) lookups; direct StandardUnits keys
+// take precedence over aliases.
+var aliasToCanonical map[string]string
+
+func init() {
+	aliasToCanonical = make(map[string]string, len(StandardUnits)*4)
+	keys := make([]string, 0, len(StandardUnits))
+	for k := range StandardUnits {
+		keys = append(keys, k)
+	}
+	slices.Sort(keys)
+
+	for _, k := range keys {
+		unit := StandardUnits[k]
+		for _, alias := range unit.Aliases {
+			lower := strings.ToLower(alias)
+			if _, exists := aliasToCanonical[lower]; !exists {
+				aliasToCanonical[lower] = unit.Canonical
+			}
+		}
+	}
+	// Direct StandardUnits keys always take precedence over aliases.
+	for _, k := range keys {
+		aliasToCanonical[k] = StandardUnits[k].Canonical
+	}
+}
+
 // NormalizeUnitName converts any unit alias to its canonical form.
 // Returns the canonical name and true if found, empty string and false otherwise.
 func NormalizeUnitName(input string) (canonical string, found bool) {
 	// Normalize input (lowercase, trim spaces)
 	normalized := strings.ToLower(strings.TrimSpace(input))
 
-	// Direct lookup
-	if unit, ok := StandardUnits[normalized]; ok {
-		return unit.Canonical, true
-	}
-
-	// Check aliases
-	for _, unit := range StandardUnits {
-		for _, alias := range unit.Aliases {
-			if strings.ToLower(alias) == normalized {
-				return unit.Canonical, true
-			}
-		}
-	}
-
-	return "", false
+	canonical, ok := aliasToCanonical[normalized]
+	return canonical, ok
 }
 
 // GetUnitQuantity returns the quantity type for a unit name (e.g., "Length", "Mass", "Volume").

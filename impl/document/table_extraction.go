@@ -239,6 +239,7 @@ type cellError struct {
 // Text) and assembles homogeneous column arrays.
 func buildTable(name string, columns []string, grid *markdownGrid) (*types.Table, *cellError) {
 	colArrays := make(map[string]*types.Array, len(columns))
+	emptyEnv := interpreter.NewEnvironment()
 	for c, col := range columns {
 		elements := make([]types.Type, 0, len(grid.rows))
 		firstType := ""
@@ -247,7 +248,7 @@ func buildTable(name string, columns []string, grid *markdownGrid) (*types.Table
 			if c < len(row) {
 				cell = row[c]
 			}
-			value := parseCellValue(cell.text)
+			value := parseCellValue(cell.text, emptyEnv)
 			elements = append(elements, value)
 			tn := types.TypeNameOf(value)
 			if r == 0 {
@@ -279,7 +280,7 @@ func buildTable(name string, columns []string, grid *markdownGrid) (*types.Table
 // becomes that value; anything else (`Senior`, `n/a`, an empty cell) is
 // Text. The evaluation uses an empty environment so a cell can never
 // reference a variable (R4: literals only).
-func parseCellValue(text string) types.Type {
+func parseCellValue(text string, emptyEnv *interpreter.Environment) types.Type {
 	text = strings.TrimSpace(text)
 	if text == "" {
 		return types.NewText("")
@@ -291,7 +292,7 @@ func parseCellValue(text string) types.Type {
 	if _, isAssign := nodes[0].(*ast.Assignment); isAssign {
 		return types.NewText(text)
 	}
-	interp := interpreter.NewInterpreterWithEnv(interpreter.NewEnvironment())
+	interp := interpreter.NewInterpreterWithEnv(emptyEnv)
 	results, err := interp.Eval(nodes)
 	if err != nil || len(results) != 1 || results[0] == nil {
 		return types.NewText(text)

@@ -22,12 +22,8 @@ type ConversionInfo struct {
 }
 
 // conversionRegistry maps lowercase unit names to conversion info.
-// Built at package init.
-var conversionRegistry map[string]ConversionInfo
-
-func init() {
-	conversionRegistry = buildConversionRegistry()
-}
+// Built at package initialization so init() functions can safely read it.
+var conversionRegistry = buildConversionRegistry()
 
 // Convert converts a value from one unit to another.
 // Returns an error if units are unknown or incompatible.

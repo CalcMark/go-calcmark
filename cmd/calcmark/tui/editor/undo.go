@@ -233,7 +233,8 @@ func NewUndoManager(maxHistory int) *UndoManager {
 // The groupID is incremented to invalidate any pending grouping timers.
 func (m *UndoManager) AddOperation(op EditOperation) {
 	m.current = append(m.current, op)
-	// Clear redo stack on new edit (standard behavior)
+	// Clear redo stack on new edit (standard behavior) and zero backing array.
+	clear(m.redoStack)
 	m.redoStack = m.redoStack[:0]
 	// Increment groupID to invalidate stale timers
 	m.groupID++
@@ -286,11 +287,12 @@ func (m *UndoManager) Undo() (UndoBatch, bool) {
 		return UndoBatch{}, false
 	}
 
-	// Pop from circular buffer (head-1, wrapping)
+	// Pop from circular buffer (head-1, wrapping) and zero the vacated slot.
 	m.head = (m.head - 1 + m.maxHistory) % m.maxHistory
 	m.size--
 
 	batch := m.history[m.head]
+	m.history[m.head] = UndoBatch{}
 
 	// Push to redo stack
 	m.redoStack = append(m.redoStack, batch)
@@ -306,9 +308,11 @@ func (m *UndoManager) Redo() (UndoBatch, bool) {
 		return UndoBatch{}, false
 	}
 
-	// Pop from redo stack
-	batch := m.redoStack[len(m.redoStack)-1]
-	m.redoStack = m.redoStack[:len(m.redoStack)-1]
+	// Pop from redo stack and zero the vacated slot.
+	lastIdx := len(m.redoStack) - 1
+	batch := m.redoStack[lastIdx]
+	m.redoStack[lastIdx] = UndoBatch{}
+	m.redoStack = m.redoStack[:lastIdx]
 
 	// Push to circular buffer
 	m.history[m.head] = batch
@@ -330,9 +334,13 @@ func (m *UndoManager) HasRedo() bool {
 	return len(m.redoStack) > 0
 }
 
-// Clear resets all undo/redo state.
+// Clear resets all undo/redo state and zeroes backing slices so old document
+// strings can be garbage collected.
 // Called when opening a new file (per CONTEXT.md: fresh start).
 func (m *UndoManager) Clear() {
+	clear(m.history)
+	clear(m.redoStack)
+	clear(m.current)
 	m.head = 0
 	m.size = 0
 	m.redoStack = m.redoStack[:0]

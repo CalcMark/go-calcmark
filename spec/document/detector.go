@@ -109,6 +109,7 @@ func (d *Detector) DetectBlocks(source string) ([]Block, error) {
 
 	// skipThrough is the last line index already consumed by a cm fence.
 	skipThrough := -1
+	var fenceScanner fenceCloseScanner
 
 	for lineIdx, line := range lines {
 		if lineIdx <= skipThrough {
@@ -179,7 +180,7 @@ func (d *Detector) DetectBlocks(source string) ([]Block, error) {
 			// A closed ```cm / ```calcmark fence is a calc block: every
 			// line inside is calc, whatever it looks like. An unclosed
 			// one (mid-typing) falls through to the markdown fence path.
-			if closeIdx := calcMarkFenceClose(lines, lineIdx); closeIdx > 0 {
+			if closeIdx := fenceScanner.findClose(lines, lineIdx); closeIdx > 0 {
 				blocks = flushBeforeFence(blocks, d.createBlock, currentBlockType, currentBlockLines)
 				blocks = appendFence(blocks, lines[lineIdx:closeIdx+1])
 				for _, inner := range lines[lineIdx+1 : closeIdx] {
@@ -1213,43 +1214,108 @@ func getFenceMarker(line string) string {
 	return ""
 }
 
+// closeFenceLength returns the number of char bytes in trimmed if it is a
+// valid closing fence for char (starts with char, contains only char and
+// spaces, and has at least 3 char bytes), or 0 otherwise.
+func closeFenceLength(trimmed string, char byte) int {
+	if len(trimmed) < 3 || trimmed[0] != char {
+		return 0
+	}
+	count := 0
+	for i := range len(trimmed) {
+		if trimmed[i] == char {
+			count++
+		} else if trimmed[i] != ' ' {
+			return 0 // non-space, non-fence char = not a close fence
+		}
+	}
+	if count < 3 {
+		return 0
+	}
+	return count
+}
+
 // isMatchingCloseFence checks if a line is a closing fence that matches the
 // opening fence marker. The closing fence must use the same character and have
 // at least as many characters as the opening, with no other non-space content.
 func isMatchingCloseFence(line string, openMarker string) bool {
-	if len(line) < len(openMarker) {
+	if len(line) < len(openMarker) || len(openMarker) == 0 {
 		return false
 	}
-	char := openMarker[0]
-	if len(line) == 0 || line[0] != char {
-		return false
-	}
-	count := 0
-	for i := range len(line) {
-		if line[i] == char {
-			count++
-		} else if line[i] != ' ' {
-			return false // non-space, non-fence char = not a close fence
-		}
-	}
-	return count >= len(openMarker)
+	return closeFenceLength(line, openMarker[0]) >= len(openMarker)
 }
 
-// calcMarkFenceClose returns the index of the line that closes the cm
-// fence opened at lines[open], or -1 when lines[open] is not a cm fence
-// opener or the fence is never closed. Opener rule (matches
-// impl/embedded's scanner and CommonMark): up to 3 leading spaces, 3+
-// backticks or tildes, and an info string whose first word is exactly
-// `cm` or `calcmark`. The close uses the same character, at least as
-// many of them, and nothing else.
-func calcMarkFenceClose(lines []string, open int) int {
+type fenceCloseEntry struct {
+	line   int
+	length int
+}
+
+type fenceCloseState struct {
+	indexed   bool
+	entries   []fenceCloseEntry
+	suffixMax []int
+	cursor    int
+}
+
+// fenceCloseScanner finds closing fences for cm/calcmark blocks in O(L) total
+// time across a document. Matched fences advance skipThrough in DetectBlocks
+// so scanned lines are never revisited; on the first unclosed fence for a given
+// delimiter character, valid closing fences from open+1 to EOF are indexed once
+// with a suffix maximum so later queries are O(1) amortized.
+type fenceCloseScanner struct {
+	backtick fenceCloseState
+	tilde    fenceCloseState
+}
+
+func (s *fenceCloseScanner) findClose(lines []string, open int) int {
 	marker, ok := calcMarkFenceMarker(lines[open])
 	if !ok {
 		return -1
 	}
-	for i := open + 1; i < len(lines); i++ {
-		if fenceIndentOK(lines[i]) && isMatchingCloseFence(strings.TrimSpace(lines[i]), marker) {
-			return i
+	st := &s.tilde
+	if marker[0] == '`' {
+		st = &s.backtick
+	}
+	reqLen := len(marker)
+
+	if !st.indexed {
+		var entries []fenceCloseEntry
+		for i := open + 1; i < len(lines); i++ {
+			if !fenceIndentOK(lines[i]) {
+				continue
+			}
+			n := closeFenceLength(strings.TrimSpace(lines[i]), marker[0])
+			if n >= reqLen {
+				return i
+			}
+			if n >= 3 {
+				entries = append(entries, fenceCloseEntry{line: i, length: n})
+			}
+		}
+		st.indexed = true
+		st.entries = entries
+		if len(entries) > 0 {
+			st.suffixMax = make([]int, len(entries))
+			maxLen := 0
+			for i := len(entries) - 1; i >= 0; i-- {
+				if entries[i].length > maxLen {
+					maxLen = entries[i].length
+				}
+				st.suffixMax[i] = maxLen
+			}
+		}
+		return -1
+	}
+
+	for st.cursor < len(st.entries) && st.entries[st.cursor].line <= open {
+		st.cursor++
+	}
+	if st.cursor >= len(st.entries) || st.suffixMax[st.cursor] < reqLen {
+		return -1
+	}
+	for i := st.cursor; i < len(st.entries); i++ {
+		if st.entries[i].length >= reqLen {
+			return st.entries[i].line
 		}
 	}
 	return -1

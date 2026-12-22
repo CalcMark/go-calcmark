@@ -584,48 +584,52 @@ func (m Model) renderReadingPane(width, height int, aligned alignedPanes) string
 	return strings.Join(allLines, "\n")
 }
 
+// getMarkdownRenderer returns a cached MarkdownRenderer for width when
+// renderCache is available, avoiding per-line glamour initialization.
+func (m Model) getMarkdownRenderer(width int) *MarkdownRenderer {
+	if m.renderCache != nil {
+		return m.renderCache.getRenderer(width)
+	}
+	r, err := NewMarkdownRenderer(width)
+	if err != nil {
+		return nil
+	}
+	return r
+}
+
 // renderCalcLine renders a single calculation line result.
 func (m Model) renderCalcLine(r LineResult, width int) string {
-	// Use the detector to check if this line is actually a calculation
+	pvBg := m.previewPaneBg()
+
+	// Fast path: when a line has a diagnostic-backed error or a computed value,
+	// we already know it is a calculation line — no need to re-classify with
+	// document.NewDetector() on every frame.
+	if r.Error != "" && r.Diagnostic != nil {
+		return m.renderCalcError(r, width, pvBg)
+	}
+	if r.Error == "" && r.Value != "" {
+		return m.renderCalcValue(r, width, pvBg)
+	}
+	if strings.TrimSpace(r.Source) == "" {
+		return ""
+	}
+
+	// Fallback for unevaluated/block-error lines without a line diagnostic:
+	// check whether this line is actually a calculation or markdown inside a CalcBlock.
 	detector := document.NewDetector()
 	if m.doc != nil {
 		detector.WithGlobals(m.doc.GetFrontmatter().HasGlobal)
 	}
 	isActuallyCalc, _ := detector.IsCalculation(r.Source)
 
-	pvBg := m.previewPaneBg()
-
-	if r.Error != "" && (isActuallyCalc || r.Diagnostic != nil) {
-		// Show full error message - per CONTEXT.md decision
-		// "Show full error message in preview (not abbreviated)"
-		errStyle := lipgloss.NewStyle().
-			Foreground(theme.CalcErrorFg).
-			Background(pvBg)
-
-		// Check if this is a blocked (cascading) error
-		if r.IsBlocked {
-			// Blocked errors show brief indicator - root cause shown elsewhere
-			blockedStyle := lipgloss.NewStyle().
-				Foreground(theme.CalcBlockedFg).
-				Background(pvBg)
-			return blockedStyle.Render("⊘ blocked")
-		}
-
-		// Root cause error - show cleaned message without error code prefix
-		// CleanErrorMessage removes prefixes like "undefined_variable: "
-		errorText := components.CleanErrorMessage(r.Error)
-		maxLen := width - 4 // room for "⚠ " prefix
-		if maxLen > 0 && lipgloss.Width(errorText) > maxLen {
-			// Truncate very long messages - full details in context footer
-			errorText = components.TruncateWithEllipsis(errorText, maxLen)
-		}
-		return errStyle.Render("⚠ " + errorText)
+	if r.Error != "" && isActuallyCalc {
+		return m.renderCalcError(r, width, pvBg)
 	}
 
 	if !isActuallyCalc {
 		// Render as markdown even if in a CalcBlock
-		mdRenderer, err := NewMarkdownRenderer(width)
-		if err != nil {
+		mdRenderer := m.getMarkdownRenderer(width)
+		if mdRenderer == nil {
 			return r.Source
 		}
 		lines := mdRenderer.RenderLine(r.Source)
@@ -635,6 +639,37 @@ func (m Model) renderCalcLine(r LineResult, width int) string {
 		return ""
 	}
 
+	return ""
+}
+
+func (m Model) renderCalcError(r LineResult, width int, pvBg color.Color) string {
+	// Show full error message - per CONTEXT.md decision
+	// "Show full error message in preview (not abbreviated)"
+	errStyle := lipgloss.NewStyle().
+		Foreground(theme.CalcErrorFg).
+		Background(pvBg)
+
+	// Check if this is a blocked (cascading) error
+	if r.IsBlocked {
+		// Blocked errors show brief indicator - root cause shown elsewhere
+		blockedStyle := lipgloss.NewStyle().
+			Foreground(theme.CalcBlockedFg).
+			Background(pvBg)
+		return blockedStyle.Render("⊘ blocked")
+	}
+
+	// Root cause error - show cleaned message without error code prefix
+	// CleanErrorMessage removes prefixes like "undefined_variable: "
+	errorText := components.CleanErrorMessage(r.Error)
+	maxLen := width - 4 // room for "⚠ " prefix
+	if maxLen > 0 && lipgloss.Width(errorText) > maxLen {
+		// Truncate very long messages - full details in context footer
+		errorText = components.TruncateWithEllipsis(errorText, maxLen)
+	}
+	return errStyle.Render("⚠ " + errorText)
+}
+
+func (m Model) renderCalcValue(r LineResult, width int, pvBg color.Color) string {
 	if r.Value == "" {
 		return ""
 	}

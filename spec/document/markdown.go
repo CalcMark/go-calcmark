@@ -30,6 +30,12 @@ func (tb *TextBlock) Render() string {
 	return tb.html
 }
 
+// markdownEngine is a reusable goldmark instance for Markdown→HTML conversion.
+// Goldmark instances are stateless after construction and safe for concurrent use.
+var markdownEngine = goldmark.New(
+	goldmark.WithExtensions(extension.GFM, extension.Footnote),
+)
+
 // renderMarkdown converts markdown source to HTML using goldmark.
 // Raw HTML in the source is escaped by default (goldmark's safe mode).
 func renderMarkdown(source string) string {
@@ -37,12 +43,8 @@ func renderMarkdown(source string) string {
 		return ""
 	}
 
-	md := goldmark.New(
-		goldmark.WithExtensions(extension.GFM, extension.Footnote),
-	)
-
 	var buf bytes.Buffer
-	if err := md.Convert([]byte(source), &buf); err != nil {
+	if err := markdownEngine.Convert([]byte(source), &buf); err != nil {
 		return ""
 	}
 

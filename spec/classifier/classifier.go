@@ -66,9 +66,8 @@ func (lt LineType) String() string {
 	}
 }
 
-// containsOperators checks if token list contains arithmetic or comparison operators
-func containsOperators(tokens []lexer.Token) bool {
-	operatorTypes := map[lexer.TokenType]bool{
+var (
+	classifierOperatorTypes = map[lexer.TokenType]bool{
 		lexer.PLUS:          true,
 		lexer.MINUS:         true,
 		lexer.MULTIPLY:      true,
@@ -83,17 +82,7 @@ func containsOperators(tokens []lexer.Token) bool {
 		lexer.NOT_EQUAL:     true,
 	}
 
-	for _, token := range tokens {
-		if operatorTypes[token.Type] {
-			return true
-		}
-	}
-	return false
-}
-
-// containsFunctions checks if token list contains function calls
-func containsFunctions(tokens []lexer.Token) bool {
-	functionTypes := map[lexer.TokenType]bool{
+	classifierFunctionTypes = map[lexer.TokenType]bool{
 		lexer.FUNC_AVG:            true,
 		lexer.FUNC_SQRT:           true,
 		lexer.FUNC_SUM:            true,
@@ -103,10 +92,32 @@ func containsFunctions(tokens []lexer.Token) bool {
 		lexer.FUNC_SUM_OF:         true,
 	}
 
+	classifierSpecialTypes = map[lexer.TokenType]bool{
+		lexer.IN:     true, // "10 meters in feet"
+		lexer.OF:     true, // "10% of 200"
+		lexer.PER:    true, // "50 dollars per hour"
+		lexer.AS:     true, // "1234567 as napkin"
+		lexer.NAPKIN: true, // napkin keyword
+		lexer.TILDE:  true, // "~1234567" is "1234567 as napkin"
+	}
+)
+
+// containsOperators checks if token list contains arithmetic or comparison operators
+func containsOperators(tokens []lexer.Token) bool {
+	for _, token := range tokens {
+		if classifierOperatorTypes[token.Type] {
+			return true
+		}
+	}
+	return false
+}
+
+// containsFunctions checks if token list contains function calls
+func containsFunctions(tokens []lexer.Token) bool {
 	triggers := getNLTriggerKeywords()
 
 	for _, token := range tokens {
-		if functionTypes[token.Type] {
+		if classifierFunctionTypes[token.Type] {
 			return true
 		}
 		// NL functions use IDENTIFIER tokens (not reserved keywords).
@@ -123,17 +134,8 @@ func containsFunctions(tokens []lexer.Token) bool {
 // containsSpecialKeywords checks if token list contains special expression keywords
 // like IN (unit conversion), PER (rates), AS/NAPKIN (formatting), or OF (percentage)
 func containsSpecialKeywords(tokens []lexer.Token) bool {
-	specialTypes := map[lexer.TokenType]bool{
-		lexer.IN:     true, // "10 meters in feet"
-		lexer.OF:     true, // "10% of 200"
-		lexer.PER:    true, // "50 dollars per hour"
-		lexer.AS:     true, // "1234567 as napkin"
-		lexer.NAPKIN: true, // napkin keyword
-		lexer.TILDE:  true, // "~1234567" is "1234567 as napkin"
-	}
-
 	for _, token := range tokens {
-		if specialTypes[token.Type] {
+		if classifierSpecialTypes[token.Type] {
 			return true
 		}
 	}

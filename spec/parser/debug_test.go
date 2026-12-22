@@ -56,11 +56,12 @@ func TestParserDebug(t *testing.T) {
 	done := make(chan bool, 1)
 	var nodes []ast.Node
 	var parseErr error
+	var panicVal any
 
 	go func() {
 		defer func() {
 			if r := recover(); r != nil {
-				t.Logf("Parser panicked: %v", r)
+				panicVal = r
 			}
 			done <- true
 		}()
@@ -72,13 +73,14 @@ func TestParserDebug(t *testing.T) {
 	// Wait for completion or timeout
 	select {
 	case <-done:
+		if panicVal != nil {
+			t.Fatalf("Parser panicked: %v", panicVal)
+		}
 		if parseErr != nil {
-			t.Errorf("Parse error: %v", parseErr)
-		} else {
-			t.Logf("Success! Nodes: %d", len(nodes))
-			for i, n := range nodes {
-				t.Logf("  [%d] %v", i, n)
-			}
+			t.Fatalf("Parse error: %v", parseErr)
+		}
+		if len(nodes) != 1 {
+			t.Fatalf("Expected 1 AST node for %q, got %d", input, len(nodes))
 		}
 	case <-time.After(2 * time.Second):
 		t.Fatal("Parser hung - infinite loop detected")
