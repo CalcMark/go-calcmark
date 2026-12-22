@@ -181,7 +181,8 @@ func (e *Evaluator) GetEnvironment() *interpreter.Environment {
 }
 
 // checkTextBlockForLikelyCalculations scans a TextBlock for lines that
-// appear to be intended calculations but failed to parse.
+// appear to be intended calculations but failed to parse. Code blocks in
+// other languages are samples and are skipped.
 // Diagnostics are stored both on the TextBlock (for TUI/LSP consumption)
 // and on the evaluator (for backwards compatibility with evaluator.Diagnostics()).
 //
@@ -190,7 +191,11 @@ func (e *Evaluator) GetEnvironment() *interpreter.Environment {
 func (e *Evaluator) checkTextBlockForLikelyCalculations(doc *document.Document, blockID string, block *document.TextBlock, lineOff int) {
 	block.ClearDiagnostics()
 	e.addShorthandHints(doc, blockID, block, lineOff)
+	inSample := document.OtherLanguageLines(block.Source())
 	for i, line := range block.Source() {
+		if inSample[i] {
+			continue
+		}
 		if target, ok := hyphenatedAssignment(line); ok {
 			e.addHyphenatedNameWarning(blockID, block, line, i+1, lineOff, target)
 			continue

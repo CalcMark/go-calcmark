@@ -384,7 +384,7 @@ Array results (a named-table column or row-wise arithmetic on one) have `"type":
 
 ### Diagnostics
 
-Calculation blocks carry a `diagnostics` list for errors. Text blocks carry one for **warnings**: a `LIKELY_CALCULATION` warning means the line looked like a calculation but did not parse, so it was rendered as prose. A hyphenated name such as `monthly-cost = 4` gets its own warning.
+Calculation blocks carry a `diagnostics` list for errors. Text blocks carry one for **warnings**: a `LIKELY_CALCULATION` warning means the line looked like a calculation but did not parse, so it was rendered as prose. A hyphenated name such as `monthly-cost = 4` gets its own warning. Fenced code blocks in other languages are never checked, so a ` ```go ` sample has no warnings and never fails `--strict`.
 
 ```json
 {
