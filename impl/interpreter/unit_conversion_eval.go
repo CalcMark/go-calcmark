@@ -138,7 +138,7 @@ func (interp *Interpreter) evalUnitConversion(u *ast.UnitConversion) (types.Type
 }
 
 // evalCurrencyConversion converts a currency value to another currency.
-// Requires an exchange rate to be defined in the frontmatter.
+// Requires an exchange rate, in either direction, in the frontmatter.
 // Example: "100 USD in EUR" with exchange rate USD_EUR: 0.92 → €92.00
 func (interp *Interpreter) evalCurrencyConversion(currency *types.Currency, targetCode string) (types.Type, error) {
 	// Normalize the target currency code
@@ -154,15 +154,10 @@ func (interp *Interpreter) evalCurrencyConversion(currency *types.Currency, targ
 		return currency, nil
 	}
 
-	// Look up exchange rate
-	rate, found := interp.env.GetExchangeRate(currency.Code, normalizedTarget)
+	convertedValue, found := interp.env.ConvertCurrency(currency.Value, currency.Code, normalizedTarget)
 	if !found {
-		return nil, fmt.Errorf("no exchange rate defined for %s → %s; add to frontmatter: exchange:\n  %s_%s: <rate>",
-			currency.Code, normalizedTarget, currency.Code, normalizedTarget)
+		return nil, &MissingRateError{From: currency.Code, To: normalizedTarget}
 	}
-
-	// Convert the value
-	convertedValue := currency.Value.Mul(rate)
 
 	// Get the display symbol for the target currency
 	targetSymbol := types.GetCurrencySymbol(normalizedTarget)

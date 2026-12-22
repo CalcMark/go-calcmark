@@ -275,14 +275,13 @@ exchange:
 			wantErrContain: "USD",
 		},
 		{
-			name: "reverse direction not auto-computed",
+			name: "one rate converts the other way too",
 			input: `---
 exchange:
   USD_EUR: 0.92
 ---
-100 EUR in USD`,
-			wantErr:        true,
-			wantErrContain: "no exchange rate defined for EUR",
+92 EUR in USD`,
+			want: "$100.00",
 		},
 		{
 			name: "frontmatter exchange then convert",

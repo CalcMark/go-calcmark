@@ -263,6 +263,8 @@ func TestClassifyCompletionContext(t *testing.T) {
 		{name: "after in space", line: "100 meters in ", col: 14, want: completionContextAfterUnitKeyword},
 		{name: "after in typing", line: "100 meters in fe", col: 16, want: completionContextAfterUnitKeyword},
 		{name: "after as space", line: "price as ", col: 9, want: completionContextAfterUnitKeyword},
+		{name: "after to space", line: "100 meters to ", col: 14, want: completionContextAfterUnitKeyword},
+		{name: "after to typing", line: "100 meters to fe", col: 16, want: completionContextAfterUnitKeyword},
 		{name: "after as typing napkin", line: "price as nap", col: 12, want: completionContextAfterUnitKeyword},
 		{name: "general assignment", line: "a = 1 + 1", col: 9, want: completionContextGeneral},
 		// "acc" alone — leading IDENT is `acc`, the prefix of registered

@@ -1162,6 +1162,14 @@ func getKeywords() []Feature {
 			Example:     "1 mile as km → 1.609 km",
 		},
 		{
+			Name:        "to",
+			Category:    CategoryKeyword,
+			Syntax:      "value to unit",
+			Description: "Convert to a different unit or currency (same as 'in'). Converts only when a known unit or currency code follows.",
+			Aliases:     nil,
+			Example:     "10 miles to km → 16.09 km",
+		},
+		{
 			Name:        "of",
 			Category:    CategoryKeyword,
 			Syntax:      "X% of value",
@@ -1301,7 +1309,8 @@ func getFrontmatterFeatures() []Feature {
 			Category: CategoryFrontmatter,
 			Syntax:   "exchange:\n  FROM_TO: rate",
 			Description: "Define currency conversion rates. " +
-				"Keys use FROM_TO format with 3-letter ISO 4217 codes (e.g., USD_EUR).",
+				"Keys use FROM_TO format with 3-letter ISO 4217 codes (e.g., USD_EUR). " +
+				"One rate converts both ways; set both directions to use a different rate each way.",
 			Example: "exchange:\n  USD_EUR: 0.92",
 		},
 		{

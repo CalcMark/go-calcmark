@@ -80,6 +80,7 @@ Each of these produces a wrong or missing result without an obvious error. They 
 |------|---------|--------------|
 | No comments | `x = 20 # note` | Whole line becomes prose |
 | No trailing words | `$100 budget` | Error, not a currency |
+| Currency codes are capitals | `32 gbp in usd` | A `currency_case` error that shows the fix. Use `32 GBP in USD` |
 | Assignments need `=` | `Rent: $1,200`, `rent $1,200` | Prose with a `label_value` warning. Use `rent = $1,200` |
 | Names are one word | `monthly cost = 4`, `monthly-cost = 4` | Prose with a warning (`LIKELY_CALCULATION` or `hyphenated_name`). Use `monthly_cost` |
 | No implicit multiplication | `2(3)`, `3x` when `x` is a variable | Parse error. Use `*`; `3 x 4`, `3 × 4` and `12 ÷ 4` do work |

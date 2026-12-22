@@ -1,0 +1,13 @@
+---
+exchange:
+  GBP_USD: 1.25
+  USD_EUR: 0.92
+---
+
+# Rates Are Not Chained
+
+One rate converts both ways, but CalcMark never goes through a third currency.
+`GBP_USD` and `USD_EUR` together do not give a GBP to EUR rate.
+
+amount = 100 GBP
+amount_in_eur = amount in EUR

@@ -7,7 +7,7 @@ CalcMark supports currency values and conversion between currencies using exchan
 
 ### Currency Conversion {#currency-conversion}
 
-Convert between currencies using `in` with exchange rates defined in YAML frontmatter:
+Convert between currencies using `in`, `to` or `as` with exchange rates defined in YAML frontmatter:
 
 ```calcmark
 ---
@@ -24,6 +24,48 @@ salary_gbp = salary in GBP
 ```
 
 Exchange rates use the format `FROM_TO: rate` where 1 unit of FROM equals `rate` units of TO.
+
+### One rate, both directions {#both-directions}
+
+A single rate converts both ways. Here USD to GBP divides by the `GBP_USD` rate:
+
+```calcmark
+---
+calcmark:
+  exchange:
+    GBP_USD: 1.25
+---
+
+hotel_usd = 32 GBP in USD
+lunch_gbp = 32 USD to GBP
+```
+
+`hotel_usd` is $40.00 and `lunch_gbp` is £25.60.
+
+Set both directions when they differ, for example to include what a bank charges. Each rate is then used exactly as written, and neither is worked out from the other:
+
+```calcmark
+---
+calcmark:
+  exchange:
+    GBP_USD: 1.25
+    USD_GBP: 0.79
+---
+
+100 GBP in USD
+100 USD in GBP
+```
+
+The results are $125.00 and £79.00. CalcMark does not go through a third currency: with `GBP_USD` and `USD_EUR`, converting GBP to EUR still needs its own rate.
+
+### Currency codes are written in capitals {#capitals}
+
+`GBP` is pounds, but `gbp` is a unit you made up. When capitals would fix a line, the error shows the fixed line, and editors offer it as a one-click fix for every code or for one at a time:
+
+```text
+32 gbp in usd    -> error: Currency codes are written in capitals: did you mean "32 GBP in USD"?
+32 gbp           -> hint, if the document has a GBP rate: did you mean "32 GBP"?
+```
 
 ### Adding rates in the web editor {#web-editor-rates}
 

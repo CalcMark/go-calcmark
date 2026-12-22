@@ -82,3 +82,14 @@ func withPosition(node ast.Node, err error) error {
 	}
 	return &PositionedError{Range: r, Err: err}
 }
+
+// MissingRateError reports a currency conversion the document sets no
+// exchange rate for, in either direction.
+type MissingRateError struct {
+	From, To string // ISO codes
+}
+
+func (e *MissingRateError) Error() string {
+	return fmt.Sprintf("no exchange rate defined for %s → %s; add to frontmatter: exchange:\n  %s_%s: <rate>",
+		e.From, e.To, e.From, e.To)
+}

@@ -245,7 +245,8 @@ func (p *RecursiveDescentParser) parseMultiplicative() (ast.Node, error) {
 	// Check for unit conversion: "10 meters in feet" or "10 feet in nautical miles"
 	// Also handles rate unit conversion: "10 m/s in inch/s"
 	// Also handles currency conversion: "100 USD in EUR"
-	if p.match(lexer.IN) {
+	// "to" is the same keyword when a unit or currency follows it.
+	if p.match(lexer.IN) || p.matchConversionTo(left) {
 		if !p.match(lexer.IDENTIFIER) && !p.match(lexer.CURRENCY_CODE) {
 			return nil, p.error("expected unit name or currency code after 'in'")
 		}
