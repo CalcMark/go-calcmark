@@ -1,0 +1,13 @@
+# A conversion after a sum converts the whole sum
+
+with_in = 1 km + 500 m in m
+# Expected: 1500 m
+
+with_to = 1 km + 500 m to m
+# Expected: 1500 m
+
+with_as = 1 km + 500 m as m
+# Expected: 1500 m
+
+meeting = 2 hours + 30 min in minutes
+# Expected: 150 minute

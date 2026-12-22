@@ -1,0 +1,7 @@
+# "as" takes the same targets as "in"
+
+speed = 10 km/hour as m/s
+# Expected: 2.77
+
+distance = 10 km as nautical miles
+# Expected: 5.39
