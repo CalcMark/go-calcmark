@@ -100,7 +100,7 @@ func TestEvaluate_UnitOnPlainName_WarnsWithSuggestion(t *testing.T) {
 	}
 }
 
-// Dylan's example: a rate in frontmatter, a plain number, and a currency
+// The reported case: a rate in frontmatter, a plain number, and a currency
 // written after its name.
 func TestEvaluate_CurrencyOnPlainName_Warns(t *testing.T) {
 	src := "---\nexchange:\n  CLP_GBP: 0.00085\n---\nx = 32 CLP\ny = 32\nx in GBP\ny CLP in GBP\n"

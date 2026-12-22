@@ -18,7 +18,7 @@ func withCode(diags []specDoc.Diagnostic, code string) []specDoc.Diagnostic {
 	return out
 }
 
-// go-calcmark#238 S2 (Dylan: "Squiggle only once I leave the line").
+// go-calcmark#238 S2: the warning appears once the caret leaves the line.
 func TestFrontmatterDiagnostics_NoValueWarnsOnceTheCaretLeaves(t *testing.T) {
 	s := NewServer()
 	const volumeLine = 3

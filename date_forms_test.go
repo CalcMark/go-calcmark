@@ -106,7 +106,7 @@ func TestDateForms_ISODate(t *testing.T) {
 	}
 }
 
-// D1-D3 in frontmatter globals, Dylan's document included. YAML reads an
+// D1-D3 in frontmatter globals, the reported document included. YAML reads an
 // unquoted ISO date as a timestamp; it must still be the date.
 func TestDateForms_InGlobals(t *testing.T) {
 	cases := map[string]string{

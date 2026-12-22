@@ -11,7 +11,7 @@ import (
 // The editor tells the server which line holds the caret
 // (calcmark/activeLine). While the caret is on an unfinished assignment
 // it stays in its calc block; once the caret leaves and it still does
-// not parse, it is text (Dylan, 2026-12-12).
+// not parse, it is text.
 
 const caretHoldSource = "distance = 100 km\nspeed = 5 miles\ntime = number(distance / speed\n"
 

@@ -18,8 +18,7 @@ import "testing"
 // The rule: while the caret is on it (the editing line), an `IDENT =`
 // line whose parse error sits at end of line is a viable prefix of a
 // calculation, so it stays calc. Once the caret leaves, a line that still
-// does not parse is text again (Dylan, 2026-12-12: "at that point it's
-// just text"). Prose shaped like an assignment (`x = the thing we want`)
+// does not parse is text again. Prose shaped like an assignment (`x = the thing we want`)
 // fails mid-line and stays text even while being edited.
 
 const calcTypingPreamble = "distance = 100 km\nspeed = 5 miles\n"

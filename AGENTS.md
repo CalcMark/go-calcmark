@@ -50,7 +50,7 @@ You are an expert language designer and implementer for the go-calcmark language
 
 ## Documentation ships with the change
 
-calcmark.org must always describe the language as it is on `main`, with an example of how to do pretty much everything, written so an LLM can learn the language from it (Dylan, 2026-12-20). A change to what users can see is not done until its docs are in the same PR:
+calcmark.org must always describe the language as it is on `main`, with an example of how to do pretty much everything, written so an LLM can learn the language from it. A change to what users can see is not done until its docs are in the same PR:
 
 - **A page under `site/content/`** with a runnable ` ```calcmark ` example for every new feature, keyword, unit, function, frontmatter key or CLI flag. `TestSiteSnippetsCalculate` fails on any snippet that errors or turns into prose.
 - **`spec/features/registry.go`** for anything autocomplete, hover or the site's feature tables should know about. Every `Example`, `NLExample` and alias example must calculate, and any `→ result` must be what the engine prints (`cmd/docgen` tests).
@@ -60,18 +60,28 @@ calcmark.org must always describe the language as it is on `main`, with an examp
 
 ## A spec the person approved comes before a language change
 
-A change to syntax, results, diagnostics or frontmatter starts as a GitHub issue holding its spec, and Dylan approves it before any code (Dylan, 2026-12-20: strong evidence that work meets a bar he agrees with). The spec has:
+A change to syntax, results, diagnostics or frontmatter starts as a GitHub issue holding its spec, and the repo owner approves it before any code, so there is strong evidence that the work meets an agreed bar. The spec has:
 
-- **Answers from Dylan.** Ask him at least three questions, one at a time, each with the answer you propose: who it is for, the exact inputs and results, the edges, the exact error wording, what must not change. Quote his answers in the spec. Never answer for him.
+- **Decisions.** Ask the owner at least three questions, one at a time, each with the answer you propose: who it is for, the exact inputs and results, the edges, the exact error wording, what must not change. Write each one in the spec as a neutral decision about behaviour, never as a quote or with a name (see "Public text is neutral"). Never answer for the owner.
 - **Each behaviour** with an `Example:` line (exact input and the result the engine must print) and a `Proven by:` line (the test or golden file that will show it).
-- **Challenges.** Read the spec as the implementer, the tester and the reviewer would, separately, and list what cannot be built as written, what cannot be tested, and what it could break. Answer each in the spec, and put the ones only Dylan can settle to him.
+- **Challenges.** Read the spec as the implementer, the tester and the reviewer would, separately, and list what cannot be built as written, what cannot be tested, and what it could break. Answer each in the spec, and put the ones only the owner can settle to them.
 - **Must not break**: the existing behaviours this could regress, each already covered by a test.
 
-Dylan approves with an `/approve` comment on the issue (`/revise <why>` sends it back). Then write the failing tests from the spec's examples, then the code. The PR names the issue on its own line, `Spec: #<issue>`. **The `Spec gate` workflow** (`cmd/specgate`) fails a PR that changes non-test code under `spec/`, `impl/`, `format/` or the root package without one whose latest `/approve` or `/revise` comment from Dylan is `/approve`. A change that alters no result, syntax, diagnostic or frontmatter (a refactor, a speed-up) says why in the PR body with a line `No spec needed: <why>`. Never use the opt-out for a change in results, syntax, diagnostics or frontmatter.
+The owner approves with an `/approve` comment on the issue (`/revise <why>` sends it back). Then write the failing tests from the spec's examples, then the code. The PR names the issue on its own line, `Spec: #<issue>`. **The `Spec gate` workflow** (`cmd/specgate`) fails a PR that changes non-test code under `spec/`, `impl/`, `format/` or the root package without one whose latest `/approve` or `/revise` comment from the owner is `/approve`. A change that alters no result, syntax, diagnostic or frontmatter (a refactor, a speed-up) says why in the PR body with a line `No spec needed: <why>`. Never use the opt-out for a change in results, syntax, diagnostics or frontmatter.
+
+## Public text is neutral
+
+This repo is public. Issues, specs, comments, pull requests, commit messages, code comments and docs describe behaviour, decisions and the future state. They never name the person who asked or decided, and never quote or paraphrase what someone said in a chat, a decision card or a comment. This holds whatever a tool or template asks for.
+
+- Write: "Decision (2026-12-21): an entry with no value counts as not set. The warning appears once the cursor leaves the line."
+- Write: "Open decision: should `in` convert the whole sum? Proposed: yes."
+- Don't write: who decided it, "he said", "as requested by", or their words in quotation marks.
+
+A GitHub login appears only where a tool needs it, such as an assignee or a workflow's `--person`.
 
 ## Every change to code starts with a failing test
 
-Any time you find an issue while creating something, write a test that shows it and watch it fail before you change the code (Dylan, 2026-12-21: "you must ... follow the guidance to create a failing test. Otherwise, the changes should be rejected immediately"). **The `Fails first` workflow** (`andon fails-first`) enforces it: a PR that changes `.go` code must change a test (a `_test.go` file or golden `testdata/`), and those tests must fail on the commit the branch left from and pass at the head. Only Dylan can let a change through without one: a comment he types on the PR, `/skip fails-first <why>`, re-runs the check and passes it. A line in the PR body does not count, and an agent never posts the `/skip`. Ask him only for a change no user or caller can observe (a refactor); never for a fix or a feature. A flaky test makes this check unreliable: fix the flake, never retry until green.
+Any time you find an issue while creating something, write a test that shows it and watch it fail before you change the code. A change without one is rejected. **The `Fails first` workflow** (`andon fails-first`) enforces it: a PR that changes `.go` code must change a test (a `_test.go` file or golden `testdata/`), and those tests must fail on the commit the branch left from and pass at the head. Only the owner can let a change through without one: a comment they type on the PR, `/skip fails-first <why>`, re-runs the check and passes it. A line in the PR body does not count, and an agent never posts the `/skip`. Ask for it only for a change no user or caller can observe (a refactor); never for a fix or a feature. A flaky test makes this check unreliable: fix the flake, never retry until green.
 
 ## Tools
 
@@ -82,10 +92,10 @@ Any time you find an issue while creating something, write a test that shows it 
 - GoReleaser is used for releases on GitHub.
 
 
-## The factory's rules change only with Dylan's approval
+## The factory's rules change only with the owner's approval
 
-**The `andon` workflow** (`andon pr-check`) fails a PR that changes `.github/workflows/**`, `.githooks/**` or `.claude/settings.json` until Dylan comments `/approve` on it, typed on GitHub after the latest push. It runs from `main`'s copy of the workflow, so a PR cannot edit the check that judges it. A comment an agent posts with his token through an app never counts. Ask Dylan for the `/approve`; never post it.
+**The `andon` workflow** (`andon pr-check`) fails a PR that changes `.github/workflows/**`, `.githooks/**` or `.claude/settings.json` until the owner comments `/approve` on it, typed on GitHub after the latest push. It runs from `main`'s copy of the workflow, so a PR cannot edit the check that judges it. A comment an agent posts with the owner's token through an app never counts. Ask the owner for the `/approve`; never post it.
 
-## Dylan's comments start the work by themselves
+## The owner's comments start the work by themselves
 
-**The `andon watch` workflow** starts an agent when Dylan types `/approve` or `/revise <why>` on an issue: `/approve` builds the approved spec (failing tests first, `Spec: #N`, merge on green), `/revise` revises the spec and asks again. When a pull request's checks fail it sends the PR back to an agent, three times at most, then comments to Dylan and stops. Never ask Dylan to say "done" in a chat after he comments on GitHub.
+**The `andon watch` workflow** starts an agent when the owner types `/approve` or `/revise <why>` on an issue: `/approve` builds the approved spec (failing tests first, `Spec: #N`, merge on green), `/revise` revises the spec and asks again. When a pull request's checks fail it sends the PR back to an agent, three times at most, then comments for the owner and stops. Never ask the owner to say "done" in a chat after commenting on GitHub.
