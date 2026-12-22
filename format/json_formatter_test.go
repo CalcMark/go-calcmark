@@ -105,8 +105,18 @@ func TestJSONFormatterError(t *testing.T) {
 	result := formatJSON(t, "y = x + 1\n", Options{})
 
 	// Should still be valid JSON (formatJSON already checked this)
-	if len(result.Blocks) == 0 {
-		t.Fatal("Expected at least one block")
+	block := findCalcBlock(result)
+	if block == nil {
+		t.Fatal("Expected a calculation block")
+	}
+	if block.Error == "" {
+		t.Error("Expected non-empty block.Error for undefined variable")
+	}
+	if len(block.Diagnostics) == 0 {
+		t.Fatal("Expected at least one diagnostic for undefined variable")
+	}
+	if block.Diagnostics[0].Severity != "error" || block.Diagnostics[0].Code != "undefined_variable" {
+		t.Errorf("Expected error/undefined_variable diagnostic, got %+v", block.Diagnostics[0])
 	}
 }
 

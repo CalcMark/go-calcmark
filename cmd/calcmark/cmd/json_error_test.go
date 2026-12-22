@@ -109,7 +109,7 @@ func TestJSONError_UndefinedVariableProducesJSON(t *testing.T) {
 
 	err := cmd.Run()
 	if err == nil {
-		t.Skip("input did not produce an error, skipping")
+		t.Fatalf("expected non-zero exit for undefined variable input, got nil error\nstdout: %q\nstderr: %q", stdout.String(), stderr.String())
 	}
 
 	if stdout.Len() == 0 {

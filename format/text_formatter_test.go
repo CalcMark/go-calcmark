@@ -95,7 +95,7 @@ func TestTextFormatterError(t *testing.T) {
 	output := buf.String()
 	// Should contain error message
 	if !strings.Contains(output, "Error") && !strings.Contains(output, "error") {
-		t.Log("Warning: Expected output to contain error message, got:", output)
+		t.Errorf("Expected output to contain error message, got: %q", output)
 	}
 }
 

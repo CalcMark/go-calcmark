@@ -1,10 +1,13 @@
 package interpreter_test
 
 import (
+	"math"
+	"strings"
 	"testing"
 
 	"github.com/CalcMark/go-calcmark/v2/impl/interpreter"
 	"github.com/CalcMark/go-calcmark/v2/spec/parser"
+	"github.com/CalcMark/go-calcmark/v2/spec/types"
 )
 
 // TestUnitEdgeCases tests edge cases for new unit categories
@@ -66,7 +69,7 @@ func TestUnitEdgeCases(t *testing.T) {
 	}
 }
 
-// TestUnitAliasConsistency verifies that all aliases produce identical results
+// TestUnitAliasConsistency verifies that all aliases produce identical numeric values
 func TestUnitAliasConsistency(t *testing.T) {
 	tests := []struct {
 		name    string
@@ -116,7 +119,7 @@ func TestUnitAliasConsistency(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			var results []string
+			var quantities []*types.Quantity
 
 			for _, alias := range tt.aliases {
 				nodes, err := parser.Parse(alias + "\n")
@@ -134,53 +137,52 @@ func TestUnitAliasConsistency(t *testing.T) {
 					t.Fatalf("No results for %s", alias)
 				}
 
-				results = append(results, res[0].String())
+				q, ok := res[0].(*types.Quantity)
+				if !ok {
+					t.Fatalf("Expected *types.Quantity for %s, got %T (%v)", alias, res[0], res[0])
+				}
+				quantities = append(quantities, q)
 			}
 
-			// All results should be identical (or at least have same numeric value)
-			// We just check they all start with same prefix for FP tolerance
-			firstValue := results[0]
-			for i, result := range results[1:] {
-				// Extract numeric part for comparison
-				if result[:3] != firstValue[:3] {
-					t.Errorf("Alias %s produced different result: %s vs %s",
-						tt.aliases[i+1], result, firstValue)
+			first := quantities[0]
+			for i, q := range quantities[1:] {
+				if !q.Value.Equal(first.Value) {
+					t.Errorf("Alias %s produced value %s, want %s", tt.aliases[i+1], q.Value, first.Value)
 				}
 			}
 		})
 	}
 }
 
-// TestUnitPrecision verifies floating point precision is acceptable
+// TestUnitPrecision verifies converted Quantity values and units within tolerance
 func TestUnitPrecision(t *testing.T) {
 	tests := []struct {
-		name      string
-		input     string
-		checkFunc func(string) bool
+		name     string
+		input    string
+		wantVal  float64
+		tol      float64
+		wantUnit string
 	}{
 		{
-			"celsius to fahrenheit precision",
-			"100 celsius in fahrenheit",
-			func(s string) bool {
-				// Should be close to 212
-				return s[:3] == "211" || s[:3] == "212"
-			},
+			name:     "celsius to fahrenheit precision",
+			input:    "100 celsius in fahrenheit",
+			wantVal:  212.0,
+			tol:      0.01,
+			wantUnit: "fahrenheit",
 		},
 		{
-			"hp to watts precision",
-			"1 horsepower in watts",
-			func(s string) bool {
-				// Should be close to 745.7
-				return s[:3] == "745"
-			},
+			name:     "hp to watts precision",
+			input:    "1 horsepower in watts",
+			wantVal:  745.7,
+			tol:      0.1,
+			wantUnit: "watts",
 		},
 		{
-			"kph to mph precision",
-			"100 kph in mph",
-			func(s string) bool {
-				// Should be close to 62.137
-				return s[:2] == "62"
-			},
+			name:     "kph to mph precision",
+			input:    "100 kph in mph",
+			wantVal:  62.1371,
+			tol:      0.01,
+			wantUnit: "mph",
 		},
 	}
 
@@ -201,9 +203,103 @@ func TestUnitPrecision(t *testing.T) {
 				t.Fatal("No results")
 			}
 
-			result := results[0].String()
-			if !tt.checkFunc(result) {
-				t.Errorf("Precision check failed for %s: got %s", tt.input, result)
+			q, ok := results[0].(*types.Quantity)
+			if !ok {
+				t.Fatalf("Expected *types.Quantity for %s, got %T (%v)", tt.input, results[0], results[0])
+			}
+			gotVal := q.Value.InexactFloat64()
+			if math.Abs(gotVal-tt.wantVal) > tt.tol {
+				t.Errorf("%s: value = %v, want %v ± %v", tt.input, gotVal, tt.wantVal, tt.tol)
+			}
+			if q.Unit != tt.wantUnit {
+				t.Errorf("%s: unit = %q, want %q", tt.input, q.Unit, tt.wantUnit)
+			}
+		})
+	}
+}
+
+func TestModuloByZero(t *testing.T) {
+	nodes, err := parser.Parse("10 % 0\n")
+	if err != nil {
+		t.Fatalf("Parse error: %v", err)
+	}
+	interp := interpreter.NewInterpreter()
+	_, err = interp.Eval(nodes)
+	if err == nil {
+		t.Fatal("expected error for 10 % 0, got nil")
+	}
+	if !strings.Contains(strings.ToLower(err.Error()), "modulo") && !strings.Contains(strings.ToLower(err.Error()), "zero") {
+		t.Errorf("expected modulo/zero error message, got: %v", err)
+	}
+}
+
+func TestFractionNapkinRounding(t *testing.T) {
+	tests := []struct {
+		name  string
+		input string
+		want  string
+	}{
+		{"1/7 rounds to 1/8", "1/7 as napkin", "~1/8"},
+		{"exact 1/3 stays 1/3", "1/3 as napkin", "~1/3"},
+		{"5/11 rounds to 1/2", "5/11 as napkin", "~1/2"},
+		{"negative -1/7 rounds to -1/8", "-1/7 as napkin", "~-1/8"},
+		{"mixed fraction 19/8 rounds cleanly", "19/8 as napkin", "~2 3/8"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			nodes, err := parser.Parse(tt.input + "\n")
+			if err != nil {
+				t.Fatalf("Parse(%q) error: %v", tt.input, err)
+			}
+			interp := interpreter.NewInterpreter()
+			results, err := interp.Eval(nodes)
+			if err != nil {
+				t.Fatalf("Eval(%q) error: %v", tt.input, err)
+			}
+			if len(results) != 1 {
+				t.Fatalf("expected 1 result, got %d", len(results))
+			}
+			f, ok := results[0].(*types.Fraction)
+			if !ok {
+				t.Fatalf("expected *types.Fraction, got %T (%v)", results[0], results[0])
+			}
+			if !f.IsNapkin {
+				t.Errorf("expected IsNapkin=true for %q", tt.input)
+			}
+			if got := f.String(); got != tt.want {
+				t.Errorf("Eval(%q) = %q, want %q", tt.input, got, tt.want)
+			}
+		})
+	}
+}
+
+func TestNegativeFractionExponent(t *testing.T) {
+	tests := []struct {
+		name  string
+		input string
+		want  string
+	}{
+		{"(1/2)^-2 equals 4", "(1/2)^-2", "4"},
+		{"(2/3)^-1 equals 3/2", "(2/3)^-1", "1 1/2"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			nodes, err := parser.Parse(tt.input + "\n")
+			if err != nil {
+				t.Fatalf("Parse(%q) error: %v", tt.input, err)
+			}
+			interp := interpreter.NewInterpreter()
+			results, err := interp.Eval(nodes)
+			if err != nil {
+				t.Fatalf("Eval(%q) error: %v", tt.input, err)
+			}
+			if len(results) != 1 {
+				t.Fatalf("expected 1 result, got %d", len(results))
+			}
+			if got := results[0].String(); got != tt.want {
+				t.Errorf("Eval(%q) = %q, want %q", tt.input, got, tt.want)
 			}
 		})
 	}

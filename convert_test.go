@@ -39,12 +39,15 @@ func TestConvert_CM_Markdown(t *testing.T) {
 	if result == "" {
 		t.Fatal("expected non-empty result")
 	}
-	// Markdown output should contain the variable names and results
+	// Markdown output should contain the variable names and computed results
 	if !strings.Contains(result, "price") {
 		t.Error("expected result to contain 'price'")
 	}
 	if !strings.Contains(result, "total") {
 		t.Error("expected result to contain 'total'")
+	}
+	if !strings.Contains(result, "108.50") {
+		t.Errorf("expected computed total 108.50 in result, got:\n%s", result)
 	}
 }
 
@@ -67,6 +70,9 @@ func TestConvert_CM_HTMLWithTemplate(t *testing.T) {
 	}
 	if !strings.Contains(result, "price") {
 		t.Error("expected result to contain 'price'")
+	}
+	if !strings.Contains(result, "100.00") {
+		t.Errorf("expected computed value 100.00 in result, got:\n%s", result)
 	}
 }
 
@@ -98,6 +104,9 @@ func TestConvert_CM_HTMLFragment(t *testing.T) {
 	if !strings.Contains(result, "price") {
 		t.Error("expected result to contain 'price'")
 	}
+	if !strings.Contains(result, "100.00") {
+		t.Errorf("expected computed value 100.00 in result, got:\n%s", result)
+	}
 }
 
 // T10: locale option works in both modes
@@ -125,8 +134,11 @@ func TestConvert_CM_DefaultFormat(t *testing.T) {
 		t.Fatalf("unexpected error: %v", err)
 	}
 	// Default format is html, no template = fragment
-	if result == "" {
-		t.Fatal("expected non-empty result")
+	if !strings.Contains(result, "42") {
+		t.Fatalf("expected computed result 42 in HTML fragment, got:\n%s", result)
+	}
+	if strings.Contains(result, "<!DOCTYPE") {
+		t.Error("expected HTML fragment by default (no DOCTYPE)")
 	}
 }
 
@@ -180,9 +192,9 @@ func TestConvert_Embedded_Markdown(t *testing.T) {
 	if strings.Contains(result, "```cm") {
 		t.Error("expected cm fence to be replaced with evaluated output")
 	}
-	// Should contain the evaluated result (price = 100 USD → table or annotation)
-	if !strings.Contains(result, "price") {
-		t.Error("expected evaluated output to contain 'price'")
+	// Should contain the evaluated result
+	if !strings.Contains(result, "price") || !strings.Contains(result, "100.00") {
+		t.Errorf("expected evaluated output with price and 100.00, got:\n%s", result)
 	}
 }
 
@@ -201,9 +213,65 @@ func TestConvert_Embedded_BlockError(t *testing.T) {
 	if result == "" {
 		t.Fatal("expected non-empty result even with block errors")
 	}
-	// Should contain inline error blockquote
 	if !strings.Contains(result, "# Test") {
 		t.Error("expected heading to be preserved")
+	}
+	// Must contain inline error marker referencing the error
+	if !strings.Contains(result, "**Error:**") || !strings.Contains(result, "unknown_var") {
+		t.Errorf("expected inline **Error:** mentioning unknown_var, got:\n%s", result)
+	}
+}
+
+// Embedded island fence with its own frontmatter scales independently and does
+// not leak variables into or read variables from surrounding fences.
+func TestConvert_Embedded_IslandFence(t *testing.T) {
+	input := strings.Join([]string{
+		"# Recipe",
+		"",
+		"```cm",
+		"base = 10",
+		"```",
+		"",
+		"```cm",
+		"---",
+		"scale: 2",
+		"---",
+		"flour = 5 cups",
+		"```",
+		"",
+		"```cm",
+		"doubled = base * 2",
+		"```",
+		"",
+	}, "\n")
+
+	result, err := Convert(input, Options{
+		Mode:   Embedded,
+		Format: "md",
+	})
+	if err != nil {
+		t.Fatalf("unexpected error: %v\nresult:\n%s", err, result)
+	}
+	// Island fence scaled 5 cups by 2 → 10 cups
+	if !strings.Contains(result, "flour") || !strings.Contains(result, "10") {
+		t.Errorf("expected scaled island result in output, got:\n%s", result)
+	}
+	// Downstream fence still sees shared `base = 10` → `doubled = 20` (unscaled!)
+	if !strings.Contains(result, "doubled") || !strings.Contains(result, "20") {
+		t.Errorf("expected unscaled shared variable doubled = 20, got:\n%s", result)
+	}
+
+	// Island fence with invalid frontmatter produces an inline error blockquote.
+	badIsland := "# Bad Island\n\n```cm\n---\nscale: not_a_number\n---\nx = 1\n```\n"
+	badOut, badErr := Convert(badIsland, Options{
+		Mode:   Embedded,
+		Format: "md",
+	})
+	if badErr == nil {
+		t.Fatal("expected error for island fence with invalid frontmatter")
+	}
+	if !strings.Contains(badOut, "> ") {
+		t.Errorf("expected inline error blockquote for invalid island fence, got:\n%s", badOut)
 	}
 }
 

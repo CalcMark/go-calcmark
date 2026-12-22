@@ -4,9 +4,12 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 )
@@ -233,17 +236,53 @@ func TestStdinIsPiped(t *testing.T) {
 	}
 }
 
-// buildCM compiles the cm binary for integration tests.
+var (
+	cachedCMOnce sync.Once
+	cachedCMDir  string
+	cachedCMBin  string
+	cachedCMErr  error
+)
+
+func TestMain(m *testing.M) {
+	code := m.Run()
+	if cachedCMDir != "" {
+		_ = os.RemoveAll(cachedCMDir)
+	}
+	os.Exit(code)
+}
+
+// buildCM compiles the cm binary once per test binary invocation for integration tests.
 func buildCM(t *testing.T) string {
 	t.Helper()
 
-	binary := t.TempDir() + "/cm"
-	cmd := exec.Command("go", "build", "-o", binary, "../")
-	cmd.Dir = mustGetwd(t)
-	if out, err := cmd.CombinedOutput(); err != nil {
-		t.Fatalf("failed to build cm: %v\n%s", err, out)
+	cachedCMOnce.Do(func() {
+		dir, err := os.MkdirTemp("", "cm-test-bin-*")
+		if err != nil {
+			cachedCMErr = fmt.Errorf("create temp dir for cm binary: %w", err)
+			return
+		}
+		cachedCMDir = dir
+
+		cwd, err := os.Getwd()
+		if err != nil {
+			cachedCMErr = fmt.Errorf("getwd: %w", err)
+			return
+		}
+
+		binary := filepath.Join(dir, "cm")
+		cmd := exec.Command("go", "build", "-o", binary, "../")
+		cmd.Dir = cwd
+		if out, err := cmd.CombinedOutput(); err != nil {
+			cachedCMErr = fmt.Errorf("failed to build cm: %w\n%s", err, out)
+			return
+		}
+		cachedCMBin = binary
+	})
+
+	if cachedCMErr != nil {
+		t.Fatalf("%v", cachedCMErr)
 	}
-	return binary
+	return cachedCMBin
 }
 
 func mustGetwd(t *testing.T) string {
