@@ -29,8 +29,10 @@ track every release going forward.
   the page's light or dark theme. Fences are now `div`s, not a `<table>`, so
   a theme's table borders no longer show. Every existing class name is kept,
   but a site rule that targets `table`, `tr` or `td` inside `calcmark-fence`
-  needs to use the classes instead. calcmark.org/docs/hugo lists the classes
-  and the new `--calcmark-*` CSS variables.
+  needs to use the classes instead. The styles are now
+  a Hugo asset, `assets/css/calcmark.css`, which a site can replace, bundle
+  or link from its `<head>`. calcmark.org/docs/hugo lists the classes and
+  the new `--calcmark-*` CSS variables.
 - **`in` and `to` convert the whole sum, as `as` already did.**
   `1 km + 500 m in m` used to show 1.5 km, because only the 500 m was
   converted; it now shows 1,500 m. Existing documents with a conversion at

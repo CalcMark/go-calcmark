@@ -11,10 +11,7 @@
   borders and margins never reach it.
 */ -}}
 {{- $fence := partial "calcmark/lookup.html" . -}}
-{{- if not (.Page.Store.Get "calcmarkStyle") -}}
-  {{- .Page.Store.Set "calcmarkStyle" true -}}
-  {{- partial "calcmark/style.html" . -}}
-{{- end -}}
+{{- partial "calcmark/style.html" .Page -}}
 {{- with $fence -}}
 <div class="calcmark-fence">
 <div class="calcmark-lines">

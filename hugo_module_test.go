@@ -102,7 +102,7 @@ func TestHugoModule_ShowsResultsBesideFences(t *testing.T) {
 	// On a narrow column (a phone), each result moves under its line
 	// instead of off the right edge, where a reader would have to scroll
 	// sideways to find it.
-	for _, want := range []string{"container-type: inline-size", "@container"} {
+	for _, want := range []string{"container-type:inline-size", "@container"} {
 		if !strings.Contains(css, want) {
 			t.Errorf("module style is missing %q, so results run off narrow screens", want)
 		}

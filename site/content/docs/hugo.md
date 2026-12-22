@@ -125,7 +125,11 @@ One line looks like this:
 
 These names, the variables and the nesting are fixed: the module's tests compare its output with a saved copy, and a change to it is listed in the [changelog](https://github.com/CalcMark/go-calcmark/blob/main/CHANGELOG.md). There is no `<table>`, so your theme's table borders and stripes don't apply.
 
-To drop the module's styles and write your own from scratch, add an empty `layouts/_partials/calcmark/style.html` to your site.
+**The stylesheet** is an ordinary Hugo asset, `assets/css/calcmark.css`, so Hugo's own ways of handling a module's CSS work:
+
+- **Replace it.** Hugo [looks in your site before its modules](https://gohugo.io/hugo-modules/theme-components/), so your own `assets/css/calcmark.css` is used instead. [Start from the module's](https://github.com/CalcMark/go-calcmark/blob/main/integrations/hugo-calcmark/assets/css/calcmark.css), or leave the file empty for no styles.
+- **Link it from `<head>`.** The first fence on a page links the stylesheet, minified and fingerprinted, so pages without a fence don't load it. To link it from your base template instead, add `{{ partial "calcmark/style.html" . }}` to its `<head>`. The fences then don't link it again.
+- **Bundle it.** Load it with [`resources.Get "css/calcmark.css"`](https://gohugo.io/functions/resources/get/) in your own asset pipeline, and add an empty `layouts/_partials/calcmark/style.html` to your site so it isn't linked twice.
 
 ## Converting the page instead {#convert}
 
