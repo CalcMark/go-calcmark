@@ -24,10 +24,6 @@ permissions:
   checks: read
   statuses: write
 
-concurrency:
-  group: andon-${{ github.event.workflow_run.pull_requests[0].number || github.event.issue.number }}
-  cancel-in-progress: true
-
 jobs:
   pr-check:
     name: the person approved changes to the factory's rules
@@ -36,6 +32,11 @@ jobs:
        github.event.workflow_run.pull_requests[0] != null) ||
       (github.event.issue.pull_request && github.event.comment.user.login == 'dvhthomas' &&
        startsWith(github.event.comment.body, '/approve'))
+    # Job-level, so an ordinary comment (whose run skips this job) never
+    # cancels a check in progress.
+    concurrency:
+      group: andon-${{ github.event.workflow_run.pull_requests[0].number || github.event.issue.number }}
+      cancel-in-progress: true
     runs-on: ubuntu-latest
     steps:
       # main's files only: andon reads no code from the pull request.

@@ -19,14 +19,15 @@ permissions:
   pull-requests: read
   checks: read
 
-concurrency:
-  group: fails-first-${{ github.event.pull_request.number || github.event.issue.number }}
-  cancel-in-progress: true
-
 jobs:
   fails-first:
     name: a test fails without the change
     if: github.event_name == 'pull_request'
+    # Job-level, so a comment on the pull request (whose run skips this job)
+    # never cancels a check in progress; only a newer push does.
+    concurrency:
+      group: fails-first-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
