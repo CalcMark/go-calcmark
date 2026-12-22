@@ -1,20 +1,57 @@
 <style>
-.calcmark-fence { margin: 1em 0; overflow-x: auto; }
-.calcmark-lines { border-collapse: collapse; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.9em; }
-.calcmark-lines td { padding: 0.1em 0.6em; vertical-align: top; }
-.calcmark-source code { background: none; padding: 0; white-space: pre; }
-.calcmark-result { color: #1a7f6d; white-space: nowrap; }
-.calcmark-result .calcmark-value::before { content: "→ "; opacity: 0.6; }
-.calcmark-error { color: #b42318; white-space: normal; }
-.calcmark-blank td { height: 0.8em; }
-/* A narrow column (a phone) puts each result under its line, so no one
-   has to scroll sideways to find it. */
-.calcmark-fence { container-type: inline-size; }
+/* Every look here is inside :where(), so it has no specificity and any class
+   rule in the site's stylesheet wins. Colors are mixed from the page's own
+   text color, so they fit light and dark pages alike. */
+:where(.calcmark-fence) { container-type: inline-size; margin: 1.5em 0; }
+:where(.calcmark-lines) {
+  box-sizing: border-box;
+  width: fit-content;
+  min-width: min(100%, var(--calcmark-width, 32rem));
+  max-width: 100%;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.5;
+}
+:where(.calcmark-line) { display: flex; flex-wrap: wrap; align-items: baseline; padding: 0.15em 0; }
+:where(.calcmark-blank) { height: 0.75em; }
+:where(.calcmark-source) {
+  min-width: 0;
+  color: var(--calcmark-source-color, inherit);
+  font-family: var(--calcmark-source-font, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
+  font-size: 0.875em;
+}
+/* A theme's inline-code style (tint, border, quotes) is for code in prose. */
+.calcmark-fence .calcmark-source code {
+  margin: 0; padding: 0; border: 0; background: none; box-shadow: none;
+  color: inherit; font: inherit;
+  white-space: pre-wrap; overflow-wrap: anywhere;
+}
+.calcmark-fence .calcmark-source code::before,
+.calcmark-fence .calcmark-source code::after { content: none; }
+/* Dotted leaders carry the eye from a line to its result. */
+:where(.calcmark-result) { display: flex; flex: 1 1 auto; align-items: baseline; justify-content: flex-end; }
+:where(.calcmark-result)::before {
+  content: "";
+  flex: 1 1 1.5em;
+  margin: 0 0.6em;
+  border-bottom: 1px dotted var(--calcmark-leader-color, color-mix(in srgb, currentColor 40%, transparent));
+}
+:where(.calcmark-arrow) { display: none; }
+:where(.calcmark-value) {
+  color: var(--calcmark-result-color, color-mix(in srgb, currentColor 45%, #14a085));
+  font-weight: 600;
+  text-align: right;
+}
+:where(.calcmark-error) {
+  margin: 0;
+  color: var(--calcmark-error-color, color-mix(in srgb, currentColor 30%, #e5484d));
+  font-size: 0.875em;
+}
+/* An error is a sentence, so it goes under its line. */
+:where(.calcmark-has-error .calcmark-result) { flex-basis: 100%; justify-content: flex-start; }
+:where(.calcmark-has-error .calcmark-result)::before { content: none; }
+/* On a narrow column (a phone) a result that doesn't fit beside its line
+   wraps under it, where a leader would only be noise. */
 @container (max-width: 32rem) {
-  .calcmark-lines, .calcmark-lines tbody, .calcmark-line, .calcmark-lines td { display: block; }
-  .calcmark-line { padding: 0.2em 0; }
-  .calcmark-lines td { border: 0; }
-  .calcmark-source code { white-space: pre-wrap; overflow-wrap: anywhere; }
-  .calcmark-lines td.calcmark-result { padding-left: 1.6em; white-space: normal; }
+  :where(.calcmark-result)::before { border-bottom: 0; }
 }
 </style>

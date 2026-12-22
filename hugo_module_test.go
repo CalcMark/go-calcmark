@@ -114,7 +114,7 @@ const (
 	hugoModuleDocs    = "site/content/docs/hugo.md"
 )
 
-// moduleTemplates returns the source of every template in the module.
+// moduleTemplates returns every template in the module, without comments.
 func moduleTemplates(t *testing.T) string {
 	t.Helper()
 	var all strings.Builder
@@ -127,7 +127,7 @@ func moduleTemplates(t *testing.T) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return all.String()
+	return regexp.MustCompile(`(?s)\{\{- /\*.*?\*/ -?\}\}`).ReplaceAllString(all.String(), "")
 }
 
 // A site's stylesheet can only hook into what the docs name, so every class

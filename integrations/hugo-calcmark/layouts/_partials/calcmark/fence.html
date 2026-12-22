@@ -4,6 +4,11 @@
   page's path in the content directory, then by the fence's ordinal. When the
   data is missing, or was made from a different version of the fence, the
   fence shows as plain code: never a stale result.
+
+  The HTML is a contract with sites that style it: the classes are listed in
+  site/content/docs/hugo.md and the exact output is pinned by
+  testdata/hugo/module.expected.html. It has no <table>, so a theme's table
+  borders and margins never reach it.
 */ -}}
 {{- $fence := partial "calcmark/lookup.html" . -}}
 {{- if not (.Page.Store.Get "calcmarkStyle") -}}
@@ -12,18 +17,24 @@
 {{- end -}}
 {{- with $fence -}}
 <div class="calcmark-fence">
-  <table class="calcmark-lines">
-    {{- range .lines }}
-    <tr class="calcmark-line{{ if .blank }} calcmark-blank{{ end }}{{ if .error }} calcmark-has-error{{ end }}">
-      <td class="calcmark-source"><code>{{ .source }}</code></td>
-      <td class="calcmark-result">
-        {{- with .result }}<span class="calcmark-value">{{ . }}</span>{{ end -}}
-        {{- with .error }}<span class="calcmark-error">{{ . }}</span>{{ end -}}
-      </td>
-    </tr>
-    {{- end }}
-  </table>
-  {{- with .error }}<p class="calcmark-error">{{ . }}</p>{{ end }}
+<div class="calcmark-lines">
+{{- range .lines }}
+<div class="calcmark-line{{ if .blank }} calcmark-blank{{ end }}{{ if .error }} calcmark-has-error{{ end }}"{{ with .variable }} data-variable="{{ . }}"{{ end }}>
+  {{- if not .blank -}}
+    <span class="calcmark-source"><code>{{ .source }}</code></span>
+    {{- if or .result .error -}}
+      <span class="calcmark-result"><span class="calcmark-arrow"> → </span>
+      {{- with .result }}<span class="calcmark-value">{{ . }}</span>{{ end -}}
+      {{- with .error }}<span class="calcmark-error">{{ . }}</span>{{ end -}}
+      </span>
+    {{- end -}}
+  {{- end -}}
+</div>
+{{- end }}
+{{- with .error }}
+<p class="calcmark-error">{{ . }}</p>
+{{- end }}
+</div>
 </div>
 {{- else -}}
 <pre class="calcmark-fence calcmark-no-results"><code class="language-cm">{{ .Inner }}</code></pre>
