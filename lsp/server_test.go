@@ -1,10 +1,12 @@
 package lsp
 
 import (
+	"context"
 	"strings"
 	"testing"
 
 	"github.com/CalcMark/go-calcmark/v2/spec/ast"
+	specDoc "github.com/CalcMark/go-calcmark/v2/spec/document"
 	"github.com/CalcMark/go-calcmark/v2/spec/features"
 	protocol "github.com/tliron/glsp/protocol_3_16"
 )
@@ -678,5 +680,42 @@ func TestServeWebSocket_MethodExists(t *testing.T) {
 	snap := s.evaluate("a = 1")
 	if snap.Document == nil {
 		t.Fatal("server should be functional after construction")
+	}
+}
+
+// A document that runs past the time limit says so instead of holding the
+// editor up, and the next evaluation is unaffected.
+func TestEvaluationTimeoutIsReported(t *testing.T) {
+	s := NewServer()
+	timeouts := func(snap *DocumentSnapshot) int {
+		n := 0
+		for _, d := range snap.Diagnostics {
+			if d.Code == "timeout" {
+				n++
+			}
+		}
+		return n
+	}
+
+	expired, cancel := context.WithCancel(context.Background())
+	cancel()
+	snap := &DocumentSnapshot{}
+	doc, err := specDoc.NewDocument("a = 1\n\ntext\n\nb = 2\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.runEvaluation(expired, snap, doc)
+	if got := timeouts(snap); got != 1 {
+		t.Errorf("canceled: %d timeout diagnostics, want 1", got)
+	}
+	if snap.Evaluator == nil {
+		t.Fatal("canceled: no evaluator on the snapshot")
+	}
+	if _, ok := snap.Evaluator.GetEnvironment().Get("b"); ok {
+		t.Error("canceled: b was still evaluated")
+	}
+
+	if got := timeouts(s.evaluate("a = 1\n\ntext\n\nb = 2\n")); got != 0 {
+		t.Errorf("in time: %d timeout diagnostics, want 0", got)
 	}
 }

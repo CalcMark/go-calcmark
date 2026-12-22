@@ -1,6 +1,7 @@
 package interpreter_test
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
@@ -538,5 +539,58 @@ func TestDepreciateNLSalvageWithPlainPeriodCount(t *testing.T) {
 	}
 	if got := evalGrowthLine(t, "depreciate $50000 by 15% over 20 to $5000"); got != "$5000.00" && got != "$5,000.00" {
 		t.Errorf("salvage floor not applied: got %q", got)
+	}
+}
+
+func TestCompoundNegativePeriodsRejected(t *testing.T) {
+	rejected := map[string]string{
+		"compound(100, 5%, -1)":          "compound periods must be non-negative, got -1",
+		"compound(100, 5%, -5)":          "compound periods must be non-negative, got -5",
+		"compound(100, 5%, -20000)":      "compound periods must be non-negative, got -20000",
+		"compound(100, 5%, -2, monthly)": "compound periods must be non-negative, got -2",
+		"compound(100, 5%, -2, month)":   "compound periods must be non-negative, got -2",
+		"compound(100, 5%, 10001)":       "too many periods",
+	}
+	for src, want := range rejected {
+		t.Run(src, func(t *testing.T) {
+			nodes, err := parser.Parse(src)
+			if err != nil {
+				t.Fatal(err)
+			}
+			got, err := interpreter.NewInterpreter().Eval(nodes)
+			if err == nil {
+				t.Fatalf("got %v, want an error", got)
+			}
+			if !strings.Contains(err.Error(), want) {
+				t.Errorf("error = %q, want it to contain %q", err, want)
+			}
+		})
+	}
+
+	unchanged := map[string]string{
+		"compound(1000, 5%, 0)":     "1000",
+		"compound(1000, 5%, 10)":    "1628.89",
+		"compound(1000, 5%, 360)":   "42476396408.68",
+		"depreciate(1000, 10%, -1)": "1111.11",
+		"grow(100, 5, -2)":          "90",
+	}
+	for src, want := range unchanged {
+		t.Run(src, func(t *testing.T) {
+			if got := evalGrowthLine(t, src); got != want {
+				t.Errorf("got %s, want %s", got, want)
+			}
+		})
+	}
+}
+
+// The largest allowed count rounds as it goes and still lands on the exact
+// answer to the cent.
+func TestCompoundLargePeriodsMatchExactResult(t *testing.T) {
+	for _, periods := range []int64{1000, 10_000} {
+		factor := decimal.RequireFromString("1.05123456789").Pow(decimal.NewFromInt(periods))
+		want := factor.Mul(decimal.NewFromInt(1000)).Round(2).String()
+		if got := evalGrowthLine(t, fmt.Sprintf("compound(1000, 5.123456789%%, %d)", periods)); got != want {
+			t.Errorf("%d periods: got %.60s, want %.60s", periods, got, want)
+		}
 	}
 }
