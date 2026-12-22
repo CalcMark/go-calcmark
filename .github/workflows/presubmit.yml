@@ -97,7 +97,22 @@ jobs:
         run: test -z "$(gofmt -l . | tee /dev/stderr)"
       - name: go vet
         run: go vet ./...
+      - name: Cache Go quality tools
+        id: tools-cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/go/bin/staticcheck
+            ~/go/bin/modernize
+          key: ${{ runner.os }}-go-1.25.1-tools-staticcheck-v0.7.0-modernize-v0.49.0
+      - name: Install Go quality tools
+        if: steps.tools-cache.outputs.cache-hit != 'true'
+        run: |
+          go install honnef.co/go/tools/cmd/staticcheck@v0.7.0
+          go install golang.org/x/tools/go/analysis/passes/modernize/cmd/modernize@v0.49.0
       - name: staticcheck
-        run: go run honnef.co/go/tools/cmd/staticcheck@latest ./...
+        run: |
+          "$(go env GOPATH)/bin/staticcheck" ./...
       - name: modernize
-        run: go run golang.org/x/tools/go/analysis/passes/modernize/cmd/modernize@v0.49.0 ./...
+        run: |
+          "$(go env GOPATH)/bin/modernize" ./...
