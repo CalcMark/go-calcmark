@@ -1,7 +1,7 @@
 name: Sync Project Labels
 on:
   schedule:
-    - cron: "*/15 * * * *"
+    - cron: "0 */6 * * *"
   workflow_dispatch:
     inputs:
       apply:
@@ -12,6 +12,10 @@ on:
         description: "Show per-issue detail"
         type: boolean
         default: true
+
+concurrency:
+  group: label-sync
+  cancel-in-progress: true
 
 jobs:
   sync:

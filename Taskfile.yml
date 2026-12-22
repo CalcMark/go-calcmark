@@ -145,7 +145,7 @@ tasks:
   staticcheck:
     internal: true
     cmds:
-      - go run honnef.co/go/tools/cmd/staticcheck@latest ./...
+      - go run honnef.co/go/tools/cmd/staticcheck@v0.7.0 ./...
       - echo '✓ Staticcheck passed'
 
   quality:
