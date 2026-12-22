@@ -1252,6 +1252,8 @@ f = a * 2    -> 44
 
 A line that does not parse is Markdown, even when it looks like an assignment: `cm` and the interpreter classify `time = number(distance / speed` as text and add a `LIKELY_CALCULATION` warning on that line. Editors can ask for one exception while you type. The language server accepts a `calcmark/activeLine` notification with the caret's line, and while the caret is on a half-typed assignment that is still incomplete at the end of the line, that line stays in its calc block with a `parse_error`, so it does not flip between calculation and Markdown on every keystroke. Once the caret leaves, a line that still does not parse is Markdown again. Assignment-shaped prose such as `x = the thing we want` breaks the grammar in the middle of the line and stays Markdown either way.
 
+Fenced code blocks in other languages are never checked. A line such as `x = 5 thanks for this` inside a ` ```go ` block, or a block with no language, gets no warning. A `cm` block that isn't closed yet still gets them, because it is CalcMark being typed.
+
 An incomplete line that does not look like a calculation at all, such as `x *`, is classified as Markdown instead (see [Edge Cases](#edge-cases)).
 
 ### Diagnostic Codes

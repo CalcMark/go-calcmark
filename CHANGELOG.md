@@ -12,6 +12,13 @@ track every release going forward.
 
 ### Added
 
+- **`@name` is short for `@globals.name`.** `x = 100 * @tax_rate` reads the
+  frontmatter global `tax_rate`, and so does `{{@tax_rate}}` in prose.
+  `@globals.tax_rate` still works. A line that starts with a mention
+  (`@sam thanks`) is now text instead of an error, a mistyped global says
+  what it was close to, and the language server suggests the short form
+  (#250).
+
 - **calcmark.org: Report a Bug.** A page on filing bugs and feature
   requests, linked from the top menu and the footer, and GitHub issue
   forms for both. The Plugins page now has a screenshot for every Obsidian
@@ -53,6 +60,13 @@ track every release going forward.
   server underlines the entry itself instead of line 1 (#238).
 
 ### Fixed
+
+- **Code blocks in other languages get no CalcMark warnings.** A line such
+  as `x = 5 thanks for this` in a ```` ```go ```` block was reported as a
+  failed calculation, and made `--strict` fail (#254).
+
+- **"Did you mean" quick fixes work in editors.** The diagnostic's code was
+  lost on the way back from the editor, so no fix was offered (#250).
 
 - **calcmark.org on phones.** Docs pages no longer run wider than a phone
   screen (up to 824px on a 390px phone). Wide code blocks and tables now

@@ -56,26 +56,3 @@ func LeadingReference(line string) (name, rest string, ok bool) {
 	}
 	return name, strings.TrimSpace(after[end:]), true
 }
-
-// CodeLines marks the lines that are markdown code: inside a fence, the
-// fence markers themselves, or indented by a tab or four spaces.
-func CodeLines(lines []string) []bool {
-	code := make([]bool, len(lines))
-	marker := ""
-	for i, line := range lines {
-		trimmed := strings.TrimSpace(line)
-		switch {
-		case marker != "":
-			code[i] = true
-			if isMatchingCloseFence(trimmed, marker) {
-				marker = ""
-			}
-		case getFenceMarker(trimmed) != "":
-			code[i] = true
-			marker = getFenceMarker(trimmed)
-		default:
-			code[i] = hasIndentedCodePrefix(line)
-		}
-	}
-	return code
-}

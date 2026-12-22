@@ -61,3 +61,16 @@ func TestStrict_OffByDefault(t *testing.T) {
 		t.Fatal("prose fallback must not fail without --strict")
 	}
 }
+
+// Code samples in other languages are not CalcMark, so they carry no
+// warnings in JSON and never fail --strict (go-calcmark#254 S1).
+func TestStrictIgnoresCodeInOtherLanguages(t *testing.T) {
+	const doc = "# Sample\n\n```go\nx = 5 thanks for this\nmy-var = 5\n```\n"
+	stdout, stderr, ok := runCM(t, doc, "eval", "--strict", "--format", "json")
+	if !ok {
+		t.Fatalf("a code sample must not fail --strict, stderr: %q", stderr)
+	}
+	if strings.Contains(stdout, `"diagnostics"`) {
+		t.Errorf("a code sample has diagnostics:\n%s", stdout)
+	}
+}
