@@ -1,6 +1,7 @@
 package interpreter
 
 import (
+	"fmt"
 	"testing"
 
 	"github.com/CalcMark/go-calcmark/v2/spec/types"
@@ -224,4 +225,19 @@ func cur(val int64, sym string) *types.Currency {
 
 func dur(val int64, unit string) *types.Duration {
 	return &types.Duration{Value: decimal.NewFromInt(val), Unit: unit}
+}
+
+// The decimal fallback for large exponents has the same ceiling as numbers.
+func TestFractionPowerCeiling(t *testing.T) {
+	half := frac(1, 2)
+	if _, err := evalBinaryOperation(half, num(1000), "^"); err != nil {
+		t.Errorf("(1/2)^1000: %v", err)
+	}
+	for _, exp := range []int64{1001, -1001} {
+		_, err := evalBinaryOperation(half, num(exp), "^")
+		want := fmt.Sprintf("exponent %d exceeds maximum allowed magnitude (1000)", exp)
+		if err == nil || err.Error() != want {
+			t.Errorf("(1/2)^%d: error = %v, want %q", exp, err, want)
+		}
+	}
 }

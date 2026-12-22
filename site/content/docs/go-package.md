@@ -192,6 +192,22 @@ fmt.Println(profit) // $200,000.00
 
 The document evaluator handles block ordering, dependency resolution, frontmatter directives (exchange rates, globals, scale, measurement), and variable interpolation in text blocks.
 
+### Stop a Slow Evaluation {#cancel}
+
+`EvaluateContext` takes a `context.Context`, checks it before every block and statement, and returns `ctx.Err()` once it is done. Use it when documents come from other people, such as in a server:
+
+```go
+ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+defer cancel()
+
+err := eval.EvaluateContext(ctx, doc)
+if errors.Is(err, context.DeadlineExceeded) {
+    // Blocks after this point were not evaluated.
+}
+```
+
+`Evaluate(doc)` is the same call with no time limit. To run parsed statements directly, `Interpreter.EvalContext(ctx, nodes)` does the same for `Eval`.
+
 ### Evaluate an Embedded-Mode Document (Markdown with Calc Fences)
 
 For sources that are standard markdown with `cm`/`calcmark` fenced code blocks, use the structural-parsing peer to `NewDocument`:

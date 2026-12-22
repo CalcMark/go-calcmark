@@ -1,7 +1,9 @@
 package document
 
 import (
+	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -1755,5 +1757,69 @@ func TestMultipleSemanticErrors(t *testing.T) {
 	}
 	if redefCount < 2 {
 		t.Errorf("expected at least 2 redefinition diagnostics (for 'a' and 'c'), got %d: %v", redefCount, redefVars)
+	}
+}
+
+func TestEvaluatorContextCancellation(t *testing.T) {
+	doc, err := document.NewDocument("a = 1\n\nSome prose.\n\nb = 2\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+
+	eval := NewEvaluator()
+	if err := eval.EvaluateContext(ctx, doc); !errors.Is(err, context.Canceled) {
+		t.Fatalf("error = %v, want context.Canceled", err)
+	}
+	for _, name := range []string{"a", "b"} {
+		if v, ok := eval.GetEnvironment().Get(name); ok {
+			t.Errorf("%s = %v after cancellation, want it not evaluated", name, v)
+		}
+	}
+
+	// The same document evaluates normally afterwards.
+	if err := eval.EvaluateContext(context.Background(), doc); err != nil {
+		t.Fatal(err)
+	}
+	if v, ok := eval.GetEnvironment().Get("b"); !ok || v.String() != "2" {
+		t.Errorf("b = %v, want 2", v)
+	}
+}
+
+// stepContext is canceled once Err has been asked allowed times, so a test
+// can stop evaluation partway through a block.
+type stepContext struct {
+	context.Context
+	allowed int
+}
+
+func (c *stepContext) Err() error {
+	if c.allowed <= 0 {
+		return context.Canceled
+	}
+	c.allowed--
+	return nil
+}
+
+func TestEvaluatorStopsPartwayThroughABlock(t *testing.T) {
+	var src strings.Builder
+	for i := range 50 {
+		fmt.Fprintf(&src, "v%d = %d\n", i, i)
+	}
+	doc, err := document.NewDocument(src.String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	eval := NewEvaluator()
+	ctx := &stepContext{Context: context.Background(), allowed: 20}
+	if err := eval.EvaluateContext(ctx, doc); !errors.Is(err, context.Canceled) {
+		t.Fatalf("error = %v, want context.Canceled", err)
+	}
+	if _, ok := eval.GetEnvironment().Get("v0"); !ok {
+		t.Error("v0 was not evaluated before the cancellation")
+	}
+	if _, ok := eval.GetEnvironment().Get("v49"); ok {
+		t.Error("v49 was evaluated after the cancellation")
 	}
 }

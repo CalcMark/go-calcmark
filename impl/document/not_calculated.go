@@ -18,6 +18,10 @@ import (
 func notCalculatedMessage(line string, parseErr error) (msg, detail string) {
 	trimmed := strings.TrimSpace(line)
 
+	var tooLong *lexer.LimitError
+	if errors.As(parseErr, &tooLong) {
+		return "this line isn't calculated: " + tooLong.Message, ""
+	}
 	if inner, ok := listItemCalculation(trimmed); ok {
 		return fmt.Sprintf("list items are text, so %q isn't calculated", inner),
 			"Remove the list marker to calculate it: " + inner

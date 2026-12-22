@@ -1,6 +1,7 @@
 package document
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"slices"
@@ -127,6 +128,13 @@ func (e *Evaluator) GetDisplayFormatter() display.Formatter {
 // Returns an error if any CalcBlock fails to evaluate.
 // Use Diagnostics() to get warnings about TextBlocks with likely calculation errors.
 func (e *Evaluator) Evaluate(doc *document.Document) error {
+	return e.EvaluateContext(context.Background(), doc)
+}
+
+// EvaluateContext is Evaluate that stops before the next statement or block
+// once ctx is done, returning ctx.Err(). Blocks it did not reach keep the
+// results they had.
+func (e *Evaluator) EvaluateContext(ctx context.Context, doc *document.Document) error {
 	// Reset environment and diagnostics for clean evaluation
 	e.env = interpreter.NewEnvironment()
 	e.diagnostics = nil
@@ -154,11 +162,17 @@ func (e *Evaluator) Evaluate(doc *document.Document) error {
 	seenTables := make(map[string]bool)
 	pass := newEvalPassState(doc)
 	for _, node := range doc.GetBlocks() {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
 		lineOff := pass.lineOffset(doc, node.ID)
 		switch block := node.Block.(type) {
 		case *document.CalcBlock:
 			// Pass doc so @global/@exchange update frontmatter
-			if err := e.evaluateCalcBlockWithPass(node.ID, block, doc, pass); err != nil {
+			if err := e.evaluateCalcBlockWithPass(ctx, node.ID, block, doc, pass); err != nil {
+				if isCanceled(err) {
+					return err
+				}
 				hasErrors = true
 			}
 		case *document.TextBlock:
@@ -182,6 +196,12 @@ func (e *Evaluator) Evaluate(doc *document.Document) error {
 		return ErrPartialEvaluation
 	}
 	return nil
+}
+
+// isCanceled reports whether err says evaluation was stopped, as opposed to
+// a problem in the document.
+func isCanceled(err error) bool {
+	return errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded)
 }
 
 // Diagnostics returns warnings and errors collected during evaluation.
@@ -455,7 +475,7 @@ func (e *Evaluator) EvaluateBlock(doc *document.Document, blockID string) error 
 			}
 
 			// Now evaluate the block
-			if err := e.evaluateCalcBlockWithPass(node.ID, cb, doc, pass); err != nil {
+			if err := e.evaluateCalcBlockWithPass(context.Background(), node.ID, cb, doc, pass); err != nil {
 				hasErrors = true
 			}
 
@@ -938,12 +958,13 @@ func attachNotes(block *document.CalcBlock, notes []interpreter.Note, stmt ast.N
 // evaluateCalcBlock evaluates a single CalcBlock.
 // Steps: parse → semantic check → interpret → store results
 func (e *Evaluator) evaluateCalcBlock(blockID string, block *document.CalcBlock) error {
-	return e.evaluateCalcBlockWithPass(blockID, block, nil, nil)
+	return e.evaluateCalcBlockWithPass(context.Background(), blockID, block, nil, nil)
 }
 
 // evaluateCalcBlockWithPass evaluates a CalcBlock and optionally updates document frontmatter.
 // If doc is non-nil, frontmatter assignments (@global, @exchange) update the document.
-func (e *Evaluator) evaluateCalcBlockWithPass(blockID string, block *document.CalcBlock, doc *document.Document, pass *evalPassState) error {
+// Once ctx is done it stops before the next statement and returns ctx.Err().
+func (e *Evaluator) evaluateCalcBlockWithPass(ctx context.Context, blockID string, block *document.CalcBlock, doc *document.Document, pass *evalPassState) error {
 	// Clear previous errors and diagnostics
 	block.SetError(nil)
 	block.ClearDiagnostics()
@@ -1059,7 +1080,11 @@ func (e *Evaluator) evaluateCalcBlockWithPass(blockID string, block *document.Ca
 			}
 			continue
 		}
-		nodeResults, err := interp.Eval([]ast.Node{node})
+		nodeResults, err := interp.EvalContext(ctx, []ast.Node{node})
+		if isCanceled(err) {
+			block.SetError(err)
+			return err
+		}
 		if err != nil {
 			err = explainEvalError(err, block.Source(), node, interp, e.env)
 			// Append nil placeholder to maintain 1:1 alignment with nodes

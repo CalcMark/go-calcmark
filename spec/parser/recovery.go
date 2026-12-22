@@ -32,12 +32,19 @@ func ParseStatements(source string) ([]Statement, error) {
 
 func (p *RecursiveDescentParser) parseStatementsRecovering() ([]Statement, error) {
 	var out []Statement
+	tooLong := p.limitsByLine()
 	for !p.isAtEnd() {
 		if p.match(lexer.NEWLINE) {
 			continue
 		}
 		start := p.current
 		line := p.peek().Line
+
+		if limit, ok := tooLong[line]; ok {
+			out = append(out, Statement{Err: limit, Line: line})
+			p.skipLine(start)
+			continue
+		}
 
 		node, err := p.parseStatement()
 		if err == nil && !p.isAtEnd() && !p.match(lexer.NEWLINE) {
@@ -60,6 +67,18 @@ func (p *RecursiveDescentParser) parseStatementsRecovering() ([]Statement, error
 		p.skipLine(start)
 	}
 	return out, nil
+}
+
+// limitsByLine maps each line holding a number or name that is too long to
+// the error for the first one on it.
+func (p *RecursiveDescentParser) limitsByLine() map[int]*ParseError {
+	byLine := make(map[int]*ParseError, len(p.limits))
+	for _, limit := range p.limits {
+		if _, seen := byLine[limit.Line]; !seen {
+			byLine[limit.Line] = &ParseError{Message: limit.Message, Line: limit.Line, Column: limit.Column}
+		}
+	}
+	return byLine
 }
 
 // skipLine rewinds to the failing statement's first token and consumes

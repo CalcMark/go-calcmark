@@ -1,8 +1,10 @@
 package interpreter
 
 import (
+	"math/big"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/CalcMark/go-calcmark/v2/spec/parser"
 	"github.com/CalcMark/go-calcmark/v2/spec/types"
@@ -315,4 +317,120 @@ func TestFractionUnitConversion(t *testing.T) {
 
 func qty(val int64, unit string) *types.Quantity {
 	return &types.Quantity{Value: decimal.NewFromInt(val), Unit: unit}
+}
+
+// evalText parses and evaluates src, returning its last result.
+func evalText(t *testing.T, src string) (types.Type, error) {
+	t.Helper()
+	nodes, err := parser.Parse(src)
+	if err != nil {
+		t.Fatalf("Parse(%q): %v", src, err)
+	}
+	results, err := NewInterpreter().Eval(nodes)
+	if err != nil {
+		return nil, err
+	}
+	return results[len(results)-1], nil
+}
+
+// requireExponentCeiling stops the test when powers are unbounded. The inputs
+// that follow it would otherwise run for minutes and use all the memory.
+func requireExponentCeiling(t *testing.T) {
+	t.Helper()
+	if _, err := evalText(t, "2 ^ 1001"); err == nil {
+		t.Fatal("2 ^ 1001 has no error, so runaway powers are not tried")
+	}
+}
+
+func TestExponentiationBounds(t *testing.T) {
+	requireExponentCeiling(t)
+	const ceiling = "exceeds maximum allowed magnitude (1000)"
+	rejected := map[string]string{
+		"2 ^ 1001":           "exponent 1001 " + ceiling,
+		"2 ^ -1001":          "exponent -1001 " + ceiling,
+		"2 ^ 1000.5":         "exponent 1000.5 " + ceiling,
+		"2 ^ 300000":         "exponent 300000 " + ceiling,
+		"1.01 ^ 500000":      "exponent 500000 " + ceiling,
+		"(1/2) ^ 1001":       "exponent 1001 " + ceiling,
+		"(1/2) ^ -1001":      "exponent -1001 " + ceiling,
+		"2 ^ 1e99999999":     ceiling,
+		"(1/2) ^ 1e99999999": ceiling,
+		"(10 ^ 11) ^ 1000":   "larger than 10000 digits",
+		"(10 ^ -11) ^ -1000": "larger than 10000 digits",
+		"(10 ^ 100) ^ 999.5": "larger than 10000 digits",
+		"1e99999999 ^ 2":     "larger than 10000 digits",
+		"1e99999999 ^ 0.5":   "larger than 10000 digits",
+	}
+	for src, want := range rejected {
+		t.Run(src, func(t *testing.T) {
+			got, err := evalText(t, src)
+			if err == nil {
+				t.Fatalf("got %.40s, want an error", got)
+			}
+			if !strings.Contains(err.Error(), want) {
+				t.Errorf("error = %q, want it to contain %q", err, want)
+			}
+		})
+	}
+
+	// Results that must stay exactly as they are.
+	unchanged := map[string]string{
+		"2 ^ 10":     "1024",
+		"2 ^ 64":     "18446744073709551616",
+		"1.05 ^ 30":  "4.321942375150662009157288198886473341473378241062164306640625",
+		"2 ^ 0.5":    "1.4142136",
+		"1.07 ^ 2.5": "1.184293768751272",
+		"2 ^ -1000":  "0",
+		"(2/3) ^ -2": "2 1/4",
+		"0 ^ 5":      "0",
+		"2 ^ 1000":   new(big.Int).Exp(big.NewInt(2), big.NewInt(1000), nil).String(),
+	}
+	for src, want := range unchanged {
+		t.Run(src, func(t *testing.T) {
+			got, err := evalText(t, src)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got.String() != want {
+				t.Errorf("got %s, want %s", got, want)
+			}
+		})
+	}
+}
+
+// Powers whose exact answer has an unbounded number of digits come back
+// rounded, quickly, and right.
+func TestExponentiationStaysSmall(t *testing.T) {
+	requireExponentCeiling(t)
+	cases := []struct{ src, wantPrefix string }{
+		// Daily compounding over two years on a 16-digit rate.
+		{"(1 + 0.05/365) ^ 730", "1.10516334912899622132305317154202639191527698544"},
+		{"1.00000000000000000001 ^ 1000", "1.00000000000000001000000000000000004995"},
+		{"(1.0001 ^ 1000) ^ 0.5", "1.05126846837676659"},
+		{"1e-9000 ^ 0.5", "0"},
+		{"1e8000 ^ 0.5", "1" + strings.Repeat("0", 4000)},
+		{"1e-99999999 ^ 2", "0"},
+		{"1e99999999 ^ -2", "0"},
+		{"2 ^ 1e-99999999", "1"},
+		{"(1/2) ^ 1e-99999999", "1"},
+	}
+	for _, c := range cases {
+		t.Run(c.src, func(t *testing.T) {
+			start := time.Now()
+			got, err := evalText(t, c.src)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if took := time.Since(start); took > 2*time.Second {
+				t.Errorf("took %v", took)
+			}
+			text := got.String()
+			if !strings.HasPrefix(text, c.wantPrefix) {
+				t.Errorf("got %.80s, want it to start %.80s", text, c.wantPrefix)
+			}
+			if len(text) > 2*10_000+2 {
+				t.Errorf("result has %d characters", len(text))
+			}
+		})
+	}
 }

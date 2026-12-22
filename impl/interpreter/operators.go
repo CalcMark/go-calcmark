@@ -151,13 +151,17 @@ func evalBinaryOperation(left, right types.Type, operator string) (types.Type, e
 	// Fraction ^ anything: three cases
 	if leftFrac, ok := left.(*types.Fraction); ok && operator == "^" {
 		if rightNum, ok := right.(*types.Number); ok {
+			exp, err := boundedExponent(rightNum.Value)
+			if err != nil {
+				return nil, err
+			}
 			// Case 1: exponent > maxExponent → convert to decimal (DoS protection)
-			if rightNum.Value.Abs().GreaterThan(decimal.NewFromInt(maxExponent)) {
+			if magnitudeExceeds(exp, maxExponent) {
 				return evalBinaryOperation(fractionToNumber(leftFrac), right, operator)
 			}
-			if rightNum.Value.Equal(rightNum.Value.Truncate(0)) {
+			if exp.Equal(exp.Truncate(0)) {
 				// Case 2: integer exponent → exact fraction result
-				n := rightNum.Value.IntPart()
+				n := exp.IntPart()
 				return fractionPow(leftFrac, n)
 			}
 			// Case 3: fractional exponent → convert to decimal
@@ -663,8 +667,13 @@ func evalNumberOperation(left, right *types.Number, operator string) (types.Type
 		}
 		result = left.Value.Mod(right.Value)
 	case "^":
-		// Exponentiation
-		result = left.Value.Pow(right.Value)
+		exp, err := boundedExponent(right.Value)
+		if err != nil {
+			return nil, err
+		}
+		if result, err = boundedPow(left.Value, exp); err != nil {
+			return nil, err
+		}
 	default:
 		return nil, fmt.Errorf("unknown operator: %s", operator)
 	}

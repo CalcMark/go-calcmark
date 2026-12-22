@@ -1,6 +1,7 @@
 package interpreter
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"time"
@@ -130,10 +131,19 @@ func (interp *Interpreter) resolveUnit(unitName string) string {
 // Eval executes a list of AST nodes and returns the results.
 // Each node produces a typed value.
 func (interp *Interpreter) Eval(nodes []ast.Node) ([]types.Type, error) {
+	return interp.EvalContext(context.Background(), nodes)
+}
+
+// EvalContext is Eval that stops before the next statement once ctx is done,
+// returning ctx.Err().
+func (interp *Interpreter) EvalContext(ctx context.Context, nodes []ast.Node) ([]types.Type, error) {
 	interp.notes = nil
 	results := make([]types.Type, 0, len(nodes))
 
 	for _, node := range nodes {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
 		result, err := interp.evalNode(node)
 		if err != nil {
 			return nil, err

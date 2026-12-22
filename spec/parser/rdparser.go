@@ -16,6 +16,9 @@ type RecursiveDescentParser struct {
 	current int
 	source  string
 
+	// limits are the numbers and names in source that are too long.
+	limits []*lexer.LimitError
+
 	// Security: track nesting depth to prevent stack overflow
 	depth    int
 	maxDepth int
@@ -24,7 +27,7 @@ type RecursiveDescentParser struct {
 // NewRecursiveDescentParser creates a new parser for the given source text.
 func NewRecursiveDescentParser(source string) *RecursiveDescentParser {
 	lex := lexer.NewLexer(source)
-	tokens, err := lex.Tokenize()
+	tokens, limits, err := lex.TokenizeWithLimits()
 	if err != nil {
 		// If tokenization fails, create parser with just EOF token
 		tokens = []lexer.Token{{Type: lexer.EOF}}
@@ -34,6 +37,7 @@ func NewRecursiveDescentParser(source string) *RecursiveDescentParser {
 		tokens:   tokens,
 		current:  0,
 		source:   source,
+		limits:   limits,
 		depth:    0,
 		maxDepth: MaxNestingDepth,
 	}
@@ -56,6 +60,9 @@ func (p *RecursiveDescentParser) Parse() ([]ast.Node, error) {
 	// Security: check token count limit before parsing
 	if err := p.checkTokenLimit(); err != nil {
 		return nil, err
+	}
+	if len(p.limits) > 0 {
+		return nil, p.limits[0]
 	}
 	return p.parseProgram()
 }
