@@ -12,6 +12,9 @@ Rules an agent must follow, because breaking them gives a missing or wrong resul
 - Growth functions take a period count, not a duration: `compound $1000 by 5% over 10`.
 - To hand a document to a person, give them `https://calcmark.app/new#text=<encodeURIComponent(text)>&title=<encodeURIComponent(title)>` (or run `cm open --print file.cm`). Nothing is saved until they click Create.
 - Adding two different currencies is an error; convert one side with `in` using an `exchange` rate in frontmatter.
+- One `exchange` rate converts both ways: `GBP_USD: 1.25` is enough for `32 GBP in USD` and `32 USD in GBP`. If both directions are set, each is used as written. Rates are not chained through a third currency.
+- `to` converts like `in` when a known unit or currency follows: `32 USD to GBP`, `10 miles to km`. Like `in`, it converts only the value next to it, so write `(a + b) to GBP` for a sum.
+- Write currency codes in capitals: `32 GBP`, not `32 gbp`.
 - Put every CalcMark setting under one top-level `calcmark:` frontmatter key (`exchange`, `globals`, `scale`, `convert_to`, `measurement`, `fiscal_year_starts`, `calendar_year_offset`, `mode`). Other tools' keys can sit beside it.
 - A frontmatter entry with no value (`volume:`) counts as not set and uses the default. A wrong name or value (`volume: pints`) is an error that names its line, and nothing calculates until it is fixed.
 - A `.cm` file is freeform: bare calculation lines and `cm` fences calculate, and so does any prose line that parses (a line reading `3 hours`); set `calcmark: mode: embedded` in a prose-heavy `.cm` file to calculate only fences. A `.md` file is embedded: only closed ` ```cm ` or ` ```calcmark ` fences calculate and every other line is Markdown. Evaluate a `.md` file with `cm convert file.md --embedded`; switch forms with `cm convert --raw`. `cm fences file.md` prints each fence's results as JSON without changing the file.

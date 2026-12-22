@@ -155,6 +155,21 @@ func (e *Environment) GetExchangeRate(from, to string) (decimal.Decimal, bool) {
 	return rate, ok
 }
 
+// ConvertCurrency converts amount using the document's exchange rates. A
+// rate set for exactly this direction is always used as written. Without
+// one, the rate for the opposite direction is divided by. Rates are never
+// chained through a third currency. The result is false when neither
+// direction is set.
+func (e *Environment) ConvertCurrency(amount decimal.Decimal, from, to string) (decimal.Decimal, bool) {
+	if rate, ok := e.GetExchangeRate(from, to); ok {
+		return amount.Mul(rate), true
+	}
+	if reverse, ok := e.GetExchangeRate(to, from); ok && !reverse.IsZero() {
+		return amount.Div(reverse), true
+	}
+	return decimal.Zero, false
+}
+
 // DeclaresCurrency reports whether any exchange rate names code, as the
 // source or the target currency.
 func (e *Environment) DeclaresCurrency(code string) bool {

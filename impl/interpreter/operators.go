@@ -92,12 +92,11 @@ func (interp *Interpreter) maybeConvertRateCurrency(left, right types.Type) (typ
 		// cancellation engine handles it.
 		return nil, false
 	}
-	rate, found := interp.env.GetExchangeRate(rightCode, leftCode)
+	convertedValue, found := interp.env.ConvertCurrency(rightRate.Amount.Value, rightCode, leftCode)
 	if !found {
 		// No rate configured — let the addition refuse downstream.
 		return nil, false
 	}
-	convertedValue := rightRate.Amount.Value.Mul(rate)
 	return &types.Rate{
 		Amount: &types.Quantity{
 			Value: convertedValue,

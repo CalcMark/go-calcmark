@@ -2,6 +2,7 @@ package lsp
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"unicode"
 
@@ -431,6 +432,9 @@ func classifyCompletionContext(lineText string, col int, knownNames map[string]b
 	case lexer.AS, lexer.IN:
 		return completionContextAfterUnitKeyword
 	}
+	if last.Type == lexer.IDENTIFIER && strings.EqualFold(string(last.Value), "to") && convertsWithTo(meaningful) {
+		return completionContextAfterUnitKeyword
+	}
 
 	// Bug B (2026-05-06): the line passed every "is this calc-shape?"
 	// heuristic above (no markdown prefix, has tokens, not after AS/IN),
@@ -797,4 +801,12 @@ func isMarkdownLine(line string) bool {
 		return true
 	}
 	return false
+}
+
+// convertsWithTo reports whether a "to" on this line can be a conversion
+// rather than the end of "from A to B" or "depreciate A by B over C to D".
+func convertsWithTo(tokens []lexer.Token) bool {
+	return !slices.ContainsFunc(tokens, func(t lexer.Token) bool {
+		return t.Type == lexer.FROM || (t.Type == lexer.IDENTIFIER && strings.EqualFold(string(t.Value), "depreciate"))
+	})
 }

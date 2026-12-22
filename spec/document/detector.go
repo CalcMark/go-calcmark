@@ -817,8 +817,11 @@ func (d *Detector) looksLikeCalculation(tokens []lexer.Token, knownNames map[str
 		// NL trigger keyword (derived from the feature registry).
 		// The parser already validated the line parses successfully,
 		// so we only need to confirm the trigger keyword matches.
+		// "price to GBP" is a conversion like "price in GBP"; the parser
+		// accepts "to" only before a unit or currency.
 		if second.Type == lexer.IDENTIFIER {
-			return d.nlTriggers[leadingName]
+			isTo := strings.EqualFold(string(second.Value), "to")
+			return d.nlTriggers[leadingName] || (isTo && leadingRecognised)
 		}
 		// Identifier followed by a CalcMark keyword (`in`, `as`, …):
 		// recognised leads are calc, others are prose ("this is some

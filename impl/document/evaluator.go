@@ -658,6 +658,7 @@ func (e *Evaluator) evaluateCalcBlockSelective(blockID string, block *document.C
 		}
 		nodeResults, evalErr := interp.Eval([]ast.Node{node})
 		if evalErr != nil {
+			evalErr = explainEvalError(evalErr, block.Source(), node, interp, evalEnv)
 			results = append(results, nil)
 			hadErrors = true
 			if firstErr == nil {
@@ -678,6 +679,10 @@ func (e *Evaluator) evaluateCalcBlockSelective(blockID string, block *document.C
 				diag.Severity = "error"
 			}
 			applyEvalErrorRange(&diag, node, evalErr, lineOff)
+			// Not errors.As: a line blocked by the failed one wraps its error.
+			if caseFix, ok := evalErr.(*currencyCaseFix); ok {
+				diag = caseFix.diagnostic("error", node, lineOff)
+			}
 			block.AddDiagnostic(diag)
 
 			// Mark assigned variable as errored in the cloned env
@@ -687,6 +692,7 @@ func (e *Evaluator) evaluateCalcBlockSelective(blockID string, block *document.C
 			continue
 		}
 		attachNotes(block, interp.TakeNotes(), node, lineOff)
+		hintCurrencyCase(block, node, interp, evalEnv, lineOff)
 		if len(nodeResults) > 0 {
 			results = append(results, nodeResults[0])
 		} else {
@@ -1021,6 +1027,7 @@ func (e *Evaluator) evaluateCalcBlockWithDoc(blockID string, block *document.Cal
 		}
 		nodeResults, err := interp.Eval([]ast.Node{node})
 		if err != nil {
+			err = explainEvalError(err, block.Source(), node, interp, e.env)
 			// Append nil placeholder to maintain 1:1 alignment with nodes
 			results = append(results, nil)
 			hadErrors = true
@@ -1045,6 +1052,10 @@ func (e *Evaluator) evaluateCalcBlockWithDoc(blockID string, block *document.Cal
 			}
 
 			applyEvalErrorRange(&diag, node, err, lineOff)
+			// Not errors.As: a line blocked by the failed one wraps its error.
+			if caseFix, ok := err.(*currencyCaseFix); ok {
+				diag = caseFix.diagnostic("error", node, lineOff)
+			}
 			block.AddDiagnostic(diag)
 
 			// If the statement is an assignment, mark the variable as errored
@@ -1055,6 +1066,7 @@ func (e *Evaluator) evaluateCalcBlockWithDoc(blockID string, block *document.Cal
 			continue
 		}
 		attachNotes(block, interp.TakeNotes(), node, lineOff)
+		hintCurrencyCase(block, node, interp, e.env, lineOff)
 		if len(nodeResults) > 0 {
 			results = append(results, nodeResults[0])
 		} else {

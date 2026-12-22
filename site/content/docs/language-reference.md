@@ -95,7 +95,20 @@ exchange:
 ---
 ```
 
-Rates are not automatically reversed. If you define `USD_EUR`, you must also define `EUR_USD` to convert in the other direction.
+One rate converts both ways. With only `GBP_USD` set, converting USD to GBP divides by that rate:
+
+```calcmark
+---
+calcmark:
+  exchange:
+    GBP_USD: 1.25
+---
+32 GBP in USD
+32 USD in GBP
+32 USD to GBP
+```
+
+The results are $40.00, £25.60 and £25.60. If you set both `GBP_USD` and `USD_GBP`, each is used exactly as written, even if they disagree. Rates are never chained: `GBP_USD` and `USD_EUR` do not give you GBP to EUR.
 
 ### Global Variables {#global-variables}
 
@@ -472,7 +485,7 @@ From **highest** to **lowest**:
 2. Exponentiation `^` (right-associative)
 3. Unary `not`, `-`, `+` (prefix)
 4. Postfix `%`, `% of`
-5. Multiplicative `*`, `/`, `%` (left-associative); postfix `in`, `per`, `over`, `at`
+5. Multiplicative `*`, `/`, `%` (left-associative); postfix `in`, `to`, `per`, `over`, `at`
 6. Additive `+`, `-` (left-associative); postfix `as`
 7. Comparison `>`, `<`, `>=`, `<=`, `==`, `!=`
 8. Logical AND `and` (left-associative)
@@ -826,6 +839,7 @@ Case-insensitive: `AND`, `and`, `And` all work.
 | Operator | Name | Example | Result |
 |----------|------|---------|--------|
 | `in` | Unit conversion | `10 meters in feet` | `32.81 feet` |
+| `to` | Unit conversion, same as `in` | `10 miles to km` | `16.09 km` |
 | `as` | Unit conversion or display modifier | `1 mile as km`, `1234567 as napkin` | `1.61 km`, `~1.2M` |
 | `per` | Rate denominator | `100 MB per day` | `100 MB/day` |
 | `over` | Accumulation | `100 MB/s over 1 day` | `8.64 TB` (data units are decimal: 1 TB = 1000 GB) |

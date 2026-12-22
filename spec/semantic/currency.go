@@ -5,7 +5,7 @@ import (
 	"strings"
 
 	"github.com/CalcMark/go-calcmark/v2/spec/ast"
-	"golang.org/x/text/currency"
+	"github.com/CalcMark/go-calcmark/v2/spec/types"
 )
 
 // Known currency symbols that map to ISO codes
@@ -45,31 +45,7 @@ func ValidateCurrencyCode(code string) bool {
 		return true
 	}
 
-	// Must be exactly 3 uppercase letters
-	if len(code) != 3 {
-		return false
-	}
-
-	// Check if it's all uppercase letters
-	for _, r := range code {
-		if r < 'A' || r > 'Z' {
-			return false
-		}
-	}
-
-	// Validate against ISO 4217 using golang.org/x/text/currency
-	unit, err := currency.ParseISO(code)
-	if err != nil {
-		return false
-	}
-
-	// Check if it's a recognized currency (not just syntactically valid)
-	// XXX is a test/special code that shouldn't be used as real currency
-	if code == "XXX" || code == "XTS" || code == "XUA" || code == "XAG" || code == "XAU" {
-		return false // Test codes and special drawing rights
-	}
-
-	return unit.String() == code
+	return types.IsISOCurrency(code)
 }
 
 // CreateInvalidCurrencyDiagnostic creates a HINT diagnostic for an invalid currency code.

@@ -160,6 +160,12 @@ Syntax: `number / rate`
 
     100 / (10/second) → 10
 
+### to
+Convert to a different unit or currency (same as 'in'). Converts only when a known unit or currency code follows.
+Syntax: `value to unit`
+
+    10 miles to km → 16.09 km
+
 ### {{variable}}
 Embed a calculated value in prose. After evaluation, {{var}} tags in text blocks are replaced with display-formatted values. Supports forward references — a summary at the top can reference results computed below.
 Syntax: `{{variable_name}}`
@@ -1349,7 +1355,7 @@ Convert quantity results to a measurement system (si or imperial). Accepts a sys
     convert_to: si
 
 ### exchange
-Define currency conversion rates. Keys use FROM_TO format with 3-letter ISO 4217 codes (e.g., USD_EUR).
+Define currency conversion rates. Keys use FROM_TO format with 3-letter ISO 4217 codes (e.g., USD_EUR). One rate converts both ways; set both directions to use a different rate each way.
 
     exchange:
       USD_EUR: 0.92
