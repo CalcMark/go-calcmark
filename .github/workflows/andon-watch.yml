@@ -1,15 +1,15 @@
 name: andon watch
 
-# Hands-off follow-up, so Dylan never has to say "done" in a chat.
+# Hands-off follow-up, so no one has to report an approval in a chat.
 #
 # work: when @dvhthomas types /approve or /revise <why> on an issue, an agent
 #   picks the issue up. /approve: it builds the approved spec, failing tests
 #   first, and merges on green. /revise: it revises the spec in the issue and
 #   asks for /approve again. Comments posted through an app (an agent with
-#   Dylan's token) never start it.
+#   the owner's token) never start it.
 # rework: when a pull request's checks fail, andon rework sends it back to
 #   an agent to fix, failing test first, three times at most; then it stops
-#   and comments to Dylan once.
+#   and comments to the owner once.
 #
 # Both sign in with the ANTHROPIC_API_KEY or CLAUDE_CODE_OAUTH_TOKEN secret.
 
@@ -49,7 +49,7 @@ jobs:
       - name: Install andon and the test tools
         run: |
           sudo apt-get update -q && sudo apt-get install -y -q xclip xvfb
-          GOTOOLCHAIN=auto go install github.com/dvhthomas/andon/cmd/andon@v0.2.6-0.20261221201653-46ef44aaebeb
+          GOTOOLCHAIN=auto go install github.com/dvhthomas/andon/cmd/andon@v0.2.6-0.20261222154630-d761ffe162af
       - name: Work the issue
         uses: anthropics/claude-code-action@v1
         with:
@@ -57,16 +57,18 @@ jobs:
           anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
           claude_args: "--max-turns 400 --allowedTools Bash,Read,Edit,MultiEdit,Write,Glob,Grep"
           prompt: >-
-            Dylan just commented on issue #${{ github.event.issue.number }}:
-            "${{ github.event.comment.body }}". Read the issue, its comments
-            and AGENTS.md. If his comment is /approve, build the approved spec:
-            write the failing tests from its Example and Proven by lines first
-            and see them fail, then the code, then the docs AGENTS.md asks for.
-            Open a pull request whose body has the line "Spec:
-            #${{ github.event.issue.number }}", and merge it once every check
-            passes. If it is /revise, change the spec in the issue to answer
-            his reason, post the revised spec as a comment, and ask him for
-            /approve. Never post /approve, /revise or /skip yourself.
+            The repo owner just commented on issue
+            #${{ github.event.issue.number }}: "${{ github.event.comment.body }}".
+            Read the issue, its comments and AGENTS.md. If the comment is
+            /approve, build the approved spec: write the failing tests from its
+            Example and Proven by lines first and see them fail, then the code,
+            then the docs AGENTS.md asks for. Open a pull request whose body has
+            the line "Spec: #${{ github.event.issue.number }}", and merge it once
+            every check passes. If it is /revise, change the spec in the issue
+            to answer the reason, post the revised spec as a comment, and ask
+            for /approve. Never post /approve, /revise or /skip yourself. In
+            everything you write on GitHub, describe behaviour, decisions and
+            the future state; never name or quote the owner.
 
   rework:
     if: >-
@@ -95,9 +97,9 @@ jobs:
       - name: Install andon and the test tools
         run: |
           sudo apt-get update -q && sudo apt-get install -y -q xclip xvfb
-          GOTOOLCHAIN=auto go install github.com/dvhthomas/andon/cmd/andon@v0.2.6-0.20261221201653-46ef44aaebeb
+          GOTOOLCHAIN=auto go install github.com/dvhthomas/andon/cmd/andon@v0.2.6-0.20261222154630-d761ffe162af
       # Exits 3, and so stops here, once the pull request has been sent back
-      # three times: then it is Dylan's to decide.
+      # three times: then it is the owner's to decide.
       - name: Decide
         id: rework
         env:

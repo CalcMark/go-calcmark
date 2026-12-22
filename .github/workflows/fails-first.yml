@@ -1,13 +1,12 @@
 name: Fails first
 
 # Every change to code comes with a test that fails without it and passes
-# with it (Dylan, 2026-12-21: "Any time you're creating something and you
-# find an issue, you must ... create a failing test"). andon fails-first
-# lays the PR's changed tests over the commit the branch left from (they
-# must fail there) and runs them at the head (they must pass). Only Dylan
-# can let a change through without one: a comment he types on the pull
-# request after the latest push, "/skip fails-first <why>", which re-runs
-# this check. A line in the PR body does not count.
+# with it. andon fails-first lays the PR's changed tests over the commit the
+# branch left from (they must fail there) and runs them at the head (they
+# must pass). Only the repo owner can let a change through without one: a
+# comment they type on the pull request after the latest push,
+# "/skip fails-first <why>", which re-runs this check. A line in the PR body
+# does not count.
 on:
   pull_request:
     types: [opened, synchronize, reopened]
@@ -40,7 +39,7 @@ jobs:
       - name: Install clipboard support
         run: sudo apt-get update -q && sudo apt-get install -y -q xclip xvfb
       - name: Install andon
-        run: GOTOOLCHAIN=auto go install github.com/dvhthomas/andon/cmd/andon@v0.2.6-0.20261221201653-46ef44aaebeb
+        run: GOTOOLCHAIN=auto go install github.com/dvhthomas/andon/cmd/andon@v0.2.6-0.20261222154630-d761ffe162af
       - name: Check the change's tests fail without it
         env:
           GH_TOKEN: ${{ github.token }}
@@ -55,10 +54,10 @@ jobs:
           --prove 'testdata/**=go test . ./spec/... ./impl/... ./format/...'
           --prove '**/testdata/**=go test . ./spec/... ./impl/... ./format/...'
 
-  # Dylan's typed /skip on the pull request re-runs the check above on the
+  # The owner's typed /skip on the pull request re-runs the check above on the
   # pull request's head, where it counts.
   rerun-on-skip:
-    name: re-run after Dylan's /skip
+    name: re-run after the owner's /skip
     if: >-
       github.event_name == 'issue_comment' && github.event.issue.pull_request &&
       github.event.comment.user.login == 'dvhthomas' &&
