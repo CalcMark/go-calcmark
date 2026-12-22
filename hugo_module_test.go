@@ -2,9 +2,11 @@ package calcmark
 
 import (
 	"encoding/json"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 	"testing"
@@ -27,9 +29,16 @@ The flat costs {{< calcmark "rent" >}} a month.
 
 ` + "```python\nprint(1)\n```" + `
 
-` + "```cm\nyear = rent * 12\nbad = nope + 1\n```\n"
+` + "```cm\nyear = rent * 12\n\nbad = nope + 1\n```\n"
 
-func TestHugoModule_ShowsResultsBesideFences(t *testing.T) {
+// hugoModuleExpected is the module's HTML for modulePost's fences. Sites
+// style and script against it, so a change here is a change for them.
+const hugoModuleExpected = "testdata/hugo/module.expected.html"
+
+// buildModuleSite builds a site that uses the module, with files added to it,
+// and returns its directory. It skips the test when hugo is not installed.
+func buildModuleSite(t *testing.T, files map[string]string) string {
+	t.Helper()
 	hugo, err := exec.LookPath("hugo")
 	if err != nil {
 		if os.Getenv("CALCMARK_REQUIRE_HUGO") == "1" {
@@ -56,10 +65,18 @@ func TestHugoModule_ShowsResultsBesideFences(t *testing.T) {
 		"posts/stale.md": "```cm\nrent = $1500\n```\n",
 	}))
 
+	for path, content := range files {
+		writeFile(t, filepath.Join(site, filepath.FromSlash(path)), content)
+	}
 	cmd := exec.Command(hugo, "build", "--source", site)
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("hugo build: %v\n%s", err, out)
 	}
+	return site
+}
+
+func TestHugoModule_ShowsResultsBesideFences(t *testing.T) {
+	site := buildModuleSite(t, nil)
 	page := readFile(t, filepath.Join(site, "public", "posts", "rent", "index.html"))
 	for _, want := range []string{
 		"The flat costs <span class=\"calcmark-inline\">$1,000.00</span> a month",
@@ -73,20 +90,118 @@ func TestHugoModule_ShowsResultsBesideFences(t *testing.T) {
 			t.Errorf("built page is missing %q", want)
 		}
 	}
-	if n := strings.Count(page, "<style>"); n != 1 {
-		t.Errorf("want the module's style once, got %d", n)
+	if got, want := moduleFences(page), readFile(t, hugoModuleExpected); got != want {
+		t.Errorf("fence HTML differs from %s:\n%s", hugoModuleExpected, got)
 	}
+	// The stylesheet is a Hugo asset, linked once per page.
+	links := regexp.MustCompile(`<link rel="stylesheet" href="([^"]*/calcmark\.[^"]*\.css)"`).FindAllStringSubmatch(page, -1)
+	if len(links) != 1 {
+		t.Fatalf("want one link to the module's stylesheet, got %v", links)
+	}
+	css := readFile(t, filepath.Join(site, "public", filepath.FromSlash(links[0][1])))
 	// On a narrow column (a phone), each result moves under its line
 	// instead of off the right edge, where a reader would have to scroll
 	// sideways to find it.
-	for _, want := range []string{"container-type: inline-size", "@container"} {
-		if !strings.Contains(page, want) {
+	for _, want := range []string{"container-type:inline-size", "@container"} {
+		if !strings.Contains(css, want) {
 			t.Errorf("module style is missing %q, so results run off narrow screens", want)
 		}
 	}
 	stale := readFile(t, filepath.Join(site, "public", "posts", "stale", "index.html"))
 	if strings.Contains(stale, "1,500") || !strings.Contains(stale, "calcmark-no-results") {
 		t.Errorf("stale data must not show; got:\n%s", stale)
+	}
+}
+
+// Hugo looks for an asset in the site before its modules, so a site replaces
+// the module's stylesheet with its own file at the same path.
+func TestHugoModule_SiteStylesheetReplacesTheModules(t *testing.T) {
+	site := buildModuleSite(t, map[string]string{
+		"assets/css/calcmark.css": ".calcmark-value{color:teal}",
+	})
+	files, err := filepath.Glob(filepath.Join(site, "public", "css", "calcmark.*.css"))
+	if err != nil || len(files) != 1 {
+		t.Fatalf("want one published stylesheet, got %v (%v)", files, err)
+	}
+	if got := readFile(t, files[0]); strings.TrimSpace(got) != ".calcmark-value{color:teal}" {
+		t.Errorf("the site's stylesheet was not used; got:\n%s", got)
+	}
+}
+
+// moduleFences returns the page's fences as built, each ending in a newline.
+func moduleFences(page string) string {
+	var out strings.Builder
+	for _, rest := range strings.Split(page, `<div class="calcmark-fence">`)[1:] {
+		body, _, _ := strings.Cut(rest, "\n</div>\n</div>")
+		out.WriteString(`<div class="calcmark-fence">` + body + "\n</div>\n</div>\n")
+	}
+	return out.String()
+}
+
+const (
+	hugoModuleLayouts = "integrations/hugo-calcmark/layouts"
+	hugoModuleCSS     = "integrations/hugo-calcmark/assets/css/calcmark.css"
+	hugoModuleDocs    = "site/content/docs/hugo.md"
+)
+
+// moduleTemplates returns every template in the module, without comments.
+func moduleTemplates(t *testing.T) string {
+	t.Helper()
+	var all strings.Builder
+	err := filepath.WalkDir(hugoModuleLayouts, func(path string, d fs.DirEntry, err error) error {
+		if err == nil && !d.IsDir() {
+			all.WriteString(readFile(t, path))
+		}
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return regexp.MustCompile(`(?s)\{\{- /\*.*?\*/ -?\}\}`).ReplaceAllString(all.String(), "")
+}
+
+// A site's stylesheet can only hook into what the docs name, so every class
+// and CSS variable the module uses is in the docs' reference tables.
+func TestHugoModule_EveryStyleHookIsDocumented(t *testing.T) {
+	docs := readFile(t, hugoModuleDocs)
+	templates := moduleTemplates(t)
+	hooks := map[string]bool{}
+	for _, attr := range regexp.MustCompile(`class="([^"]*)"`).FindAllStringSubmatch(templates, -1) {
+		for _, class := range regexp.MustCompile(`calcmark-[a-z-]+`).FindAllString(attr[1], -1) {
+			hooks[class] = true
+		}
+	}
+	for _, name := range regexp.MustCompile(`--calcmark-[a-z-]+`).FindAllString(readFile(t, hugoModuleCSS), -1) {
+		hooks[name] = true
+	}
+	if !hooks["calcmark-value"] || !hooks["--calcmark-result-color"] {
+		t.Fatalf("expected classes and variables in the templates, found %v", hooks)
+	}
+	for hook := range hooks {
+		if !strings.Contains(docs, "| `"+hook+"` |") {
+			t.Errorf("%s has no table row for %s", hugoModuleDocs, hook)
+		}
+	}
+}
+
+// A theme's own rules for tables (borders, stripes, margins) must not reach
+// the results, and any class rule in a site's stylesheet must beat the
+// module's look. The look therefore has no specificity: every selector is
+// inside :where(), except the one that clears a theme's inline-code style.
+func TestHugoModule_StyleKeepsThemesOutAndLetsSitesIn(t *testing.T) {
+	if regexp.MustCompile(`<(table|tr|td|th)\b`).MatchString(moduleTemplates(t)) {
+		t.Error("the module renders a table, so a theme's table borders show around results")
+	}
+	const codeReset = ".calcmark-fence .calcmark-source code"
+	css := regexp.MustCompile(`(?s)/\*.*?\*/`).ReplaceAllString(readFile(t, hugoModuleCSS), "")
+	for _, rule := range regexp.MustCompile(`([^{}]+)\{`).FindAllStringSubmatch(css, -1) {
+		selector := strings.TrimSpace(rule[1])
+		if strings.HasPrefix(selector, "@") || strings.HasPrefix(selector, codeReset) {
+			continue
+		}
+		if !strings.HasPrefix(selector, ":where(") {
+			t.Errorf("selector %q outranks a site's own class rules; wrap it in :where()", selector)
+		}
 	}
 }
 
