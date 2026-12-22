@@ -70,12 +70,19 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: editors/obsidian-calcmark/package-lock.json
       - name: Install
         run: npm ci
-      - name: Unit tests
-        run: npm test
-      - name: Build
+      - name: Build (WASM engine and plugin bundle)
         run: npm run build
+      - name: Unit tests
+        run: npx vitest run
+      - name: Cache the Obsidian app
+        uses: actions/cache@v4
+        with:
+          path: editors/obsidian-calcmark/e2e/.cache/obsidian-*
+          key: obsidian-app-${{ hashFiles('editors/obsidian-calcmark/e2e/obsidian-app.mjs') }}
       - name: Test in Obsidian
         run: xvfb-run -a npm run test:obsidian
       - name: Attach to the release
