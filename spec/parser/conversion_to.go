@@ -60,6 +60,18 @@ func canBeMoney(value ast.Node) bool {
 		return false
 	case *ast.QuantityLiteral:
 		return isCurrencyWord(v.Unit)
+	case *ast.BinaryOp:
+		// A sum is money when a term could be and none has another unit.
+		if v.Operator == "+" || v.Operator == "-" {
+			return (canBeMoney(v.Left) || canBeMoney(v.Right)) && !hasOtherUnit(v.Left) && !hasOtherUnit(v.Right)
+		}
 	}
 	return true
+}
+
+// hasOtherUnit reports whether node is a literal amount of something that
+// is not money.
+func hasOtherUnit(node ast.Node) bool {
+	quantity, ok := node.(*ast.QuantityLiteral)
+	return ok && !isCurrencyWord(quantity.Unit)
 }

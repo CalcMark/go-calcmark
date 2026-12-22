@@ -459,11 +459,10 @@ Or              ::= And ("or" And)*
 And             ::= Comparison ("and" Comparison)*
 Comparison      ::= Additive (ComparisonOp Additive)*
 ComparisonOp    ::= ">" | "<" | ">=" | "<=" | "==" | "!="
-Additive        ::= Multiplicative (("+"|"-") Multiplicative)*
-                     ("as" ConversionTarget)?
-ConversionTarget ::= "napkin" | "precise" | UnitName
+Additive        ::= Multiplicative (("+"|"-") Multiplicative | Conversion)*
+                     ("as" ("napkin" | "precise" | "%" "of" Expression))?
+Conversion      ::= ("in" | "to" | "as") UnitName (("/"|"per") UnitName)?
 Multiplicative  ::= Exponent (("*"|"/"|"%") Exponent)*
-                     ("in" UnitName)?
                      ("per" TimeUnit)?
                      ("over" Expression)?
                      ("at" Expression "per" Expression ("with" Expression)?)?
@@ -485,11 +484,13 @@ From **highest** to **lowest**:
 2. Exponentiation `^` (right-associative)
 3. Unary `not`, `-`, `+` (prefix)
 4. Postfix `%`, `% of`
-5. Multiplicative `*`, `/`, `%` (left-associative); postfix `in`, `to`, `per`, `over`, `at`
-6. Additive `+`, `-` (left-associative); postfix `as`
+5. Multiplicative `*`, `/`, `%` (left-associative); postfix `per`, `over`, `at`
+6. Additive `+`, `-` (left-associative); postfix `in`, `to`, `as`
 7. Comparison `>`, `<`, `>=`, `<=`, `==`, `!=`
 8. Logical AND `and` (left-associative)
 9. Logical OR `or` (left-associative)
+
+A conversion applies to the whole sum before it, so `1 km + 500 m in m` is `1,500 m`. See [Conversion and Postfix](#conversion-and-postfix).
 
 Because `^` binds tighter than a leading minus, `-3^2` is `-(3^2)` = `-9`, as in math notation. Write `(-3)^2` for `9`. The exponent can carry its own sign: `2^-1` is `0.5`.
 
@@ -520,7 +521,7 @@ Number + Number          -> Number
 Currency + Number        -> Currency   ($100 + 5 = $105.00)
 Number + Currency        -> Currency
 Currency + Currency      -> Currency   (same currency only)
-Currency + Currency      -> ERROR      (different currencies; convert one side first: $100 + (€50 in USD))
+Currency + Currency      -> ERROR      (different currencies; say which one you want: $100 + €50 in USD)
 Quantity + Quantity      -> Quantity   (compatible units)
 Date + Duration          -> Date
 Date - Date              -> Duration
@@ -840,7 +841,7 @@ Case-insensitive: `AND`, `and`, `And` all work.
 |----------|------|---------|--------|
 | `in` | Unit conversion | `10 meters in feet` | `32.81 feet` |
 | `to` | Unit conversion, same as `in` | `10 miles to km` | `16.09 km` |
-| `as` | Unit conversion or display modifier | `1 mile as km`, `1234567 as napkin` | `1.61 km`, `~1.2M` |
+| `as` | Unit conversion, same as `in`, or display modifier | `1 mile as km`, `1234567 as napkin` | `1.61 km`, `~1.2M` |
 | `per` | Rate denominator | `100 MB per day` | `100 MB/day` |
 | `over` | Accumulation | `100 MB/s over 1 day` | `8.64 TB` (data units are decimal: 1 TB = 1000 GB) |
 | `at...per` | Capacity | `10 TB at 2 TB per disk` | `5 disk` |
@@ -848,6 +849,24 @@ Case-insensitive: `AND`, `and`, `And` all work.
 | `as % of` | Ratio as percentage | `$100 as % of $500` | `20%` |
 | `% off` | Price after a discount | `10% off $200` | `$180` |
 | `from` | Date offset | `2 days from today` | *(date)* |
+
+`in`, `to` and `as` convert everything before them in a sum, and the sum can carry on afterwards. Use parentheses to convert only one part:
+
+```calcmark
+---
+calcmark:
+  exchange:
+    EUR_USD: 1.10
+    USD_GBP: 0.80
+---
+
+whole_sum = 1 km + 500 m in m
+two_currencies = $100 + €50 in USD
+carries_on = 10 USD to GBP + 1 GBP
+one_part = 1 km + (500 m in cm)
+```
+
+`whole_sum` is `1,500 m`, `two_currencies` is `$155.00` (each amount is converted, then added), `carries_on` is `£9.00` and `one_part` is `1.5 km`.
 
 ### Assignment
 

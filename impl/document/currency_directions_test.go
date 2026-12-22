@@ -96,7 +96,7 @@ func TestToConverts(t *testing.T) {
 		{"10 km/hour to m/s", "2.778 m/s"},
 		{"2 hours to minutes", "120 minutes"},
 		{"10 USD to GBP + 1 GBP", "£9.00"},
-		{"10 USD + 5 USD to GBP", "cannot + different currencies: USD and GBP"},
+		{"10 USD + 5 USD to GBP", "£12.00"}, // the whole sum (go-calcmark#245)
 		{"(10 USD + 5 USD) to GBP", "£12.00"},
 
 		{"depreciate 50000 by 15% over 5 to 5000", "22,185.27"},

@@ -1,0 +1,17 @@
+---
+calcmark:
+  exchange:
+    EUR_USD: 1.10
+    USD_GBP: 0.80
+---
+
+# Amounts in different currencies are converted, then added
+
+with_in = $100 + €50 in USD
+# Expected: $155.00
+
+with_to = $100 + €50 to USD
+# Expected: $155.00
+
+with_as = $100 + €50 as USD
+# Expected: $155.00

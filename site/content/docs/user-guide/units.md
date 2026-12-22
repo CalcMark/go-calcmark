@@ -52,7 +52,7 @@ impulse = 110 pound-force-seconds in newton-seconds
 
 ### Unit Conversion {#unit-conversion}
 
-Convert between compatible units using `in` or `as`:
+Convert between compatible units using `in`, `to` or `as`. All three mean the same:
 
 ```calcmark
 distance = 5 miles
@@ -70,6 +70,15 @@ wifi = 2.4 gigahertz in megahertz
 
 sample = 250 mmol in mol
 ```
+
+At the end of a sum, the conversion applies to the whole sum:
+
+```calcmark
+route = 1 km + 500 m in m
+meeting = 2 hours + 30 min in minutes
+```
+
+`route` is 1,500 m and `meeting` is 150 minutes. To convert only one part, put it in parentheses: `1 km + (500 m in cm)`.
 
 ### Ratios {#ratios}
 

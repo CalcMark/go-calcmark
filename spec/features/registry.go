@@ -1145,7 +1145,7 @@ func getKeywords() []Feature {
 			Name:        "in",
 			Category:    CategoryKeyword,
 			Syntax:      "value in unit",
-			Description: "Convert to a different unit",
+			Description: "Convert to a different unit or currency. At the end of a sum, converts the whole sum.",
 			Aliases:     nil,
 			Example:     "100 cm in inches → 39.37 inches",
 			// Snippet template for slash-command insertion. The quantity
@@ -1157,7 +1157,7 @@ func getKeywords() []Feature {
 			Name:        "as",
 			Category:    CategoryKeyword,
 			Syntax:      "value as unit",
-			Description: "Convert to a different unit (alias for 'in')",
+			Description: "Convert to a different unit or currency (same as 'in')",
 			Aliases:     nil,
 			Example:     "1 mile as km → 1.609 km",
 		},

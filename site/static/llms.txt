@@ -11,9 +11,9 @@ Rules an agent must follow, because breaking them gives a missing or wrong resul
 - Data sizes are decimal (`1 GB in MB` is `1,000 MB`); `GiB`/`MiB` are binary, and `Mb`/`Gb` are bits. A cup is 240 mL. A rate times a number stays a rate (`$389/month * 12` is `$4,668.00/month`; use `$389/month over 1 year` for a total).
 - Growth functions take a period count, not a duration: `compound $1000 by 5% over 10`.
 - To hand a document to a person, give them `https://calcmark.app/new#text=<encodeURIComponent(text)>&title=<encodeURIComponent(title)>` (or run `cm open --print file.cm`). Nothing is saved until they click Create.
-- Adding two different currencies is an error; convert one side with `in` using an `exchange` rate in frontmatter.
+- Adding two different currencies is an error unless the line says which one you want: `$100 + €50 in USD` converts each amount with the `exchange` rates in frontmatter, then adds.
 - One `exchange` rate converts both ways: `GBP_USD: 1.25` is enough for `32 GBP in USD` and `32 USD in GBP`. If both directions are set, each is used as written. Rates are not chained through a third currency.
-- `to` converts like `in` when a known unit or currency follows: `32 USD to GBP`, `10 miles to km`. Like `in`, it converts only the value next to it, so write `(a + b) to GBP` for a sum.
+- `to` converts like `in` when a known unit or currency follows: `32 USD to GBP`, `10 miles to km`. `in`, `to` and `as` take the same targets and convert the whole sum before them: `1 km + 500 m in m` is `1,500 m`. Use parentheses to convert one part: `1 km + (500 m in cm)`.
 - Write currency codes in capitals: `32 GBP`, not `32 gbp`.
 - Put every CalcMark setting under one top-level `calcmark:` frontmatter key (`exchange`, `globals`, `scale`, `convert_to`, `measurement`, `fiscal_year_starts`, `calendar_year_offset`, `mode`). Other tools' keys can sit beside it.
 - A frontmatter entry with no value (`volume:`) counts as not set and uses the default. A wrong name or value (`volume: pints`) is an error that names its line, and nothing calculates until it is fixed.
