@@ -146,8 +146,7 @@ func (s *Server) hoverHandle(params *protocol.HoverParams) (any, error) {
 	if snap.Evaluator != nil {
 		env := snap.Evaluator.GetEnvironment()
 		if env != nil {
-			vars := env.GetAllVariables()
-			if val, ok := vars[word]; ok {
+			if val, ok := env.Get(word); ok {
 				argType := runtimeTypeToArgType(val)
 				value := fmt.Sprintf("%v", val)
 				content := fmt.Sprintf("**%s**: `%s` = `%s`", word, argType, value)
@@ -302,6 +301,7 @@ func (s *Server) textDocumentDefinition(_ *glsp.Context, params *protocol.Defini
 	}
 
 	source := ds.getSource()
+	snap := ds.getSnapshot()
 
 	line := int(params.Position.Line)
 	col := int(params.Position.Character)
@@ -311,14 +311,39 @@ func (s *Server) textDocumentDefinition(_ *glsp.Context, params *protocol.Defini
 		return nil, nil
 	}
 
-	// Search for the assignment line where this variable is defined
+	// Skip frontmatter lines when searching for calc definitions.
+	startLine := 0
+	if region, ok := DetectRegion(source); ok {
+		startLine = region.EndLine + 1
+	}
+
+	// When the snapshot matches current source, use the document's block
+	// classification so markdown prose and other-language code fences are skipped.
+	var prose map[int]bool
+	if snap != nil && snap.Document != nil && snap.Source == source {
+		prose = lineIsProse(snap)
+	}
+
+	// Search for the calc assignment line where this variable is defined
 	lines := strings.Split(source, "\n")
-	for i, l := range lines {
-		trimmed := strings.TrimSpace(l)
-		// Check if line is an assignment: varName = ...
+	for i := startLine; i < len(lines); i++ {
+		if prose != nil && prose[i] {
+			continue
+		}
+		trimmed := strings.TrimSpace(lines[i])
+		if trimmed == "" || strings.HasPrefix(trimmed, "#") {
+			continue
+		}
 		if eqIdx := strings.Index(trimmed, "="); eqIdx > 0 {
+			// Skip comparison operators: ==, !=, <=, >=
+			if eqIdx+1 < len(trimmed) && trimmed[eqIdx+1] == '=' {
+				continue
+			}
+			if prev := trimmed[eqIdx-1]; prev == '!' || prev == '<' || prev == '>' {
+				continue
+			}
 			varName := strings.TrimSpace(trimmed[:eqIdx])
-			if varName == word {
+			if varName == word && isIdentifier(varName) {
 				return protocol.Location{
 					URI: params.TextDocument.URI,
 					Range: protocol.Range{
@@ -399,10 +424,10 @@ func (s *Server) textDocumentDocumentSymbol(_ *glsp.Context, params *protocol.Do
 				}
 
 				detail := ""
-				if snap.Evaluator != nil {
+				if snap != nil && snap.Evaluator != nil {
 					env := snap.Evaluator.GetEnvironment()
 					if env != nil {
-						if val, ok := env.GetAllVariables()[varName]; ok {
+						if val, ok := env.Get(varName); ok {
 							detail = fmt.Sprintf("%v", val)
 						}
 					}

@@ -2,6 +2,7 @@ package lsp
 
 import (
 	"strings"
+	"unicode/utf8"
 
 	specDoc "github.com/CalcMark/go-calcmark/v2/spec/document"
 	"github.com/CalcMark/go-calcmark/v2/spec/lexer"
@@ -135,7 +136,7 @@ func encodeSemanticTokens(snap *DocumentSnapshot) []protocol.UInteger {
 		}
 		if isProse {
 			// Markdown line → single comment token spanning the line
-			runeLen := len([]rune(lineText))
+			runeLen := utf8.RuneCountInString(lineText)
 			deltaLine := lineIdx - prevLine
 
 			data = append(data,
@@ -328,10 +329,13 @@ func splitQuantityOffsets(lineBytes []byte, start, end int) (int, int) {
 // runeCount returns the number of runes in b[:byteOffset].
 // Converts a byte offset to a rune (character) position for LSP.
 func runeCount(b []byte, byteOffset int) int {
+	if byteOffset < 0 {
+		return 0
+	}
 	if byteOffset > len(b) {
 		byteOffset = len(b)
 	}
-	return len([]rune(string(b[:byteOffset])))
+	return utf8.RuneCount(b[:byteOffset])
 }
 
 // classifyAssignmentLHS post-processes tokens to add declaration modifier

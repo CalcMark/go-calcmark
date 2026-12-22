@@ -58,19 +58,32 @@ func DetectRegion(source string) (FrontmatterRegion, bool) {
 		return FrontmatterRegion{}, false
 	}
 
-	lines := strings.Split(source, "\n")
-	if len(lines) < 2 {
+	firstNL := strings.IndexByte(source, '\n')
+	if firstNL < 0 {
 		return FrontmatterRegion{}, false
 	}
+	line0 := source[:firstNL]
 	// Confirm line 0 is exactly `---` (allow trailing CR).
-	if strings.TrimRight(lines[0], "\r") != "---" {
+	if strings.TrimRight(line0, "\r") != "---" {
 		return FrontmatterRegion{}, false
 	}
 
+	regionLines := []string{line0}
 	endLine := -1
-	for i := 1; i < len(lines); i++ {
-		if strings.TrimRight(lines[i], "\r") == "---" {
-			endLine = i
+	pos := firstNL + 1
+	for lineIdx := 1; pos <= len(source); lineIdx++ {
+		nl := strings.IndexByte(source[pos:], '\n')
+		var line string
+		if nl < 0 {
+			line = source[pos:]
+			pos = len(source) + 1
+		} else {
+			line = source[pos : pos+nl]
+			pos += nl + 1
+		}
+		regionLines = append(regionLines, line)
+		if strings.TrimRight(line, "\r") == "---" {
+			endLine = lineIdx
 			break
 		}
 	}
@@ -85,11 +98,11 @@ func DetectRegion(source string) (FrontmatterRegion, bool) {
 		NamespaceKeyLines: make(map[int]string),
 		lines:             make(map[int]string, endLine+1),
 	}
-	for i := 0; i <= endLine; i++ {
-		region.lines[i] = lines[i]
+	for i, l := range regionLines {
+		region.lines[i] = l
 	}
 	for i := 1; i < endLine; i++ {
-		if name, ok := topLevelKey(lines[i]); ok {
+		if name, ok := topLevelKey(regionLines[i]); ok {
 			region.KeyLines[i] = name
 		}
 	}

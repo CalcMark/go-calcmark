@@ -3,6 +3,7 @@ package lsp
 import (
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	specDoc "github.com/CalcMark/go-calcmark/v2/spec/document"
 	"github.com/tliron/glsp"
@@ -57,18 +58,25 @@ func (s *Server) textDocumentDidOpen(ctx *glsp.Context, params *protocol.DidOpen
 
 	snap := s.evaluateAs(source, -1, modeForURI(uri))
 	snap.Version = params.TextDocument.Version
+	snap.HTML = s.renderHTML(snap)
 	debugLog("didOpen: evaluated, diagnostics=%d", len(snap.Diagnostics))
 
-	ds := &documentState{}
-	ds.setSource(source)
-	ds.setSnapshot(snap)
+	ds := &documentState{
+		source:   source,
+		snapshot: snap,
+		version:  params.TextDocument.Version,
+	}
 
 	s.mu.Lock()
+	old := s.documents[uri]
 	s.documents[uri] = ds
 	s.mu.Unlock()
 
+	if old != nil {
+		old.close()
+	}
+
 	s.publishDiagnostics(ctx, uri, snap)
-	snap.HTML = s.renderHTML(snap)
 	ctx.Notify("calcmark/documentRendered", renderedParams(uri, snap))
 	debugLog("didOpen: published diagnostics")
 	return nil
@@ -83,11 +91,14 @@ func (s *Server) textDocumentDidChange(ctx *glsp.Context, params *protocol.DidCh
 		return nil
 	}
 
-	// Full sync: take the last content change (should be the full document)
 	if len(params.ContentChanges) == 0 {
 		return nil
 	}
-	source := params.ContentChanges[len(params.ContentChanges)-1].(protocol.TextDocumentContentChangeEventWhole).Text
+
+	source, ok := applyContentChanges(ds.getSource(), params.ContentChanges)
+	if !ok {
+		return nil
+	}
 
 	// Enforce document size limit
 	if len(source) > maxDocumentSize {
@@ -96,24 +107,84 @@ func (s *Server) textDocumentDidChange(ctx *glsp.Context, params *protocol.DidCh
 
 	// Store source immediately so read-only requests (completion, hover,
 	// signature help) always see the latest text — even during debounce.
-	ds.setSource(source)
-
-	// Cancel any in-flight evaluation
 	ds.mu.Lock()
+	if ds.closed {
+		ds.mu.Unlock()
+		return nil
+	}
+	ds.source = source
 	if ds.cancel != nil {
 		ds.cancel()
+		ds.cancel = nil
 	}
-
-	// Debounce: reset timer for evaluation (parsing, diagnostics, variable state)
 	if ds.timer != nil {
 		ds.timer.Stop()
+		ds.timer = nil
 	}
-
 	ds.version = params.TextDocument.Version
 	ds.mu.Unlock()
+
 	s.scheduleEvaluation(ctx, uri, ds)
 
 	return nil
+}
+
+// applyContentChanges folds LSP content change events into the current document
+// text. Handles both full-document sync (TextDocumentContentChangeEventWhole)
+// and incremental edits (TextDocumentContentChangeEvent) without panicking.
+func applyContentChanges(current string, changes []any) (string, bool) {
+	updated := current
+	applied := false
+	for _, raw := range changes {
+		switch c := raw.(type) {
+		case protocol.TextDocumentContentChangeEventWhole:
+			updated = c.Text
+			applied = true
+		case protocol.TextDocumentContentChangeEvent:
+			if c.Range == nil {
+				updated = c.Text
+			} else {
+				updated = applyIncrementalEdit(updated, *c.Range, c.Text)
+			}
+			applied = true
+		}
+	}
+	return updated, applied
+}
+
+// applyIncrementalEdit applies a single LSP range replacement to text,
+// clamping out-of-bounds line and character positions safely.
+func applyIncrementalEdit(text string, rng protocol.Range, replacement string) string {
+	startOff := lspPositionToOffset(text, rng.Start)
+	endOff := max(lspPositionToOffset(text, rng.End), startOff)
+	return text[:startOff] + replacement + text[endOff:]
+}
+
+func lspPositionToOffset(text string, pos protocol.Position) int {
+	targetLine := int(pos.Line)
+	targetChar := int(pos.Character)
+
+	line := 0
+	lineStart := 0
+	for i := 0; i < len(text) && line < targetLine; i++ {
+		if text[i] == '\n' {
+			line++
+			lineStart = i + 1
+		}
+	}
+	if line < targetLine {
+		return len(text)
+	}
+
+	// Advance targetChar runes within the line (stopping at '\n' or EOF).
+	off := lineStart
+	chars := 0
+	for off < len(text) && text[off] != '\n' && chars < targetChar {
+		_, size := utf8.DecodeRuneInString(text[off:])
+		off += size
+		chars++
+	}
+	return off
 }
 
 // scheduleEvaluation (re)starts the debounce timer for uri. When it fires
@@ -122,17 +193,42 @@ func (s *Server) textDocumentDidChange(ctx *glsp.Context, params *protocol.DidCh
 func (s *Server) scheduleEvaluation(ctx *glsp.Context, uri string, ds *documentState) {
 	ds.mu.Lock()
 	defer ds.mu.Unlock()
+	if ds.closed {
+		return
+	}
 	if ds.timer != nil {
 		ds.timer.Stop()
 	}
+	gen := ds.evalGen + 1
+	ds.evalGen = gen
 	ds.timer = time.AfterFunc(debounceDelay, func() {
 		ds.mu.RLock()
+		if ds.closed || ds.evalGen != gen {
+			ds.mu.RUnlock()
+			return
+		}
 		source, version := ds.source, ds.version
+		editLine := -1
+		if ds.caretKnown {
+			editLine = ds.caretLine
+		}
 		ds.mu.RUnlock()
-		snap := s.evaluateAs(source, ds.editingLine(), modeForURI(uri))
+
+		snap := s.evaluateAs(source, editLine, modeForURI(uri))
 		snap.Version = version
 		snap.HTML = s.renderHTML(snap)
-		ds.setSnapshot(snap)
+
+		ds.notifyMu.Lock()
+		defer ds.notifyMu.Unlock()
+
+		ds.mu.Lock()
+		if ds.closed || ds.evalGen != gen {
+			ds.mu.Unlock()
+			return
+		}
+		ds.snapshot = snap
+		ds.mu.Unlock()
+
 		s.publishDiagnostics(ctx, uri, snap)
 		ctx.Notify("calcmark/documentRendered", renderedParams(uri, snap))
 	})
@@ -186,16 +282,15 @@ func (s *Server) textDocumentDidClose(_ *glsp.Context, params *protocol.DidClose
 	uri := params.TextDocument.URI
 
 	s.mu.Lock()
-	if ds, ok := s.documents[uri]; ok {
-		if ds.cancel != nil {
-			ds.cancel()
-		}
-		if ds.timer != nil {
-			ds.timer.Stop()
-		}
+	ds, ok := s.documents[uri]
+	if ok {
 		delete(s.documents, uri)
 	}
 	s.mu.Unlock()
+
+	if ok {
+		ds.close()
+	}
 
 	return nil
 }

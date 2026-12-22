@@ -54,16 +54,39 @@ type DocumentSnapshot struct {
 // documentState holds the mutable state for a single open document.
 type documentState struct {
 	mu       sync.RWMutex
+	notifyMu sync.Mutex // serializes timer notifications with close()
 	snapshot *DocumentSnapshot
 	source   string             // latest source text (updated immediately, not debounced)
 	cancel   context.CancelFunc // cancel in-flight evaluation
 	timer    *time.Timer        // debounce timer
 	version  protocol.Integer   // latest client document version
+	evalGen  uint64             // monotonic generation incremented on each scheduled eval
+	closed   bool               // true once document is closed, replaced, or server shuts down
 
 	// caretLine is the 0-based document line holding the caret, as last
 	// reported by calcmark/activeLine; caretKnown is false until then.
 	caretLine  int
 	caretKnown bool
+}
+
+// close marks the document state closed, cancels any in-flight work, stops
+// any pending debounce timer, and waits for any in-flight notification to
+// finish so no notifications can fire after close returns.
+func (ds *documentState) close() {
+	ds.notifyMu.Lock()
+	defer ds.notifyMu.Unlock()
+
+	ds.mu.Lock()
+	ds.closed = true
+	if ds.cancel != nil {
+		ds.cancel()
+		ds.cancel = nil
+	}
+	if ds.timer != nil {
+		ds.timer.Stop()
+		ds.timer = nil
+	}
+	ds.mu.Unlock()
 }
 
 // editingLine returns the caret's 0-based line, or -1 if unknown.
@@ -214,14 +237,18 @@ func (s *Server) initialized(_ *glsp.Context, _ *protocol.InitializedParams) err
 
 // shutdown handles the LSP shutdown request.
 func (s *Server) shutdown(_ *glsp.Context) error {
-	// Cancel all in-flight evaluations
-	s.mu.RLock()
+	// Collect and close all open document states without holding s.mu.
+	s.mu.Lock()
+	states := make([]*documentState, 0, len(s.documents))
 	for _, ds := range s.documents {
-		if ds.cancel != nil {
-			ds.cancel()
-		}
+		states = append(states, ds)
 	}
-	s.mu.RUnlock()
+	clear(s.documents)
+	s.mu.Unlock()
+
+	for _, ds := range states {
+		ds.close()
+	}
 	return nil
 }
 
