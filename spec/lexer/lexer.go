@@ -90,6 +90,8 @@ type Lexer struct {
 	// drifted whenever a backtrack restored pos but not column, which
 	// shifted every token after a number (go-calcmark#164).
 	lineStarts []int
+	// limitErrs are the literals and names over their limits (see limits.go).
+	limitErrs []*LimitError
 }
 
 // NewLexer creates a new lexer for the given text
@@ -228,6 +230,7 @@ func (l *Lexer) readNumber() Token {
 		for range consumed {
 			l.advance()
 		}
+		l.checkNumberLength(startPos)
 		fractionValue := numStr.String() + "/" + denomStr
 		return Token{
 			Type:         FRACTION,
@@ -257,6 +260,7 @@ func (l *Lexer) readNumber() Token {
 		}
 	}
 
+	l.checkNumberLength(startPos)
 	value := numStr.String()
 
 	// Check for scientific notation (e/E)
@@ -285,6 +289,7 @@ func (l *Lexer) readNumber() Token {
 				numStr.WriteRune(l.currentChar())
 				l.advance()
 			}
+			l.checkNumberLength(startPos)
 
 			return Token{
 				Type:         NUMBER_SCI,
@@ -340,6 +345,7 @@ func (l *Lexer) readNumber() Token {
 		}
 
 		if tokenType != NUMBER {
+			l.checkNumberLength(startPos)
 			return Token{
 				Type:         tokenType,
 				Value:        value,
@@ -608,6 +614,7 @@ func (l *Lexer) readCurrencyCodeQuantity() Token {
 	}
 
 	// Read number (similar to readNumber but don't create a separate token)
+	numberStart := l.pos
 	var numStr strings.Builder
 	hasDecimal := false
 	lastWasSeparator := false
@@ -632,6 +639,8 @@ func (l *Lexer) readCurrencyCodeQuantity() Token {
 			break
 		}
 	}
+
+	l.checkNumberLength(numberStart)
 
 	// Store as "value:unit" format (e.g., "100:GBP")
 	value := fmt.Sprintf("%s:%s", numStr.String(), code)
@@ -774,23 +783,21 @@ func (l *Lexer) readIdentifier() Token {
 			break
 		}
 
-		// Security: Enforce maximum identifier length
 		identLength++
-		if identLength > MaxIdentifierLength {
-			// Return error token - caller will handle
-			return Token{
-				Type:     ERROR,
-				Value:    fmt.Sprintf("identifier exceeds maximum length of %d characters", MaxIdentifierLength),
-				Line:     startLine,
-				Column:   startColumn,
-				StartPos: startPos,
-				EndPos:   l.pos,
-			}
-		}
-
 		identifier.WriteRune(char)
 		l.advance()
 		isFirst = false
+	}
+
+	// Security: Enforce maximum identifier length
+	if identLength > MaxIdentifierLength {
+		l.recordLimit(&LimitError{
+			Message: fmt.Sprintf("identifier exceeds maximum length of %d characters", MaxIdentifierLength),
+			Limit:   "MaxIdentifierLength",
+			Actual:  identLength,
+			Line:    startLine,
+			Column:  startColumn,
+		})
 	}
 
 	identStr := identifier.String()
@@ -857,8 +864,24 @@ func (l *Lexer) makeToken(tokenType TokenType, value string, length int) Token {
 	}
 }
 
-// Tokenize tokenizes the entire input
+// Tokenize tokenizes the entire input. Source with a number or name over the
+// length limits returns a *LimitError.
 func (l *Lexer) Tokenize() ([]Token, error) {
+	tokens, limits, err := l.TokenizeWithLimits()
+	if len(limits) > 0 {
+		return nil, limits[0]
+	}
+	return tokens, err
+}
+
+// TokenizeWithLimits is Tokenize for a caller that recovers line by line: it
+// returns the tokens along with every length limit the source exceeds.
+func (l *Lexer) TokenizeWithLimits() ([]Token, []*LimitError, error) {
+	tokens, err := l.tokenize()
+	return tokens, l.limitErrs, err
+}
+
+func (l *Lexer) tokenize() ([]Token, error) {
 	var tokens []Token
 
 	for l.currentChar() != 0 {
@@ -978,15 +1001,6 @@ func (l *Lexer) Tokenize() ([]Token, error) {
 			}
 			token := l.readIdentifier()
 
-			// Security: Check for ERROR token from readIdentifier (e.g., identifier too long)
-			if token.Type == ERROR {
-				return nil, &LexerError{
-					Message: token.Value,
-					Line:    token.Line,
-					Column:  token.Column,
-				}
-			}
-
 			// Error if IDENTIFIER token (not boolean or reserved keyword) is immediately followed by % (no whitespace)
 			// Booleans and reserved keywords can be followed by % (it becomes modulus operator)
 			if token.Type == IDENTIFIER && l.currentChar() == '%' {
@@ -1008,9 +1022,6 @@ func (l *Lexer) Tokenize() ([]Token, error) {
 				tokens = append(tokens, l.makeToken(DOT, ".", 1))
 				l.advance()
 				field := l.readIdentifier()
-				if field.Type == ERROR {
-					return nil, &LexerError{Message: field.Value, Line: field.Line, Column: field.Column}
-				}
 				field.Type = IDENTIFIER
 				tokens = append(tokens, field)
 			}
@@ -1170,13 +1181,6 @@ func (l *Lexer) Tokenize() ([]Token, error) {
 
 			// Read the directive name identifier
 			dirToken := l.readIdentifier()
-			if dirToken.Type == ERROR {
-				return nil, &LexerError{
-					Message: dirToken.Value,
-					Line:    dirToken.Line,
-					Column:  dirToken.Column,
-				}
-			}
 			// Force it to IDENTIFIER regardless of keyword mapping
 			dirToken.Type = IDENTIFIER
 			tokens = append(tokens, dirToken)
@@ -1195,13 +1199,6 @@ func (l *Lexer) Tokenize() ([]Token, error) {
 					}
 				}
 				fieldToken := l.readIdentifier()
-				if fieldToken.Type == ERROR {
-					return nil, &LexerError{
-						Message: fieldToken.Value,
-						Line:    fieldToken.Line,
-						Column:  fieldToken.Column,
-					}
-				}
 				fieldToken.Type = IDENTIFIER
 				tokens = append(tokens, fieldToken)
 
@@ -1211,13 +1208,6 @@ func (l *Lexer) Tokenize() ([]Token, error) {
 					l.advance()
 					if l.isIdentifierChar(l.currentChar(), true) {
 						nestedToken := l.readIdentifier()
-						if nestedToken.Type == ERROR {
-							return nil, &LexerError{
-								Message: nestedToken.Value,
-								Line:    nestedToken.Line,
-								Column:  nestedToken.Column,
-							}
-						}
 						nestedToken.Type = IDENTIFIER
 						tokens = append(tokens, nestedToken)
 					}

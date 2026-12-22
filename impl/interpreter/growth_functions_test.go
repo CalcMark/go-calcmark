@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/CalcMark/go-calcmark/v2/format/display"
 	"github.com/CalcMark/go-calcmark/v2/impl/interpreter"
@@ -592,5 +593,29 @@ func TestCompoundLargePeriodsMatchExactResult(t *testing.T) {
 		if got := evalGrowthLine(t, fmt.Sprintf("compound(1000, 5.123456789%%, %d)", periods)); got != want {
 			t.Errorf("%d periods: got %.60s, want %.60s", periods, got, want)
 		}
+	}
+}
+
+// A count written as a huge power of ten is refused at once, without being
+// written out in full.
+func TestCompoundHugePeriodCountIsQuick(t *testing.T) {
+	eval := func(src string) error {
+		nodes, err := parser.Parse(src)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, err = interpreter.NewInterpreter().Eval(nodes)
+		return err
+	}
+	if eval("compound(100, 5%, -1)") == nil {
+		t.Fatal("negative periods are accepted, so the runaway count is not tried")
+	}
+	start := time.Now()
+	err := eval("compound(100, 5%, 1e99999999)")
+	if want := "too many periods (1e99999999 exceeds limit of 10000)"; err == nil || !strings.Contains(err.Error(), want) {
+		t.Errorf("error = %v, want it to contain %q", err, want)
+	}
+	if took := time.Since(start); took > 2*time.Second {
+		t.Errorf("took %v", took)
 	}
 }

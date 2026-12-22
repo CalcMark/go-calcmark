@@ -26,6 +26,14 @@ CalcMark is designed to be safe for evaluating user-provided calculation code. T
 - Maximum tokens per document: **10,000 tokens**
 - Prevents "token bomb" attacks
 
+**Exponents**:
+- The `^` operator accepts exponents from **-1000 to 1000**
+- A power with more than **10,000 digits** before the decimal point is an error; digits after it are rounded there
+- Prevents a few characters (`2 ^ 10000000`) from exhausting CPU and memory
+
+**Growth Periods**:
+- `compound` accepts **0 to 10,000** periods, and rounds as it multiplies
+
 ### String Length Limits
 
 **Identifiers**:
@@ -33,7 +41,7 @@ CalcMark is designed to be safe for evaluating user-provided calculation code. T
 - Prevents extremely long variable names
 
 **Number Literals**:
-- Maximum length: **100 characters**
+- Maximum length: **100 characters**, not counting `_` separators
 - Prevents pathological number parsing
 
 ## File Content Validation
@@ -89,13 +97,14 @@ case <-ctx.Done():
 | Token bomb `x1+x2+x3+...` | Token count limit (planned: 10K) |
 | Infinite loop in calculation | No loops in language (by design) |
 | Regex DOS | No regex in language (by design) |
+| Runaway power `2 ^ 10000000` | Exponent ceiling (1000) and result size limit (10,000 digits) |
 | Memory exhaustion | Limits on all inputs |
 
 ## Language Server Protocol (`cm lsp`)
 
 The LSP server inherits all protections from the evaluation pipeline and adds:
 
-- **Per-evaluation timeout**: Each evaluation is wrapped in `context.WithTimeout` (1 second). Malicious documents cannot hang the server.
+- **Per-evaluation timeout**: Each evaluation is wrapped in `context.WithTimeout` (1 second), checked before every block and statement, so an evaluation that runs over stops with a `timeout` diagnostic. Malicious documents cannot hang the server.
 - **Document size limit**: Documents larger than 1MB are rejected on `textDocument/didOpen` and `textDocument/didChange` with a diagnostic.
 - **Panic recovery**: The evaluation entry point is wrapped in `recover()`. The server logs the panic, publishes a diagnostic, and continues serving. It never crashes on malformed input.
 - **HTML sanitization**: Rendered HTML passes through bluemonday before being sent to editor webviews, preventing XSS even if gomarkdown has a bypass.
@@ -114,7 +123,7 @@ The LSP server inherits all protections from the evaluation pipeline and adds:
    }
    ```
 
-2. **Set Timeouts**: Use context.WithTimeout for production
+2. **Set Timeouts**: Pass a `context.WithTimeout` context to `Evaluator.EvaluateContext` (or `Interpreter.EvalContext`)
 3. **Isolate Evaluations**: Use separate environments per user/session
 4. **Sanitize File Paths**: Validate paths before file operations
 5. **Rate Limit**: Implement rate limiting for public APIs

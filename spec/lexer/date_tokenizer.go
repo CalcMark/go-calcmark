@@ -377,7 +377,9 @@ func (l *Lexer) readDurationLiteral() Token {
 			break
 		}
 
+		amountStart := l.pos
 		value := l.readDurationAmount()
+		l.checkNumberLength(amountStart)
 		l.skipWhitespace()
 
 		// Read time unit

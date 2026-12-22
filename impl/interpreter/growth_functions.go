@@ -19,15 +19,19 @@ var (
 
 // --- Core computation functions ---
 
-// compoundGrowth computes principal * (1 + rate)^periods.
-func compoundGrowth(principal, rate, periods decimal.Decimal) decimal.Decimal {
-	factor := decOne.Add(rate).Pow(periods)
-	return principal.Mul(factor).Round(20)
+// compoundGrowth computes principal * (1 + rate)^periods. The power is
+// rounded as it is computed, so a large period count stays small in memory.
+func compoundGrowth(principal, rate, periods decimal.Decimal) (decimal.Decimal, error) {
+	factor, err := boundedPow(decOne.Add(rate), periods)
+	if err != nil {
+		return decZero, err
+	}
+	return principal.Mul(factor).Round(20), nil
 }
 
 // compoundGrowthFinancial computes A = P * (1 + r/n)^(n*t) for financial compounding.
 // nominalRate is the annual rate, periodsPerYear is n, totalYears is t.
-func compoundGrowthFinancial(principal, nominalRate decimal.Decimal, periodsPerYear, totalYears decimal.Decimal) decimal.Decimal {
+func compoundGrowthFinancial(principal, nominalRate decimal.Decimal, periodsPerYear, totalYears decimal.Decimal) (decimal.Decimal, error) {
 	ratePerPeriod := nominalRate.DivRound(periodsPerYear, 20)
 	totalPeriods := periodsPerYear.Mul(totalYears)
 	return compoundGrowth(principal, ratePerPeriod, totalPeriods)
@@ -186,10 +190,20 @@ func validateRate(rate decimal.Decimal, fromBareNumber bool) error {
 
 // validatePeriods checks that period count doesn't exceed security limit.
 func validatePeriods(periods decimal.Decimal) error {
-	max := decimal.NewFromInt(int64(parser.MaxCompoundPeriods))
-	if periods.GreaterThan(max) {
+	if periods.IsPositive() && magnitudeExceeds(periods, parser.MaxCompoundPeriods) {
+		if periods.Exponent() < 0 {
+			periods = periods.Round(0)
+		}
 		return fmt.Errorf("compound: too many periods (%s exceeds limit of %d). Use a larger period or shorter duration",
-			periods.StringFixed(0), parser.MaxCompoundPeriods)
+			compactDecimal(periods), parser.MaxCompoundPeriods)
+	}
+	return nil
+}
+
+// requireNonNegativePeriods rejects compounding backward in time.
+func requireNonNegativePeriods(periods decimal.Decimal) error {
+	if periods.IsNegative() {
+		return fmt.Errorf("compound periods must be non-negative, got %s", compactDecimal(periods))
 	}
 	return nil
 }
@@ -262,10 +276,16 @@ func evalCompoundFunc(interp *Interpreter, f *ast.FunctionCall) (types.Type, err
 		if err != nil {
 			return nil, withPosition(f.Arguments[2], err)
 		}
+		if err := requireNonNegativePeriods(periodsNum); err != nil {
+			return nil, withPosition(f.Arguments[2], err)
+		}
 		if err := validatePeriods(periodsNum); err != nil {
 			return nil, withPosition(f.Arguments[2], err)
 		}
-		result := compoundGrowth(principal, rate, periodsNum)
+		result, err := compoundGrowth(principal, rate, periodsNum)
+		if err != nil {
+			return nil, err
+		}
 		return wrapResult(result, principalVal), nil
 	}
 
@@ -273,6 +293,9 @@ func evalCompoundFunc(interp *Interpreter, f *ast.FunctionCall) (types.Type, err
 	periodsNum, periodUnit, err := extractPeriodsFromDuration(periodsVal)
 	if err != nil {
 		return nil, withPosition(f.Arguments[2], fmt.Errorf("compound: invalid periods: %w", err))
+	}
+	if err := requireNonNegativePeriods(periodsNum); err != nil {
+		return nil, withPosition(f.Arguments[2], err)
 	}
 
 	// 4-arg form: check if 4th arg is a modifier (identifier) or a value
@@ -319,7 +342,10 @@ func evalCompoundFunc(interp *Interpreter, f *ast.FunctionCall) (types.Type, err
 			return nil, err
 		}
 
-		result := compoundGrowthFinancial(principal, rate, ppyDec, totalYears)
+		result, err := compoundGrowthFinancial(principal, rate, ppyDec, totalYears)
+		if err != nil {
+			return nil, err
+		}
 		return wrapResult(result, principalVal), nil
 	}
 
@@ -328,7 +354,10 @@ func evalCompoundFunc(interp *Interpreter, f *ast.FunctionCall) (types.Type, err
 	if err := validatePeriods(periodsNum); err != nil {
 		return nil, err
 	}
-	result := compoundGrowth(principal, rate, periodsNum)
+	result, err := compoundGrowth(principal, rate, periodsNum)
+	if err != nil {
+		return nil, err
+	}
 	return wrapResult(result, principalVal), nil
 }
 
@@ -420,7 +449,10 @@ func evalDepreciateFunc(interp *Interpreter, f *ast.FunctionCall) (types.Type, e
 	}
 
 	// Depreciation = compound growth with negative rate
-	result := compoundGrowth(principal, rate.Neg(), periodsNum)
+	result, err := compoundGrowth(principal, rate.Neg(), periodsNum)
+	if err != nil {
+		return nil, withPosition(f.Arguments[2], err)
+	}
 
 	// Optional salvage floor (Additive matching value's type)
 	if len(f.Arguments) == 4 {

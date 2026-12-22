@@ -73,3 +73,24 @@ func TestDocumentNamesTheLongNumber(t *testing.T) {
 		})
 	}
 }
+
+// Only the line with the long number fails; the rest of the block calculates.
+func TestLongNumberLeavesOtherLinesAlone(t *testing.T) {
+	doc, err := document.NewDocument("```cm\na = 2\nb = " + strings.Repeat("1", 101) + "\nc = a * 3\n```\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	eval := impldoc.NewEvaluator()
+	_ = eval.Evaluate(doc)
+	if c, ok := eval.GetEnvironment().Get("c"); !ok || c.String() != "6" {
+		t.Errorf("c = %v, want 6", c)
+	}
+	for _, node := range doc.GetBlocks() {
+		if calc, ok := node.Block.(*document.CalcBlock); ok {
+			diags := calc.Diagnostics()
+			if len(diags) != 1 || diags[0].DocLine != 3 {
+				t.Errorf("diagnostics = %+v, want one on document line 3", diags)
+			}
+		}
+	}
+}

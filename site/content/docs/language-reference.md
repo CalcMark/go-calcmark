@@ -595,6 +595,8 @@ Quantity + Currency -> ERROR (incompatible types)
 1.2.3           Invalid (multiple decimal points)
 ```
 
+A number can be up to 100 characters long, not counting `_`. A longer one is an error on its line: `number literal exceeds maximum length of 100 characters`. Write very large numbers with a [suffix](#multiplier-suffixes) or in [scientific notation](#scientific-notation).
+
 #### Multiplier Suffixes
 
 ```calcmark
@@ -777,6 +779,7 @@ yesterday
 - Can contain letters, digits, underscores, Unicode, emoji
 - Cannot be reserved keywords or constants
 - Spaces NOT allowed (use underscores)
+- Up to 256 characters
 
 ```
 x               Valid
@@ -822,6 +825,15 @@ area = PI * radius ^ 2
 | `-` | Subtract | `5 - 3` | `2` | Left |
 
 `×` and a lone `x` between two values also multiply (`$35 x 18`, `3 × 4`), and `÷` divides (`12 ÷ 4`). An `x` that is not between two values stays a name or a unit. If you also have a variable called `x`, `3 x 4` still multiplies and a note on the line points out that `*` is clearer.
+
+Exponents run from `-1000` to `1000`:
+
+```calcmark
+doubled = 2 ^ 10
+two_years_daily = (1 + 5% / 365) ^ 730
+```
+
+Past that, the line is an error instead of a number too big to use: `2 ^ 1001` gives `exponent 1001 exceeds maximum allowed magnitude (1000)`. A power whose answer has more than 10,000 digits before the decimal point is an error too, and digits after the point are rounded at the 10,000th. For growth over more periods, [`compound`](#growth) takes up to 10,000.
 
 ### Comparison
 
@@ -1206,6 +1218,18 @@ compound($1000, 5%, 24 months, monthly)
 compound $1000 by 5% over 10
 compound $1000 by 5% monthly over 10 years
 compound $1000 by 5% per month over 12
+```
+
+**Period count.** Periods run from 0 to 10,000. Compounding zero times gives back the principal:
+
+```calcmark
+compound($1000, 5%, 0)
+```
+
+A negative count is an error: `compound($100, 5%, -5)` gives `compound periods must be non-negative, got -5`. To work out what a future amount is worth today, divide by the growth instead:
+
+```calcmark
+worth_today = $1000 / (1 + 5%) ^ 10
 ```
 
 The frequency adverb controls how many times per year the rate is applied. Without it, the rate compounds once per year. With `monthly`, the annual rate is split into 12 applications per year.

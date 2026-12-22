@@ -335,32 +335,8 @@ func (s *Server) evaluateAs(source string, editingLine int, mode specDoc.Mode) *
 		snap.missing = fm.Missing
 	}
 
-	eval := implDoc.NewEvaluator()
-
-	// Check context before evaluation
-	select {
-	case <-ctx.Done():
-		snap.Diagnostics = append(snap.Diagnostics, specDoc.Diagnostic{
-			Severity: "Warning",
-			Code:     "timeout",
-			Message:  "evaluation timed out",
-			DocLine:  1,
-		})
+	if !s.runEvaluation(ctx, snap, doc) {
 		return snap
-	default:
-	}
-
-	eval.Evaluate(doc)
-	snap.Evaluator = eval
-
-	// Collect diagnostics from all blocks
-	for _, node := range doc.GetBlocks() {
-		switch b := node.Block.(type) {
-		case *specDoc.CalcBlock:
-			snap.Diagnostics = append(snap.Diagnostics, b.Diagnostics()...)
-		case *specDoc.TextBlock:
-			snap.Diagnostics = append(snap.Diagnostics, b.Diagnostics()...)
-		}
 	}
 	snap.Diagnostics = append(snap.Diagnostics, collectSuggestions(snap)...)
 	snap.Diagnostics = append(snap.Diagnostics, frontmatterNamespaceDiagnostics(doc.GetFrontmatter())...)
@@ -371,6 +347,34 @@ func (s *Server) evaluateAs(source string, editingLine int, mode specDoc.Mode) *
 	snap.Diagnostics = append(snap.Diagnostics, islandDiagnostics(source, mode)...)
 
 	return snap
+}
+
+// runEvaluation evaluates doc into snap and collects its blocks' diagnostics.
+// It reports false, with a timeout diagnostic, when ctx ended first.
+func (s *Server) runEvaluation(ctx context.Context, snap *DocumentSnapshot, doc *specDoc.Document) bool {
+	eval := implDoc.NewEvaluator()
+	err := eval.EvaluateContext(ctx, doc)
+	snap.Evaluator = eval
+
+	for _, node := range doc.GetBlocks() {
+		switch b := node.Block.(type) {
+		case *specDoc.CalcBlock:
+			snap.Diagnostics = append(snap.Diagnostics, b.Diagnostics()...)
+		case *specDoc.TextBlock:
+			snap.Diagnostics = append(snap.Diagnostics, b.Diagnostics()...)
+		}
+	}
+
+	if errors.Is(err, context.DeadlineExceeded) || errors.Is(err, context.Canceled) {
+		snap.Diagnostics = append(snap.Diagnostics, specDoc.Diagnostic{
+			Severity: "Warning",
+			Code:     "timeout",
+			Message:  "evaluation timed out",
+			DocLine:  1,
+		})
+		return false
+	}
+	return true
 }
 
 // renderHTML renders the document in the snapshot to HTML using the preview

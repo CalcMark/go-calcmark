@@ -210,6 +210,8 @@ func (c *Checker) checkNode(node ast.Node) {
 		c.checkUnitConversion(n)
 	case *ast.NapkinConversion:
 		c.checkNapkinConversion(n)
+	case *ast.PreciseConversion:
+		c.checkPreciseConversion(n)
 	case *ast.PercentageOf:
 		c.checkPercentageOf(n)
 	case *ast.AsPercentOf:
@@ -468,6 +470,13 @@ func (c *Checker) checkUnitConversion(u *ast.UnitConversion) {
 // checkNapkinConversion validates napkin conversions (e.g., "1234567 as napkin").
 func (c *Checker) checkNapkinConversion(n *ast.NapkinConversion) {
 	// Check the expression being formatted
+	if n.Expression != nil {
+		c.checkExpression(n.Expression)
+	}
+}
+
+// checkPreciseConversion validates full-precision display (e.g., "x as precise").
+func (c *Checker) checkPreciseConversion(n *ast.PreciseConversion) {
 	if n.Expression != nil {
 		c.checkExpression(n.Expression)
 	}

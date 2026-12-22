@@ -29,7 +29,23 @@ track every release going forward.
   every entry of `measurement:`, `scale:` and `convert_to:`. Settings that
   are already there aren't offered again.
 
+- **`Evaluator.EvaluateContext` and `Interpreter.EvalContext`.** Go programs
+  can stop an evaluation with a `context.Context`. `Evaluate` and `Eval` are
+  unchanged. The language server uses it, so its one-second limit now stops
+  a slow document partway instead of only being checked before it starts
+  (#257).
+
 ### Changed
+
+- **Limits on runaway calculations.** `^` takes exponents from -1000 to 1000,
+  and a power with more than 10,000 digits before the decimal point is an
+  error. `compound` rejects a negative period count, which used to skip the
+  10,000-period limit. A number longer than 100 characters is an error on
+  its own line, and so is a name longer than 256, which used to leave its
+  line without a result or a reason (#257).
+
+- **`missing as precise` is caught before it runs**, with the same undefined
+  variable message as `as napkin` and `in kg` (#257).
 
 - **The Hugo module has a quieter look and fixed HTML.** Dotted leaders join
   each line to its result, results line up on the right, and colors follow
