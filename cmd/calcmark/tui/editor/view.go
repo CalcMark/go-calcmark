@@ -437,7 +437,7 @@ func (m Model) computeAlignedModelFresh(sourceWidth, previewWidth int, results [
 
 	// Compute with render functions that match view.go behavior
 	return ComputeAlignedModel(input, m.renderCalcLine, func(line string, width int) []string {
-		mdRenderer, _ := NewMarkdownRenderer(width)
+		mdRenderer := m.getMarkdownRenderer(width)
 		if mdRenderer != nil {
 			return mdRenderer.RenderLine(line)
 		}

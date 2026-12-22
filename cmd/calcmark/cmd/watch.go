@@ -8,6 +8,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"os/signal"
 	"path/filepath"
@@ -173,6 +174,11 @@ func (s *watchServer) addWatch(watcher *fsnotify.Watcher) error {
 func (s *watchServer) watchLoop(watcher *fsnotify.Watcher) {
 	// Debounce: wait for writes to settle before re-rendering
 	var debounceTimer *time.Timer
+	defer func() {
+		if debounceTimer != nil {
+			debounceTimer.Stop()
+		}
+	}()
 
 	for {
 		select {
@@ -300,11 +306,18 @@ func (s *watchServer) handleWebSocket(conn *websocket.Conn) {
 	}
 }
 
-// isLoopbackOrigin checks if the origin is from a loopback address.
+// isLoopbackOrigin checks if the origin URL's hostname is strictly a loopback address.
 func isLoopbackOrigin(origin string) bool {
-	return strings.Contains(origin, "127.0.0.1") ||
-		strings.Contains(origin, "localhost") ||
-		strings.Contains(origin, "[::1]")
+	u, err := url.Parse(origin)
+	if err != nil || u.Scheme == "" || u.Host == "" {
+		return false
+	}
+	switch strings.ToLower(u.Hostname()) {
+	case "localhost", "127.0.0.1", "::1":
+		return true
+	default:
+		return false
+	}
 }
 
 // renderFile reads and converts a CalcMark or Markdown file to HTML.

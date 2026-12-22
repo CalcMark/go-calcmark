@@ -2,6 +2,7 @@ package cmd
 
 import (
 	"bytes"
+	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
@@ -241,7 +242,7 @@ func TestWatchLoop_AtomicSave(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	var buf bytes.Buffer
+	var buf syncBuf
 	srv := &watchServer{
 		filename: cmFile,
 		mode:     calcmark.CM,
@@ -335,15 +336,19 @@ func TestWatchLoop_LogsOnChange(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Wait for debounce + render
-	time.Sleep(300 * time.Millisecond)
-
-	output := buf.String()
-	if !strings.Contains(output, "[watch] change detected") {
-		t.Errorf("expected '[watch] change detected' in stderr, got: %q", output)
-	}
-	if !strings.Contains(output, "[watch] re-rendered") {
-		t.Errorf("expected '[watch] re-rendered' in stderr, got: %q", output)
+	// Poll deterministically until both log lines appear or deadline expires.
+	deadline := time.After(2 * time.Second)
+	for {
+		output := buf.String()
+		if strings.Contains(output, "[watch] change detected") &&
+			strings.Contains(output, "[watch] re-rendered") {
+			return
+		}
+		select {
+		case <-deadline:
+			t.Fatalf("expected '[watch] change detected' and '[watch] re-rendered' within 2s, got: %q", buf.String())
+		case <-time.After(20 * time.Millisecond):
+		}
 	}
 }
 
@@ -373,9 +378,13 @@ func TestIsLoopbackOrigin(t *testing.T) {
 	}{
 		{"http://127.0.0.1:3141", true},
 		{"http://localhost:3141", true},
+		{"https://localhost:3141", true},
 		{"http://[::1]:3141", true},
 		{"http://evil.com", false},
-		{"http://127.0.0.1.evil.com", true}, // conservative — contains "127.0.0.1"
+		{"http://127.0.0.1.evil.com", false},
+		{"https://localhost.evil.com", false},
+		{"http://evil.com/localhost", false},
+		{"localhost", false},
 		{"", false},
 	}
 
@@ -387,4 +396,52 @@ func TestIsLoopbackOrigin(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestSecurityMiddleware(t *testing.T) {
+	srv := &watchServer{
+		sessionToken: "secret123",
+		html:         "<p>ok</p>",
+	}
+	handler := srv.securityMiddleware(http.HandlerFunc(srv.handlePage))
+
+	t.Run("missing token returns 404", func(t *testing.T) {
+		req := httptest.NewRequest("GET", "/wrongtoken", nil)
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, req)
+		if rec.Code != http.StatusNotFound {
+			t.Fatalf("status = %d, want 404", rec.Code)
+		}
+	})
+
+	t.Run("spoofed localhost origin returns 403", func(t *testing.T) {
+		req := httptest.NewRequest("GET", "/secret123/ws", nil)
+		req.Header.Set("Upgrade", "websocket")
+		req.Header.Set("Origin", "https://localhost.evil.com")
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, req)
+		if rec.Code != http.StatusForbidden {
+			t.Fatalf("status = %d, want 403 for spoofed origin", rec.Code)
+		}
+	})
+
+	t.Run("valid loopback origin allowed with security headers", func(t *testing.T) {
+		req := httptest.NewRequest("GET", "/secret123", nil)
+		req.Header.Set("Upgrade", "websocket")
+		req.Header.Set("Origin", "http://127.0.0.1:3141")
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, req)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("status = %d, want 200", rec.Code)
+		}
+		if rec.Header().Get("Content-Security-Policy") == "" {
+			t.Error("expected Content-Security-Policy header")
+		}
+		if rec.Header().Get("X-Frame-Options") != "DENY" {
+			t.Errorf("X-Frame-Options = %q, want DENY", rec.Header().Get("X-Frame-Options"))
+		}
+		if rec.Header().Get("X-Content-Type-Options") != "nosniff" {
+			t.Errorf("X-Content-Type-Options = %q, want nosniff", rec.Header().Get("X-Content-Type-Options"))
+		}
+	})
 }

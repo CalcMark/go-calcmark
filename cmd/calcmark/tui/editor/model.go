@@ -438,15 +438,29 @@ func (m *Model) SetFormatter(f display.Formatter) {
 	m.formatter = f
 }
 
-// SetDebugKeys enables logging of raw key events to /tmp/cm-keys.log.
+// SetDebugKeys enables or disables logging of raw key events to /tmp/cm-keys.log.
 func (m *Model) SetDebugKeys(enabled bool) {
 	m.debugKeys = enabled
-	if enabled && m.debugKeyFile == nil {
-		f, err := os.Create("/tmp/cm-keys.log")
-		if err == nil {
-			m.debugKeyFile = f
+	if enabled {
+		if m.debugKeyFile == nil {
+			f, err := os.Create("/tmp/cm-keys.log")
+			if err == nil {
+				m.debugKeyFile = f
+			}
 		}
+		return
 	}
+	_ = m.Close()
+}
+
+// Close releases file handles held by the editor model (such as the debug key log).
+func (m *Model) Close() error {
+	if m.debugKeyFile == nil {
+		return nil
+	}
+	err := m.debugKeyFile.Close()
+	m.debugKeyFile = nil
+	return err
 }
 
 // displayFormat formats a value using the model's locale-aware formatter.
