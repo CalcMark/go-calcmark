@@ -2,9 +2,11 @@ package calcmark
 
 import (
 	"encoding/json"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 	"testing"
@@ -27,7 +29,11 @@ The flat costs {{< calcmark "rent" >}} a month.
 
 ` + "```python\nprint(1)\n```" + `
 
-` + "```cm\nyear = rent * 12\nbad = nope + 1\n```\n"
+` + "```cm\nyear = rent * 12\n\nbad = nope + 1\n```\n"
+
+// hugoModuleExpected is the module's HTML for modulePost's fences. Sites
+// style and script against it, so a change here is a change for them.
+const hugoModuleExpected = "testdata/hugo/module.expected.html"
 
 func TestHugoModule_ShowsResultsBesideFences(t *testing.T) {
 	hugo, err := exec.LookPath("hugo")
@@ -73,6 +79,9 @@ func TestHugoModule_ShowsResultsBesideFences(t *testing.T) {
 			t.Errorf("built page is missing %q", want)
 		}
 	}
+	if got, want := moduleFences(page), readFile(t, hugoModuleExpected); got != want {
+		t.Errorf("fence HTML differs from %s:\n%s", hugoModuleExpected, got)
+	}
 	if n := strings.Count(page, "<style>"); n != 1 {
 		t.Errorf("want the module's style once, got %d", n)
 	}
@@ -87,6 +96,83 @@ func TestHugoModule_ShowsResultsBesideFences(t *testing.T) {
 	stale := readFile(t, filepath.Join(site, "public", "posts", "stale", "index.html"))
 	if strings.Contains(stale, "1,500") || !strings.Contains(stale, "calcmark-no-results") {
 		t.Errorf("stale data must not show; got:\n%s", stale)
+	}
+}
+
+// moduleFences returns the page's fences as built, each ending in a newline.
+func moduleFences(page string) string {
+	var out strings.Builder
+	for _, rest := range strings.Split(page, `<div class="calcmark-fence">`)[1:] {
+		body, _, _ := strings.Cut(rest, "\n</div>\n</div>")
+		out.WriteString(`<div class="calcmark-fence">` + body + "\n</div>\n</div>\n")
+	}
+	return out.String()
+}
+
+const (
+	hugoModuleLayouts = "integrations/hugo-calcmark/layouts"
+	hugoModuleDocs    = "site/content/docs/hugo.md"
+)
+
+// moduleTemplates returns the source of every template in the module.
+func moduleTemplates(t *testing.T) string {
+	t.Helper()
+	var all strings.Builder
+	err := filepath.WalkDir(hugoModuleLayouts, func(path string, d fs.DirEntry, err error) error {
+		if err == nil && !d.IsDir() {
+			all.WriteString(readFile(t, path))
+		}
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return all.String()
+}
+
+// A site's stylesheet can only hook into what the docs name, so every class
+// and CSS variable the module uses is in the docs' reference tables.
+func TestHugoModule_EveryStyleHookIsDocumented(t *testing.T) {
+	docs := readFile(t, hugoModuleDocs)
+	templates := moduleTemplates(t)
+	hooks := map[string]bool{}
+	for _, attr := range regexp.MustCompile(`class="([^"]*)"`).FindAllStringSubmatch(templates, -1) {
+		for _, class := range regexp.MustCompile(`calcmark-[a-z-]+`).FindAllString(attr[1], -1) {
+			hooks[class] = true
+		}
+	}
+	for _, name := range regexp.MustCompile(`--calcmark-[a-z-]+`).FindAllString(templates, -1) {
+		hooks[name] = true
+	}
+	if !hooks["calcmark-value"] || !hooks["--calcmark-result-color"] {
+		t.Fatalf("expected classes and variables in the templates, found %v", hooks)
+	}
+	for hook := range hooks {
+		if !strings.Contains(docs, "| `"+hook+"` |") {
+			t.Errorf("%s has no table row for %s", hugoModuleDocs, hook)
+		}
+	}
+}
+
+// A theme's own rules for tables (borders, stripes, margins) must not reach
+// the results, and any class rule in a site's stylesheet must beat the
+// module's look. The look therefore has no specificity: every selector is
+// inside :where(), except the one that clears a theme's inline-code style.
+func TestHugoModule_StyleKeepsThemesOutAndLetsSitesIn(t *testing.T) {
+	if regexp.MustCompile(`<(table|tr|td|th)\b`).MatchString(moduleTemplates(t)) {
+		t.Error("the module renders a table, so a theme's table borders show around results")
+	}
+	const codeReset = ".calcmark-fence .calcmark-source code"
+	css := readFile(t, hugoModuleLayouts+"/_partials/calcmark/style.html")
+	css = regexp.MustCompile(`(?s)/\*.*?\*/|\{\{.*?\}\}|</?style>`).ReplaceAllString(css, "")
+	for _, rule := range regexp.MustCompile(`([^{}]+)\{`).FindAllStringSubmatch(css, -1) {
+		selector := strings.TrimSpace(rule[1])
+		if strings.HasPrefix(selector, "@") || strings.HasPrefix(selector, codeReset) {
+			continue
+		}
+		if !strings.HasPrefix(selector, ":where(") {
+			t.Errorf("selector %q outranks a site's own class rules; wrap it in :where()", selector)
+		}
 	}
 }
 
