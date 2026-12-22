@@ -105,15 +105,26 @@ globals:
 ---
 ```
 
-Reference globals in expressions with the `@globals.` prefix:
+Reference a global in an expression by putting `@` before its name:
 
-```text
-net_price = @globals.base_price * (1 - @globals.tax_rate)
-project_end = @globals.base_date + @globals.sprint_length * 6
-monthly_transfer = @globals.bandwidth over 30 days
+```calcmark
+---
+calcmark:
+  globals:
+    base_date: Jan 15 2025
+    tax_rate: 0.32
+    base_price: $100
+    sprint_length: 2 weeks
+    bandwidth: 100 MB/s
+---
+net_price = @base_price * (1 - @tax_rate)
+project_end = @base_date + @sprint_length * 6
+monthly_transfer = @bandwidth over 30 days
 ```
 
-The prefix is required. A bare `tax_rate` is an ordinary variable name, so it is undefined unless the document assigns it. In the CalcMark web editor, the Globals section of the frontmatter panel shows the `@globals.` form, and hovering a global's name shows how to reference it.
+`@tax_rate` is short for `@globals.tax_rate`. The two always give the same result, so use whichever reads better.
+
+The `@` is required. A bare `tax_rate` is an ordinary variable name, so it is undefined unless the document assigns it. In the CalcMark web editor, the Globals section of the frontmatter panel shows the `@globals.` form, and hovering a global's name shows how to reference it.
 
 Globals support all CalcMark literal types:
 
@@ -129,14 +140,18 @@ Globals must be single values. Expressions like `1 + 1` are not allowed. A value
 
 ### @Directive References {#directive-references}
 
-Use `@scale` and `@globals.name` to reference frontmatter values in expressions:
+Use `@scale` and `@name` to reference frontmatter values in expressions:
 
 ```text
 per_unit = total_cost / @scale
-tax = income * @globals.tax_rate
+tax = income * @tax_rate
 ```
 
-`@scale` resolves to the numeric scale factor from frontmatter. `@globals.name` resolves to the typed value of a named global. These are the only supported directives -- `@exchange`, `@convert_to`, and other names produce errors.
+`@scale` resolves to the numeric scale factor from frontmatter. `@name`, or `@globals.name` in full, resolves to the typed value of a named global. A name that is not a global is an error inside a calculation, and the message suggests the closest one.
+
+`@scale` is always the scale factor. If you name a global `scale`, reference it as `@globals.scale`.
+
+Lines that start with a mention, such as `@sam thanks for the help`, stay text, because `sam` is not a global. If it is one, put the mention in backticks to keep a line that is only `@sam` as text.
 
 `@globals` without a field name (e.g., bare `@globals`) is a parser error. Use `@globals.name` to reference a specific global.
 

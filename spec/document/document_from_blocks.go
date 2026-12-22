@@ -31,6 +31,7 @@ func NewDocumentFromBlocks(fm *Frontmatter, blocks []Block) *Document {
 		blockIndex:  make(map[string]*BlockNode),
 		varToBlocks: make(map[string][]string),
 		frontmatter: fm,
+		fencesOnly:  true, // the caller, not the detector, chose what calculates
 	}
 	for _, block := range blocks {
 		node := &BlockNode{

@@ -147,7 +147,7 @@ func (e *Evaluator) Evaluate(doc *document.Document) error {
 			}
 		case *document.TextBlock:
 			// Check TextBlocks for lines that look like failed calculations
-			e.checkTextBlockForLikelyCalculations(node.ID, block, blockLineOffset(doc, node.ID))
+			e.checkTextBlockForLikelyCalculations(doc, node.ID, block, blockLineOffset(doc, node.ID))
 			// Register named tables so calc blocks below can read them (#118).
 			extractNamedTables(node.ID, block, e.env, seenTables, blockLineOffset(doc, node.ID))
 			if hasErrorDiagnostic(block.Diagnostics()) {
@@ -187,8 +187,9 @@ func (e *Evaluator) GetEnvironment() *interpreter.Environment {
 //
 // lineOff is the block's document-absolute line offset, so each warning
 // carries the document line it is about (DocLine) for the LSP.
-func (e *Evaluator) checkTextBlockForLikelyCalculations(blockID string, block *document.TextBlock, lineOff int) {
+func (e *Evaluator) checkTextBlockForLikelyCalculations(doc *document.Document, blockID string, block *document.TextBlock, lineOff int) {
 	block.ClearDiagnostics()
+	e.addShorthandHints(doc, blockID, block, lineOff)
 	for i, line := range block.Source() {
 		if target, ok := hyphenatedAssignment(line); ok {
 			e.addHyphenatedNameWarning(blockID, block, line, i+1, lineOff, target)
@@ -352,7 +353,7 @@ func (e *Evaluator) EvaluateBlock(doc *document.Document, blockID string) error 
 	for _, node := range doc.GetBlocks() {
 		if tb, ok := node.Block.(*document.TextBlock); ok {
 			// Named tables register in pass 1 so both passes see them (#118).
-			e.checkTextBlockForLikelyCalculations(node.ID, tb, blockLineOffset(doc, node.ID))
+			e.checkTextBlockForLikelyCalculations(doc, node.ID, tb, blockLineOffset(doc, node.ID))
 			extractNamedTables(node.ID, tb, e.env, seenTables, blockLineOffset(doc, node.ID))
 			if hasErrorDiagnostic(tb.Diagnostics()) {
 				hasErrors = true
@@ -523,7 +524,7 @@ func (e *Evaluator) EvaluateAffectedBlocks(doc *document.Document, blockIDs []st
 			// it so dependent calc blocks (evaluated after it in dependency
 			// order) read fresh data (#118). No duplicate check: this is the
 			// block's own table being refreshed.
-			e.checkTextBlockForLikelyCalculations(blockID, b, blockLineOffset(doc, blockID))
+			e.checkTextBlockForLikelyCalculations(doc, blockID, b, blockLineOffset(doc, blockID))
 			extractNamedTables(blockID, b, e.env, nil, blockLineOffset(doc, blockID))
 			if hasErrorDiagnostic(b.Diagnostics()) {
 				hasErrors = true
@@ -641,6 +642,7 @@ func (e *Evaluator) evaluateCalcBlockSelective(blockID string, block *document.C
 		if stmt.Err != nil {
 			results = append(results, nil)
 			explainUnitOnName(block, stmt.Err.Line, evalEnv)
+			explainGlobalAssignment(block, stmt.Err.Line, doc)
 			continue
 		}
 		node := stmt.Node
@@ -1012,6 +1014,7 @@ func (e *Evaluator) evaluateCalcBlockWithDoc(blockID string, block *document.Cal
 		if stmt.Err != nil {
 			results = append(results, nil)
 			explainUnitOnName(block, stmt.Err.Line, e.env)
+			explainGlobalAssignment(block, stmt.Err.Line, doc)
 			continue
 		}
 		node := stmt.Node

@@ -431,11 +431,11 @@ func TestDirectiveSuggestions(t *testing.T) {
 		}
 	})
 
-	t.Run("bare @ returns scale and globals", func(t *testing.T) {
+	t.Run("bare @ returns scale, each global and @globals", func(t *testing.T) {
 		globals := map[string]string{"tax_rate": "0.32"}
 		suggestions := DirectiveSuggestions("@", "3", globals)
-		if len(suggestions) != 2 {
-			t.Errorf("expected 2 suggestions (@scale + @globals), got %d", len(suggestions))
+		if len(suggestions) != 3 {
+			t.Errorf("expected 3 suggestions (@scale, @tax_rate, @globals), got %d", len(suggestions))
 		}
 	})
 

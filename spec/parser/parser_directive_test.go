@@ -62,8 +62,9 @@ func TestDirectiveRef_NestedDots_Error(t *testing.T) {
 	}
 }
 
-func TestDirectiveRef_UnknownDirective_Parses(t *testing.T) {
-	// @exchange should parse — semantic checker will reject
+func TestDirectiveRef_AnyOtherNameIsAGlobal(t *testing.T) {
+	// @exchange is short for @globals.exchange; the semantic checker
+	// rejects it when no global has that name.
 	nodes, err := Parse("x = @exchange\n")
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
@@ -73,8 +74,8 @@ func TestDirectiveRef_UnknownDirective_Parses(t *testing.T) {
 	if !ok {
 		t.Fatalf("expected DirectiveRef, got %T", assign.Value)
 	}
-	if ref.Directive != "exchange" {
-		t.Errorf("expected directive 'exchange', got %q", ref.Directive)
+	if ref.Directive != "globals" || ref.Field != "exchange" {
+		t.Errorf("expected @globals.exchange, got @%s.%s", ref.Directive, ref.Field)
 	}
 }
 

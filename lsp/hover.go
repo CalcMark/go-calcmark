@@ -3,9 +3,11 @@ package lsp
 import (
 	_ "embed"
 	"fmt"
+	"regexp"
 	"strings"
 	"text/template"
 	"unicode"
+	"unicode/utf8"
 
 	specDoc "github.com/CalcMark/go-calcmark/v2/spec/document"
 	"github.com/CalcMark/go-calcmark/v2/spec/features"
@@ -59,6 +61,7 @@ type lspHover struct {
 //
 //   - "variable" → Name, VariableType, Value
 //   - "function" → Name, Syntax, Description, Params, Example, NLExample
+//   - "global"   → Name, Value
 //   - "unit"     → Name, Symbol, Description, Category, Aliases
 //
 // Name is always set and should be used uniformly across kinds. Clients use
@@ -127,6 +130,11 @@ func (s *Server) hoverHandle(params *protocol.HoverParams) (any, error) {
 	line := int(params.Position.Line)
 	col := int(params.Position.Character)
 	lineText := getLineText(source, line)
+
+	// A frontmatter global, in its short or long form
+	if h := globalHover(snap, lineText, col); h != nil {
+		return h, nil
+	}
 
 	// Extract the word under the cursor
 	word := extractWordAt(lineText, col)
@@ -415,6 +423,39 @@ func (s *Server) textDocumentDocumentSymbol(_ *glsp.Context, params *protocol.Do
 	}
 
 	return symbols, nil
+}
+
+// globalReference matches @tax_rate and @globals.tax_rate; the name is the
+// second group. The first group is the character before "@", which must not
+// be part of a word: sam@example is an address.
+var globalReference = regexp.MustCompile(`(^|[^\p{L}\p{N}_])@(?:globals\.)?([\p{L}_][\p{L}\p{N}_]*)`)
+
+// globalHover is the hover for the reference to a frontmatter global that
+// covers rune column col of line, or nil when there is none.
+func globalHover(snap *DocumentSnapshot, line string, col int) *lspHover {
+	if snap.Document == nil {
+		return nil
+	}
+	fm := snap.Document.GetFrontmatter()
+	for _, m := range globalReference.FindAllStringSubmatchIndex(line, -1) {
+		start, end := utf8.RuneCountInString(line[:m[3]]), utf8.RuneCountInString(line[:m[1]])
+		if col < start || col > end {
+			continue
+		}
+		name, ref := line[m[4]:m[5]], line[m[3]:m[1]]
+		if ref == "@scale" || !fm.HasGlobal(name) {
+			return nil
+		}
+		value := fm.Globals[name]
+		return &lspHover{
+			Contents: protocol.MarkupContent{
+				Kind:  protocol.MarkupKindMarkdown,
+				Value: fmt.Sprintf("**%s** = `%s`\n\nSet under `globals:` in frontmatter.", ref, value),
+			},
+			Data: hoverData{Kind: "global", Name: name, Value: value},
+		}
+	}
+	return nil
 }
 
 // extractWordAt extracts the word at the given column position in a line.

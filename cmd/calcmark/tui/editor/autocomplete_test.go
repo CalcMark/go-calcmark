@@ -960,10 +960,10 @@ func TestGetCurrentWordPrefix_DirectiveEdgeCases(t *testing.T) {
 func TestDirectiveSuggestionSource_BareAtPrefix(t *testing.T) {
 	globals := map[string]string{"tax_rate": "0.32"}
 
-	// "@" should match both @scale and @globals
+	// "@" should match @scale, each global and @globals
 	suggestions := features.DirectiveSuggestions("@", "3", globals)
-	if len(suggestions) != 2 {
-		t.Errorf("DirectiveSuggestions(\"@\") returned %d suggestions, want 2 (@scale + @globals)", len(suggestions))
+	if len(suggestions) != 3 {
+		t.Errorf("DirectiveSuggestions(\"@\") returned %d suggestions, want 3 (@scale, @tax_rate, @globals)", len(suggestions))
 		for _, s := range suggestions {
 			t.Logf("  suggestion: %s", s.InsertText)
 		}

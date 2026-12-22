@@ -108,13 +108,13 @@ func TestShorthandResults(t *testing.T) {
 	tests := []struct{ short, long string }{
 		{"100 * @tax_rate", "100 * @globals.tax_rate"},
 		{"@dist in m", "@globals.dist in m"},
-		{"@dist / 2 hours", "@globals.dist / 2 hours"},
+		{"@dist * 3", "@globals.dist * 3"},
 		{"@price + @tax_rate", "@globals.price + @globals.tax_rate"},
 		{"@start + 2 weeks", "@globals.start + 2 weeks"},
 		{"-@price", "-@globals.price"},
 		{"~@price", "~@globals.price"},
 		{"sum(@price, $2)", "sum(@globals.price, $2)"},
-		{"@tax_rate of @price", "@globals.tax_rate of @globals.price"},
+		{"2 * @dist in m", "2 * @globals.dist in m"},
 		{"@scale", "2"},
 		{"@globals.scale", "5"},
 	}
@@ -127,6 +127,24 @@ func TestShorthandResults(t *testing.T) {
 			res := doc.GetBlocks()[0].Block.(*document.CalcBlock).Results()
 			if res[0] == nil || res[0].String() != res[1].String() {
 				t.Errorf("%s = %v, but %s = %v", tt.short, res[0], tt.long, res[1])
+			}
+		})
+	}
+}
+
+// Text that was never meant to calculate gets no hint: code samples, and
+// everything outside a cm fence in an embedded document.
+func TestNoShorthandHintWhereNothingCalculates(t *testing.T) {
+	const globals = "  globals:\n    tax_rate: 8%"
+	tests := []struct{ name, settings, body string }{
+		{"code fence", globals, "```css\n@tax_rat * 100\n@tax_rate is due\n```"},
+		{"indented code", globals, "Like this:\n\n    @tax_rat * 100"},
+		{"embedded document", "  mode: embedded\n" + globals, "@tax_rat * 100\n@tax_rate is due"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if d := allDiagnostics(evaluated(t, globalsDoc(tt.settings, tt.body))); len(d) != 0 {
+				t.Errorf("got %+v, want nothing", d)
 			}
 		})
 	}

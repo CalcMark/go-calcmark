@@ -621,8 +621,38 @@ func memberObjectName(n Node) string {
 
 type DirectiveRef struct {
 	Directive string // "scale" or "globals" (or any identifier — semantic checker validates)
-	Field     string // "" for @scale, "tax_rate" for @globals.tax_rate
+	Field     string // "" for @scale, "tax_rate" for @globals.tax_rate and @tax_rate
+	Short     bool   // written @tax_rate rather than @globals.tax_rate; the meaning is the same
 	Range     *Range
+}
+
+// Written is the reference as it was typed: "@tax_rate",
+// "@globals.tax_rate" or "@scale". Messages quote it.
+func (d *DirectiveRef) Written() string {
+	switch {
+	case d.Short:
+		return "@" + d.Field
+	case d.Field != "":
+		return "@" + d.Directive + "." + d.Field
+	default:
+		return "@" + d.Directive
+	}
+}
+
+// ShortGlobalRef is the shortest reference that means the global name:
+// "@tax_rate", or the long form for a global whose short form is taken
+// (a global named "scale" or "globals").
+func ShortGlobalRef(name string) string {
+	if IsReservedDirective(name) {
+		return "@globals." + name
+	}
+	return "@" + name
+}
+
+// IsReservedDirective reports whether @name means something other than the
+// global called name.
+func IsReservedDirective(name string) bool {
+	return name == "scale" || name == "globals"
 }
 
 func (d *DirectiveRef) String() string {

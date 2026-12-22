@@ -35,10 +35,12 @@ func (s *Server) textDocumentCodeAction(_ *glsp.Context, params *protocol.CodeAc
 // quickFixCodes are the diagnostics whose message ends in a "did you mean"
 // suggestion that can replace the diagnostic's range verbatim.
 var quickFixCodes = map[string]bool{
-	semantic.DiagUndefinedVariable: true,
-	implDoc.DiagHyphenatedName:     true,
-	implDoc.DiagUnitOnName:         true,
-	implDoc.DiagLabelValue:         true,
+	semantic.DiagUndefinedVariable:  true,
+	semantic.DiagUndefinedGlobal:    true,
+	semantic.DiagMissingFrontmatter: true,
+	implDoc.DiagHyphenatedName:      true,
+	implDoc.DiagUnitOnName:          true,
+	implDoc.DiagLabelValue:          true,
 }
 
 // quickFixes returns one "Replace with" action per suggestion in diag's
