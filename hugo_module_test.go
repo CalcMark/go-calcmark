@@ -35,7 +35,10 @@ The flat costs {{< calcmark "rent" >}} a month.
 // style and script against it, so a change here is a change for them.
 const hugoModuleExpected = "testdata/hugo/module.expected.html"
 
-func TestHugoModule_ShowsResultsBesideFences(t *testing.T) {
+// buildModuleSite builds a site that uses the module, with files added to it,
+// and returns its directory. It skips the test when hugo is not installed.
+func buildModuleSite(t *testing.T, files map[string]string) string {
+	t.Helper()
 	hugo, err := exec.LookPath("hugo")
 	if err != nil {
 		if os.Getenv("CALCMARK_REQUIRE_HUGO") == "1" {
@@ -62,10 +65,18 @@ func TestHugoModule_ShowsResultsBesideFences(t *testing.T) {
 		"posts/stale.md": "```cm\nrent = $1500\n```\n",
 	}))
 
+	for path, content := range files {
+		writeFile(t, filepath.Join(site, filepath.FromSlash(path)), content)
+	}
 	cmd := exec.Command(hugo, "build", "--source", site)
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("hugo build: %v\n%s", err, out)
 	}
+	return site
+}
+
+func TestHugoModule_ShowsResultsBesideFences(t *testing.T) {
+	site := buildModuleSite(t, nil)
 	page := readFile(t, filepath.Join(site, "public", "posts", "rent", "index.html"))
 	for _, want := range []string{
 		"The flat costs <span class=\"calcmark-inline\">$1,000.00</span> a month",
@@ -82,20 +93,38 @@ func TestHugoModule_ShowsResultsBesideFences(t *testing.T) {
 	if got, want := moduleFences(page), readFile(t, hugoModuleExpected); got != want {
 		t.Errorf("fence HTML differs from %s:\n%s", hugoModuleExpected, got)
 	}
-	if n := strings.Count(page, "<style>"); n != 1 {
-		t.Errorf("want the module's style once, got %d", n)
+	// The stylesheet is a Hugo asset, linked once per page.
+	links := regexp.MustCompile(`<link rel="stylesheet" href="([^"]*/calcmark\.[^"]*\.css)"`).FindAllStringSubmatch(page, -1)
+	if len(links) != 1 {
+		t.Fatalf("want one link to the module's stylesheet, got %v", links)
 	}
+	css := readFile(t, filepath.Join(site, "public", filepath.FromSlash(links[0][1])))
 	// On a narrow column (a phone), each result moves under its line
 	// instead of off the right edge, where a reader would have to scroll
 	// sideways to find it.
 	for _, want := range []string{"container-type: inline-size", "@container"} {
-		if !strings.Contains(page, want) {
+		if !strings.Contains(css, want) {
 			t.Errorf("module style is missing %q, so results run off narrow screens", want)
 		}
 	}
 	stale := readFile(t, filepath.Join(site, "public", "posts", "stale", "index.html"))
 	if strings.Contains(stale, "1,500") || !strings.Contains(stale, "calcmark-no-results") {
 		t.Errorf("stale data must not show; got:\n%s", stale)
+	}
+}
+
+// Hugo looks for an asset in the site before its modules, so a site replaces
+// the module's stylesheet with its own file at the same path.
+func TestHugoModule_SiteStylesheetReplacesTheModules(t *testing.T) {
+	site := buildModuleSite(t, map[string]string{
+		"assets/css/calcmark.css": ".calcmark-value{color:teal}",
+	})
+	files, err := filepath.Glob(filepath.Join(site, "public", "css", "calcmark.*.css"))
+	if err != nil || len(files) != 1 {
+		t.Fatalf("want one published stylesheet, got %v (%v)", files, err)
+	}
+	if got := readFile(t, files[0]); strings.TrimSpace(got) != ".calcmark-value{color:teal}" {
+		t.Errorf("the site's stylesheet was not used; got:\n%s", got)
 	}
 }
 
@@ -111,6 +140,7 @@ func moduleFences(page string) string {
 
 const (
 	hugoModuleLayouts = "integrations/hugo-calcmark/layouts"
+	hugoModuleCSS     = "integrations/hugo-calcmark/assets/css/calcmark.css"
 	hugoModuleDocs    = "site/content/docs/hugo.md"
 )
 
@@ -141,7 +171,7 @@ func TestHugoModule_EveryStyleHookIsDocumented(t *testing.T) {
 			hooks[class] = true
 		}
 	}
-	for _, name := range regexp.MustCompile(`--calcmark-[a-z-]+`).FindAllString(templates, -1) {
+	for _, name := range regexp.MustCompile(`--calcmark-[a-z-]+`).FindAllString(readFile(t, hugoModuleCSS), -1) {
 		hooks[name] = true
 	}
 	if !hooks["calcmark-value"] || !hooks["--calcmark-result-color"] {
@@ -163,8 +193,7 @@ func TestHugoModule_StyleKeepsThemesOutAndLetsSitesIn(t *testing.T) {
 		t.Error("the module renders a table, so a theme's table borders show around results")
 	}
 	const codeReset = ".calcmark-fence .calcmark-source code"
-	css := readFile(t, hugoModuleLayouts+"/_partials/calcmark/style.html")
-	css = regexp.MustCompile(`(?s)/\*.*?\*/|\{\{.*?\}\}|</?style>`).ReplaceAllString(css, "")
+	css := regexp.MustCompile(`(?s)/\*.*?\*/`).ReplaceAllString(readFile(t, hugoModuleCSS), "")
 	for _, rule := range regexp.MustCompile(`([^{}]+)\{`).FindAllStringSubmatch(css, -1) {
 		selector := strings.TrimSpace(rule[1])
 		if strings.HasPrefix(selector, "@") || strings.HasPrefix(selector, codeReset) {
