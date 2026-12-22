@@ -867,25 +867,25 @@ type FiscalYearConfig struct {
 	Day   int // 1-31 (defaults to 1 if not specified)
 }
 
+var fiscalMonthNames = map[string]int{
+	"january": 1, "jan": 1, "february": 2, "feb": 2,
+	"march": 3, "mar": 3, "april": 4, "apr": 4,
+	"may": 5, "june": 6, "jun": 6, "july": 7, "jul": 7,
+	"august": 8, "aug": 8, "september": 9, "sep": 9, "sept": 9,
+	"october": 10, "oct": 10, "november": 11, "nov": 11,
+	"december": 12, "dec": 12,
+}
+
 // parseFiscalYearStarts parses the fiscal_year_starts value.
 // Accepts: "july", "jul", "July 15", "october 1", etc.
 // When only a month is given, day defaults to 1.
 func parseFiscalYearStarts(value string) (*FiscalYearConfig, error) {
-	monthNames := map[string]int{
-		"january": 1, "jan": 1, "february": 2, "feb": 2,
-		"march": 3, "mar": 3, "april": 4, "apr": 4,
-		"may": 5, "june": 6, "jun": 6, "july": 7, "jul": 7,
-		"august": 8, "aug": 8, "september": 9, "sep": 9, "sept": 9,
-		"october": 10, "oct": 10, "november": 11, "nov": 11,
-		"december": 12, "dec": 12,
-	}
-
 	parts := strings.Fields(strings.TrimSpace(value))
 	if len(parts) == 0 {
 		return nil, fmt.Errorf("fiscal_year_starts: empty value")
 	}
 
-	month, ok := monthNames[strings.ToLower(parts[0])]
+	month, ok := fiscalMonthNames[strings.ToLower(parts[0])]
 	if !ok {
 		return nil, fmt.Errorf("fiscal_year_starts: invalid month name %q", parts[0])
 	}
