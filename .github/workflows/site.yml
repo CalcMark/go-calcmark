@@ -3,6 +3,13 @@ name: Deploy Site
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - '.github/**'
+      - 'editors/**'
+      - 'cmd/calcmark/tui/**'
+      - 'cmd/docsgate/**'
+      - 'cmd/specgate/**'
+      - 'AGENTS.md'
 
 concurrency:
   group: "pages"
