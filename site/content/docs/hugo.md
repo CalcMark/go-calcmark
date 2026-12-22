@@ -67,7 +67,7 @@ CalcMark settings such as `globals`, `exchange` and `scale` go under the page's 
 
 ### Change the look {#style}
 
-By default each line is joined to its result by dotted leaders, with the results lined up on the right. Colors are mixed from your page's own text color, so they fit light and dark themes. On a narrow column, such as a phone, a result that doesn't fit beside its line goes under it.
+By default each line is joined to its result by dotted leaders, with the results lined up on the right. Colors are mixed from your page's own text color, so they fit light and dark themes, and the lines use your site's own code font. On a narrow column, such as a phone, a result that doesn't fit beside its line goes under it.
 
 **CSS variables** are the quickest way to change it. Set them in your site's stylesheet, on `:root` or any element around the fence:
 
@@ -82,7 +82,6 @@ By default each line is joined to its result by dotted leaders, with the results
 | --- | --- | --- |
 | `--calcmark-width` | Narrowest a block of lines gets; a longer line widens it, up to the column | `32rem` |
 | `--calcmark-source-color` | Color of the lines you wrote | the page's text color |
-| `--calcmark-source-font` | Font of the lines you wrote | the system's monospace font |
 | `--calcmark-result-color` | Color of results | the page's text color mixed with green |
 | `--calcmark-error-color` | Color of errors | the page's text color mixed with red |
 | `--calcmark-leader-color` | Color of the dotted leaders | the page's text color, faint |
