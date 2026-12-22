@@ -205,6 +205,37 @@ func TestHugoModule_StyleKeepsThemesOutAndLetsSitesIn(t *testing.T) {
 	}
 }
 
+// cssRule returns the declarations of the first rule with this selector.
+func cssRule(t *testing.T, css, selector string) string {
+	t.Helper()
+	_, rest, found := strings.Cut(css, selector+" {")
+	if !found {
+		t.Fatalf("%s has no rule for %q", hugoModuleCSS, selector)
+	}
+	body, _, _ := strings.Cut(rest, "}")
+	return body
+}
+
+// A result that doesn't fit beside its line moves under it whole. The row
+// wraps by the result's content width, which counts a leader's min-width but
+// not its flex-basis; without one, "37.5 gal" breaks into two lines instead.
+func TestHugoModule_LeaderCountsTowardWrapping(t *testing.T) {
+	leader := cssRule(t, readFile(t, hugoModuleCSS), ":where(.calcmark-result)::before")
+	if !strings.Contains(leader, "min-width:") {
+		t.Errorf("the leader has no min-width, so a value can break mid-way on a phone:%s", leader)
+	}
+}
+
+// Lines use the site's own code font, like the other code on the page.
+func TestHugoModule_KeepsTheSitesCodeFont(t *testing.T) {
+	css := readFile(t, hugoModuleCSS)
+	for _, selector := range []string{".calcmark-fence .calcmark-source code", ":where(.calcmark-source)"} {
+		if rule := cssRule(t, css, selector); regexp.MustCompile(`\bfont(-family)?:`).MatchString(rule) {
+			t.Errorf("%s sets the font, so the site's code font is lost:%s", selector, rule)
+		}
+	}
+}
+
 // hugoData builds the data file `cm fences --hugo` writes.
 func hugoData(t *testing.T, pages map[string]string) string {
 	t.Helper()
