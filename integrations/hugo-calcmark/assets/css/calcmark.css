@@ -17,13 +17,13 @@
 :where(.calcmark-source) {
   min-width: 0;
   color: var(--calcmark-source-color, inherit);
-  font-family: var(--calcmark-source-font, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
   font-size: 0.875em;
 }
-/* A theme's inline-code style (tint, border, quotes) is for code in prose. */
+/* A theme's inline-code style (tint, border, quotes) is for code in prose.
+   Its code font stays. */
 .calcmark-fence .calcmark-source code {
   margin: 0; padding: 0; border: 0; background: none; box-shadow: none;
-  color: inherit; font: inherit;
+  color: inherit; font-size: inherit; font-weight: inherit; line-height: inherit;
   white-space: pre-wrap; overflow-wrap: anywhere;
 }
 .calcmark-fence .calcmark-source code::before,
@@ -32,7 +32,8 @@
 :where(.calcmark-result) { display: flex; flex: 1 1 auto; align-items: baseline; justify-content: flex-end; }
 :where(.calcmark-result)::before {
   content: "";
-  flex: 1 1 1.5em;
+  flex: 1 1 0;
+  min-width: 1.5em; /* counts toward the row's width, so a value wraps whole */
   margin: 0 0.6em;
   border-bottom: 1px dotted var(--calcmark-leader-color, color-mix(in srgb, currentColor 40%, transparent));
 }
