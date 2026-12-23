@@ -572,6 +572,7 @@ func TestCompoundNegativePeriodsRejected(t *testing.T) {
 		"compound(1000, 5%, 0)":     "1000",
 		"compound(1000, 5%, 10)":    "1628.89",
 		"compound(1000, 5%, 360)":   "42476396408.68",
+		"compound($1000, 5%, 2.5)":  "$1129.73",
 		"depreciate(1000, 10%, -1)": "1111.11",
 		"grow(100, 5, -2)":          "90",
 	}
