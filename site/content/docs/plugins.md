@@ -136,13 +136,14 @@ Download the zip again, replace the `calcmark` folder in `<your vault>/.obsidian
 
 ## Hugo {#hugo}
 
-The `hugo-calcmark` module shows results beside the cm fences of a page on a [Hugo](https://gohugo.io) site. The `cm` tool works out the results before Hugo builds the site, so it must be installed wherever the site builds: on your computer to preview it, and in your deploy workflow. [Hugo Sites](/docs/hugo/) has the full setup. In a GitHub Actions workflow, install `cm` with Go:
+The `hugo-calcmark` module shows results beside the cm fences of a page on a [Hugo](https://gohugo.io) site. The `cm` tool works out the results before Hugo builds the site, so you install it and run one command before `hugo`, both on your computer and in CI:
 
 ```bash
-go install github.com/CalcMark/go-calcmark/v2/cmd/calcmark@latest
+cm fences --hugo content -o data/calcmark.json
+hugo server
 ```
 
-`go install` names the binary `calcmark`, so run `calcmark fences` instead of `cm fences` there.
+[Hugo Sites](/docs/hugo/) has each step: [your computer](/docs/hugo/#local), [editing with `hugo server`](/docs/hugo/#server) and [CI](/docs/hugo/#ci).
 
 ## VS Code, Zed and other editors {#code-editors}
 

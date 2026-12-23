@@ -10,28 +10,39 @@ There are two ways to show the results.
 
 ## The Hugo module {#module}
 
-The `hugo-calcmark` module renders each cm fence as its lines with their results beside them. The results come from a data file that `cm fences` writes before Hugo builds.
+The `hugo-calcmark` module shows each line of a cm fence with its result beside it. There are two parts to it:
 
-**1. Add the module.** In your site's `hugo.toml`:
+- **The module** is templates and a stylesheet. Hugo downloads it for you.
+- **The `cm` tool** does the calculating. You run it before `hugo`, and it writes the results to `data/calcmark.json`, which the module reads.
+
+They're separate because a Hugo module can't run a program of its own. So `cm` has to be installed, and run, everywhere the site is built: on your computer and in CI.
+
+### Set up your computer {#local}
+
+You need [Hugo](https://gohugo.io/installation/) 0.156 or later, and [Git and Go](https://gohugo.io/hugo-modules/use-modules/), which Hugo uses to download modules.
+
+**1. Install `cm`.** On a Mac or Linux with [Homebrew](https://brew.sh):
+
+```bash
+brew install calcmark/tap/calcmark
+```
+
+[Getting Started](/docs/getting-started/#installation) has downloads for Windows and other systems.
+
+**2. Add the module.** If your site has no `go.mod` file yet, make one. Any name works:
+
+```bash
+hugo mod init my-site
+```
+
+Then add this to `hugo.toml` (or `config.toml`):
 
 ```toml
-[module]
 [[module.imports]]
 path = "github.com/CalcMark/go-calcmark/integrations/hugo-calcmark"
 ```
 
-Your site must be a Hugo module itself (`hugo mod init <your-site>`). Hugo 0.156 or later is needed.
-
-**2. Write the results before each build:**
-
-```bash
-cm fences --hugo content -o data/calcmark.json
-hugo build
-```
-
-`cm fences` makes the `data` directory if the site doesn't have one yet. `data/calcmark.json` holds every page under `content/` that has a cm fence, keyed by the page's path and then by the fence's position on the page. Run the command again whenever a page changes. A fence whose text no longer matches the data shows as plain code, never with an old result.
-
-**3. Write the page.** For example `content/posts/rent.md`:
+**3. Write a page.** For example `content/posts/rent.md`:
 
 ````markdown
 ---
@@ -53,6 +64,13 @@ year = rent * @globals.months
 ```
 ````
 
+**4. Calculate, then start Hugo:**
+
+```bash
+cm fences --hugo content -o data/calcmark.json
+hugo server
+```
+
 The first fence shows `$1,000.00` and `$2,000.00`; the second sees `rent` from the first and shows `$12,000.00`. The `calcmark` shortcode puts a variable's value into prose. A line that fails shows its error in place of a result.
 
 Here is the same calculation as a document you can run with `cm`:
@@ -64,6 +82,48 @@ year = rent * 12
 ```
 
 CalcMark settings such as `globals`, `exchange` and `scale` go under the page's `calcmark:` frontmatter key, next to Hugo's own keys. See [Frontmatter](/docs/user-guide/frontmatter/).
+
+### Edit with `hugo server` running {#server}
+
+`hugo server` doesn't recalculate when you save a page. Leave it running and, in a second terminal, run the first command again:
+
+```bash
+cm fences --hugo content -o data/calcmark.json
+```
+
+Hugo notices the new file and rebuilds the page, with no restart.
+
+Until you do, a fence you edited shows as plain code with no results. Everything else on the page keeps its last results, including later fences that use a name you changed, values in prose, and every fence when you change only the `calcmark:` settings. So run the command after any change to a calculation, and always before you publish.
+
+### Set up CI {#ci}
+
+Add two steps to your workflow before the one that runs `hugo`. This is for GitHub Actions, and it works with [Hugo's own GitHub Pages workflow](https://gohugo.io/host-and-deploy/host-on-github-pages/):
+
+```yaml
+- name: Install CalcMark
+  env:
+    CALCMARK_VERSION: 2.12.0
+  run: |
+    curl -sSfL "https://github.com/CalcMark/go-calcmark/releases/download/v${CALCMARK_VERSION}/calcmark_${CALCMARK_VERSION}_linux_amd64.tar.gz" |
+      sudo tar -xz -C /usr/local/bin cm
+- name: Calculate CalcMark results
+  run: cm fences --hugo content -o data/calcmark.json
+```
+
+The [releases page](https://github.com/CalcMark/go-calcmark/releases) has the latest version number. Use the same version on your computer, so both give the same results.
+
+Commit `go.mod` and `go.sum`, which hold the module's version. Leave the results out of Git, since CI works them out fresh each time:
+
+```text
+# .gitignore
+/data/calcmark.json
+```
+
+If you'd rather install with Go, `go install github.com/CalcMark/go-calcmark/v2/cmd/calcmark@v2.12.0` works too. It names the program `calcmark`, so the command is `calcmark fences` instead of `cm fences`.
+
+### How it works {#how}
+
+`data/calcmark.json` holds every page under `content/` that has a cm fence, keyed by the page's path and then by the fence's position on the page. The module shows a fence's results only while the fence's own text matches the data.
 
 ### Change the look {#style}
 
