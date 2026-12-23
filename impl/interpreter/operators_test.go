@@ -1,6 +1,7 @@
 package interpreter
 
 import (
+	"fmt"
 	"math/big"
 	"strings"
 	"testing"
@@ -432,5 +433,57 @@ func TestExponentiationStaysSmall(t *testing.T) {
 				t.Errorf("result has %d characters", len(text))
 			}
 		})
+	}
+}
+
+// evalDecimal evaluates src and returns its value as a plain decimal.
+func evalDecimal(t *testing.T, src string) decimal.Decimal {
+	t.Helper()
+	got, err := evalText(t, src)
+	if err != nil {
+		t.Fatalf("%s: %v", src, err)
+	}
+	number, ok := got.(*types.Number)
+	if !ok {
+		t.Fatalf("%s: got %T, want a number", src, got)
+	}
+	return number.Value
+}
+
+// 1e6 and 1000000 are the same number, so their fractional powers are equal
+// to the last digit.
+func TestFractionalPowersOfScientificNumbers(t *testing.T) {
+	for zeros := 1; zeros <= 55; zeros++ {
+		for _, power := range []string{"0.5", "0.25", "1.5", "-0.5", "0.3333"} {
+			short := fmt.Sprintf("1e%d ^ %s", zeros, power)
+			long := "1" + strings.Repeat("0", zeros) + " ^ " + power
+			if got, want := evalDecimal(t, short), evalDecimal(t, long); !got.Equal(want) {
+				t.Errorf("%s = %.40s, want %.40s as for the number written out", short, got, want)
+			}
+		}
+	}
+
+	// The written-out form could be wrong too, so squaring each root has to
+	// give the number back.
+	for zeros := 1; zeros <= 55; zeros++ {
+		root := evalDecimal(t, fmt.Sprintf("1e%d ^ 0.5", zeros))
+		number := decimal.New(1, int32(zeros))
+		if off := root.Mul(root).Div(number).Sub(decOne).Abs(); off.GreaterThan(decimal.New(1, -6)) {
+			t.Errorf("(1e%d ^ 0.5) squared is off by a factor of %s", zeros, off)
+		}
+	}
+
+	same := map[string]string{
+		"4e2 ^ 0.5":              "400 ^ 0.5",
+		"1.5e6 ^ 0.5":            "1500000 ^ 0.5",
+		"6.02e23 ^ 0.5":          "602000000000000000000000 ^ 0.5",
+		"(1e3 * 1e3) ^ 0.5":      "1000000 ^ 0.5",
+		"x = 1e6\nx ^ 0.5":       "1000000 ^ 0.5",
+		"compound(1e6, 5%, 2.5)": "compound(1000000, 5%, 2.5)",
+	}
+	for short, long := range same {
+		if got, want := evalDecimal(t, short), evalDecimal(t, long); !got.Equal(want) {
+			t.Errorf("%q = %s, want %s", short, got, want)
+		}
 	}
 }

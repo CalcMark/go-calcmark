@@ -615,6 +615,12 @@ A number can be up to 100 characters long, not counting `_`. A longer one is an 
 2.5e-2
 ```
 
+A number means the same thing however it is written, so `1e6 ^ 0.5` and `1000000 ^ 0.5` are both `1,000`:
+
+```calcmark
+root = 1e6 ^ 0.5
+```
+
 #### Currency
 
 Currency literals use either a prefix symbol or a postfix ISO 4217 code.
