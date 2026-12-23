@@ -77,6 +77,12 @@ track every release going forward.
 
 ### Fixed
 
+- **Fractional powers of numbers like `1e6` are right.** `1e6 ^ 0.5` gave
+  992.3 and `1e10 ^ 0.5` gave 0. They now give 1,000 and 100,000, the same
+  as when the number is written out. Any fractional power of a number with a
+  positive exponent was affected, and so were values worked out from one
+  (#260).
+
 - **Code blocks in other languages get no CalcMark warnings.** A line such
   as `x = 5 thanks for this` in a ```` ```go ```` block was reported as a
   failed calculation, and made `--strict` fail (#254).

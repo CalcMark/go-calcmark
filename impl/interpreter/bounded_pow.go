@@ -63,6 +63,9 @@ func boundedPow(base, exp decimal.Decimal) (decimal.Decimal, error) {
 	}
 
 	whole, frac := exp.Abs().QuoRem(decOne, 0)
+	if !frac.IsZero() {
+		base = writtenOut(base)
+	}
 	if exactPowIsSmall(base, whole) && (frac.IsZero() || libraryLnIsFast(base, exp)) {
 		return base.Pow(exp), nil
 	}
@@ -83,6 +86,18 @@ func boundedPow(base, exp decimal.Decimal) (decimal.Decimal, error) {
 		result = result.Round(maxPowerDigits)
 	}
 	return result, nil
+}
+
+// writtenOut stores 1e6 as 1000000. They are equal, but decimal.Pow takes a
+// positive stored exponent off the precision of its logarithm, which made
+// 1e6 ^ 0.5 come out as 992.3. Larger numbers are left alone: powReal handles
+// them however they are stored.
+func writtenOut(d decimal.Decimal) decimal.Decimal {
+	if d.Exponent() <= 0 || log10Abs(d) > maxLibraryMagnitude {
+		return d
+	}
+	scale := decimal.NewFromInt(10).Pow(decimal.NewFromInt32(d.Exponent()))
+	return decimal.NewFromBigInt(d.Coefficient(), 0).Mul(scale)
 }
 
 // exactPowIsSmall reports whether base^whole can be held exactly.
