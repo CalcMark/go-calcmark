@@ -237,8 +237,8 @@ func (m Model) renderFilePickerOverlay() string {
 
 	// File picker view — split into lines, pad each with ANSI-aware padding.
 	// The filepicker View() output contains ANSI escape codes for directory
-	// coloring and cursor highlighting, so we use overlayPadLine which strips
-	// ANSI resets and applies background consistently.
+	// coloring and cursor highlighting, so we use overlayPadLine, which
+	// keeps the background through every reset.
 	pickerView := m.filePicker.View()
 
 	for pl := range strings.SplitSeq(pickerView, "\n") {

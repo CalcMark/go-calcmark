@@ -80,23 +80,11 @@ func (s *SideBySide) Render(left, right string) string {
 // padLine pads a line to exactly the target width with background styling.
 // Uses lipgloss.Width for correct unicode/ANSI handling.
 //
-// CRITICAL: Removes ANSI reset codes (\x1b[0m) from input before applying background.
-// Reset codes clear ALL attributes including backgrounds, causing terminal default to bleed through.
+// Each reset inside the line is followed by the background again, so styles end
+// where their span ends and the terminal's own color never shows through.
 func (s *SideBySide) padLine(line string, width int, bg color.Color) string {
-	// Strip ANSI reset codes to prevent them from clearing our background
-	line = stripResetCodes(line)
-
-	visualWidth := lipgloss.Width(line)
-	bgStyle := lipgloss.NewStyle().Background(bg)
-
-	if visualWidth >= width {
-		// Even if already full width, wrap with background to ensure no gaps
-		return bgStyle.Render(line)
-	}
-
-	padding := width - visualWidth
-	// CRITICAL: Wrap BOTH content and padding with background
-	return bgStyle.Render(line + strings.Repeat(" ", padding))
+	padding := max(width-lipgloss.Width(line), 0)
+	return maintainBackground(line+strings.Repeat(" ", padding), bg) + "\x1b[0m"
 }
 
 // stripResetCodes removes ANSI reset codes (\x1b[0m and \x1b[m) from a string.
