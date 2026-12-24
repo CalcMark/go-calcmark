@@ -44,7 +44,7 @@ let obsidian;
 let vault;
 
 before(async () => {
-	vault = makeVault({ 'Trip.md': TRIP, 'Scratch.md': EMPTY_FENCE, 'Errors.md': EMPTY_FENCE, 'Colors.md': COLORS, 'Times.md': EMPTY_FENCE + '\nplain\n' });
+	vault = makeVault({ 'Trip.md': TRIP, 'Scratch.md': EMPTY_FENCE, 'Errors.md': EMPTY_FENCE, 'Colors.md': COLORS, 'Tips.md': '```cm\nlunch = $12\nx = \n```\n', 'Times.md': EMPTY_FENCE + '\nplain\n' });
 	obsidian = await launch(vault);
 	screenshotFailures(obsidian.page);
 });
@@ -268,4 +268,36 @@ test('Settings changes a color, turns one off, keeps both, and resets', async ()
 	await eventually(async () => (await parts(popout, '.markdown-reading-view')).variable.color !== 'rgb(204, 51, 0)', 'the other window to follow');
 	await popout.close();
 	await settings.close();
+});
+
+// CodeMirror gives its tooltips a light box unless told otherwise, and in a
+// dark theme Obsidian's text on it is nearly white.
+test('Tooltips are readable in light and dark themes', async () => {
+	const { page } = obsidian;
+	const luminance = (rgb) => {
+		const [r, g, b] = rgb.match(/[\d.]+/g).map(Number).map((v) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4));
+		return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+	};
+	const shown = (selector) =>
+		page.evaluate((selector) => {
+			const el = document.querySelector(selector);
+			if (!el) return null;
+			const box = el.closest('.cm-tooltip');
+			return { text: getComputedStyle(el).color, box: getComputedStyle(box).backgroundColor };
+		}, selector);
+	for (const theme of ['obsidian', 'moonstone']) {
+		await page.evaluate((theme) => window.app.changeTheme(theme), theme);
+		await openNote(page, 'Tips.md', 'live');
+		await sleep(1000);
+		await caretAfter(page, 'x = ');
+		await page.keyboard.type('sqrt(', { delay: 40 });
+		const signature = await eventually(() => shown('.calcmark-signature'), `the signature in ${theme}`);
+		await page.locator('.calcmark-definition', { hasText: 'lunch' }).first().hover();
+		const hover = await eventually(() => shown('.calcmark-hover'), `the hover in ${theme}`);
+		for (const [what, { text, box }] of Object.entries({ signature, hover })) {
+			const [hi, lo] = [luminance(text), luminance(box)].sort((a, b) => b - a);
+			assert.ok((hi + 0.05) / (lo + 0.05) >= 4.5, `${what} in ${theme}: ${text} on ${box}`);
+		}
+		await page.mouse.move(0, 0);
+	}
 });
