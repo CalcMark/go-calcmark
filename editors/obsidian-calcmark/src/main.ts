@@ -1,12 +1,15 @@
 import { MarkdownRenderer, MarkdownView, Notice, Plugin, type Editor, type MarkdownFileInfo, type MarkdownPostProcessorContext, type TFile } from 'obsidian';
 import type { EditorView } from '@codemirror/view';
 import wasmGz from '../build/calcmark.wasm.gz';
+import { colorCss, DEFAULT_COLORS, readColors, type Colors } from './colors';
+import { editorColors } from './editor-colors';
 import { startEngine, type Engine } from './engine';
-import { fenceFor, NoteResults } from './fences';
+import { fenceFor, NoteResults, type NoteEvaluation } from './fences';
 import { renderFence } from './render';
 import { editorHelp, setDiagnostics } from './editor-help';
 import { LanguageClient, noteUri, type Diagnostic } from './language-client';
 import { SettingsModal } from './settings-modal';
+import { ColorSettingsTab } from './settings-tab';
 import { CalcSuggest } from './suggest';
 
 /** The info strings CalcMark calculates; any other fence stays code. */
@@ -40,7 +43,16 @@ export default class CalcMarkPlugin extends Plugin {
 	private client: LanguageClient | null = null;
 	private readonly withSettingsButton = new WeakSet<MarkdownView>();
 
+	/** Settings → CalcMark: the colors used in every note. */
+	colors: Colors = DEFAULT_COLORS;
+	private readonly colorStyle = document.createElement('style');
+
 	async onload(): Promise<void> {
+		document.head.appendChild(this.colorStyle);
+		this.register(() => this.colorStyle.remove());
+		await this.loadColors();
+		this.addSettingTab(new ColorSettingsTab(this.app, this));
+
 		// Editor help inside fences comes from the language server in the
 		// engine, which starts in the background.
 		void this.loadEngine().then((engine) => {
@@ -55,6 +67,7 @@ export default class CalcMarkPlugin extends Plugin {
 				(markdown, el, path) => void MarkdownRenderer.render(this.app, markdown, el, path, this)
 			)
 		);
+		this.registerEditorExtension(editorColors(async (note) => (await this.evaluate(note)).fences));
 		this.addCommand({
 			id: 'edit-settings',
 			name: 'Edit CalcMark settings for this note',
@@ -95,6 +108,25 @@ export default class CalcMarkPlugin extends Plugin {
 		this.register(() => this.pendingRedraws.forEach((timer) => clearTimeout(timer)));
 	}
 
+	/** Obsidian calls this when a sync service changes the saved settings. */
+	async onExternalSettingsChange(): Promise<void> {
+		await this.loadColors();
+	}
+
+	async setColors(colors: Colors): Promise<void> {
+		this.applyColors(colors);
+		await this.saveData({ colors });
+	}
+
+	private async loadColors(): Promise<void> {
+		this.applyColors(readColors(await this.loadData()));
+	}
+
+	private applyColors(colors: Colors): void {
+		this.colors = colors;
+		this.colorStyle.textContent = colorCss(colors);
+	}
+
 	private loadEngine(): Promise<Engine> {
 		this.engine ??= gunzip(wasmGz).then(startEngine);
 		return this.engine;
@@ -113,11 +145,15 @@ export default class CalcMarkPlugin extends Plugin {
 		await this.draw(fence, section.text);
 	}
 
+	private async evaluate(note: string): Promise<NoteEvaluation> {
+		const engine = await this.loadEngine();
+		this.results ??= new NoteResults((text) => engine.fenceResults(text, { locale: navigator.language }));
+		return this.results.get(note);
+	}
+
 	private async draw(fence: DrawnFence, note: string): Promise<void> {
 		try {
-			const engine = await this.loadEngine();
-			this.results ??= new NoteResults((text) => engine.fenceResults(text, { locale: navigator.language }));
-			const evaluation = this.results.get(note);
+			const evaluation = await this.evaluate(note);
 			renderFence(fence.el, fence.source, fenceFor(evaluation.fences, fence.source, fence.lineHint), evaluation.error);
 		} catch (err) {
 			renderFence(fence.el, fence.source, null, `CalcMark could not run: ${String(err)}`);
