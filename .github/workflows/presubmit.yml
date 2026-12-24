@@ -93,6 +93,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
+        id: go
         with:
           go-version-file: go.mod
       - name: gofmt
@@ -106,7 +107,7 @@ jobs:
           path: |
             ~/go/bin/staticcheck
             ~/go/bin/modernize
-          key: ${{ runner.os }}-go-1.25.1-tools-staticcheck-v0.7.0-modernize-v0.49.0
+          key: ${{ runner.os }}-go-${{ steps.go.outputs.go-version }}-tools-staticcheck-v0.7.0-modernize-v0.49.0
       - name: Install Go quality tools
         if: steps.tools-cache.outputs.cache-hit != 'true'
         run: |
