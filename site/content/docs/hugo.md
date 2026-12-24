@@ -102,7 +102,7 @@ Add two steps to your workflow before the one that runs `hugo`. This is for GitH
 ```yaml
 - name: Install CalcMark
   env:
-    CALCMARK_VERSION: 2.12.0
+    CALCMARK_VERSION: 2.13.0
   run: |
     curl -sSfL "https://github.com/CalcMark/go-calcmark/releases/download/v${CALCMARK_VERSION}/calcmark_${CALCMARK_VERSION}_linux_amd64.tar.gz" |
       sudo tar -xz -C /usr/local/bin cm
@@ -119,7 +119,7 @@ Commit `go.mod` and `go.sum`, which hold the module's version. Leave the results
 /data/calcmark.json
 ```
 
-If you'd rather install with Go, `go install github.com/CalcMark/go-calcmark/v2/cmd/calcmark@v2.12.0` works too. It names the program `calcmark`, so the command is `calcmark fences` instead of `cm fences`.
+If you'd rather install with Go, `go install github.com/CalcMark/go-calcmark/v2/cmd/calcmark@v2.13.0` works too. It names the program `calcmark`, so the command is `calcmark fences` instead of `cm fences`.
 
 ### How it works {#how}
 
@@ -189,7 +189,7 @@ For lines in one plain color, set the four that color their parts:
 | `calcmark-no-results` | Added to `calcmark-fence` on the `pre` shown when there are no up-to-date results |
 | `calcmark-inline` | `span` around a value the `calcmark` shortcode puts into prose |
 
-The four classes inside a line need results written by a `cm` newer than 2.12.0. With older results the lines show in one color.
+The four classes inside a line need results written by `cm` 2.13.0 or later. With older results the lines show in one color.
 
 One line looks like this, without the extra line breaks:
 
