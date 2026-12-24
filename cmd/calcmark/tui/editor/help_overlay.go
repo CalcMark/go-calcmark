@@ -62,7 +62,7 @@ func helpCategories() []HelpCategory {
 				{Name: "Insert Frontmatter", Accelerator: "Ctrl+F", Kind: HelpActionable, CommandName: "Insert Frontmatter"},
 				{Name: "New Line", Accelerator: "Enter", Kind: HelpAdvisory},
 				{Name: "Backspace", Accelerator: "Bksp", Kind: HelpAdvisory},
-				{Name: "Delete Word", Accelerator: "Ctrl+Bksp", Kind: HelpAdvisory},
+				{Name: "Delete Word", Accelerator: "Ctrl+Bksp / Opt+Bksp", Kind: HelpAdvisory},
 				{Name: "Select All", Accelerator: "⌘A", Kind: HelpAdvisory},
 				{Name: "Copy", Accelerator: "Ctrl+C / ⌘C", Kind: HelpAdvisory},
 				{Name: "Cut", Accelerator: "Ctrl+X / ⌘X", Kind: HelpAdvisory},
@@ -166,14 +166,24 @@ func (m Model) handleHelpOverlayKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		m.exitOverlay()
 		return m, nil
 
+	case "pgup":
+		m.scrollHelp(-m.helpRowsHeight())
+		return m, nil
+
+	case "pgdown":
+		m.scrollHelp(m.helpRowsHeight())
+		return m, nil
+
 	case "up":
 		// Move to previous actionable item
 		m.helpState.Selected = prevActionableIndex(indices, m.helpState.Selected-1)
+		m.showSelectedHelpItem()
 		return m, nil
 
 	case "down":
 		// Move to next actionable item
 		m.helpState.Selected = nextActionableIndex(indices, m.helpState.Selected+1)
+		m.showSelectedHelpItem()
 		return m, nil
 
 	case "enter":
@@ -192,13 +202,42 @@ func (m Model) handleHelpOverlayKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
+// helpRowsHeight returns how many help rows fit between the title and the
+// hint: the terminal height without title, two separators, hint and borders.
+func (m Model) helpRowsHeight() int {
+	return max(m.height-6, 1)
+}
+
+// scrollHelp scrolls the help rows without moving the selection.
+func (m *Model) scrollHelp(delta int) {
+	rows, _ := m.helpRows(NewOverlayStyle(helpWidth))
+	_, m.helpState.ScrollOffset = visibleRows(rows, m.helpState.ScrollOffset+delta, -1, m.helpRowsHeight())
+}
+
+// showSelectedHelpItem scrolls just enough to bring the selection into view.
+func (m *Model) showSelectedHelpItem() {
+	rows, selected := m.helpRows(NewOverlayStyle(helpWidth))
+	_, m.helpState.ScrollOffset = visibleRows(rows, m.helpState.ScrollOffset, selected, m.helpRowsHeight())
+}
+
+// handleHelpWheel scrolls the help overlay with the mouse wheel.
+func (m Model) handleHelpWheel(msg tea.MouseWheelMsg) (tea.Model, tea.Cmd) {
+	switch msg.Button {
+	case tea.MouseWheelUp:
+		m.scrollHelp(-mouseScrollLines)
+	case tea.MouseWheelDown:
+		m.scrollHelp(mouseScrollLines)
+	}
+	return m, nil
+}
+
+// helpWidth is the inner width of the help overlay.
+const helpWidth = 52
+
 // renderHelpOverlay renders a centered help panel with interactive navigation.
 // Actionable items are highlighted and selectable via cursor; advisory items are dimmed.
 func (m Model) renderHelpOverlay() string {
-	categories := helpCategories()
-	selectedIdx := m.helpState.Selected
-
-	o := NewOverlayStyle(52)
+	o := NewOverlayStyle(helpWidth)
 
 	var lines []string
 	lines = append(lines, o.TopBorder)
@@ -209,11 +248,31 @@ func (m Model) renderHelpOverlay() string {
 	// Separator
 	lines = append(lines, o.SepRow())
 
+	rows, _ := m.helpRows(o)
+	shown, _ := visibleRows(rows, m.helpState.ScrollOffset, -1, m.helpRowsHeight())
+	lines = append(lines, shown...)
+
+	// Separator before hints
+	lines = append(lines, o.SepRow())
+
+	// Hints
+	lines = append(lines, o.HintRow(" ↑↓ navigate  PgDn more  Enter execute  Esc close"))
+
+	lines = append(lines, o.BottomBorder)
+	return strings.Join(lines, "\n")
+}
+
+// helpRows renders the scrollable part of the help overlay and returns the row
+// index of the selected item.
+func (m Model) helpRows(o OverlayStyle) (rows []string, selectedRow int) {
+	categories := helpCategories()
+	selectedIdx := m.helpState.Selected
+
 	// Track flat index across categories
 	flatIdx := 0
 	for catIdx, cat := range categories {
 		// Category header
-		lines = append(lines, o.WrapRow(o.PadLine(fmt.Sprintf(" %s", cat.Name), theme.TextMuted, o.ItemBg, true)))
+		rows = append(rows, o.WrapRow(o.PadLine(fmt.Sprintf(" %s", cat.Name), theme.TextMuted, o.ItemBg, true)))
 
 		for _, item := range cat.Items {
 			// Build the display line: prefix + accelerator + name
@@ -224,15 +283,16 @@ func (m Model) renderHelpOverlay() string {
 				prefix = "   "
 			}
 
-			accel := fmt.Sprintf("%-18s", item.Accelerator)
+			accel := fmt.Sprintf("%-21s", item.Accelerator)
 			content := fmt.Sprintf("%s%s%s", prefix, accel, item.Name)
 
 			if item.Kind == HelpActionable && flatIdx == selectedIdx {
-				lines = append(lines, o.WrapRow(o.PadLine(content, theme.PopupSelectedFg, o.SelectedBg, true)))
+				selectedRow = len(rows)
+				rows = append(rows, o.WrapRow(o.PadLine(content, theme.PopupSelectedFg, o.SelectedBg, true)))
 			} else if item.Kind == HelpActionable {
-				lines = append(lines, o.WrapRow(o.PadLine(content, theme.Text, o.ItemBg, false)))
+				rows = append(rows, o.WrapRow(o.PadLine(content, theme.Text, o.ItemBg, false)))
 			} else {
-				lines = append(lines, o.WrapRow(o.PadLine(content, theme.Hint, o.ItemBg, false)))
+				rows = append(rows, o.WrapRow(o.PadLine(content, theme.Hint, o.ItemBg, false)))
 			}
 
 			flatIdx++
@@ -240,16 +300,9 @@ func (m Model) renderHelpOverlay() string {
 
 		// Add empty line between categories (except last)
 		if catIdx < len(categories)-1 {
-			lines = append(lines, o.WrapRow(o.PadLine("", theme.Hint, o.ItemBg, false)))
+			rows = append(rows, o.WrapRow(o.PadLine("", theme.Hint, o.ItemBg, false)))
 		}
 	}
 
-	// Separator before hints
-	lines = append(lines, o.SepRow())
-
-	// Hints
-	lines = append(lines, o.HintRow(" ↑↓ navigate  Enter execute  Esc close"))
-
-	lines = append(lines, o.BottomBorder)
-	return strings.Join(lines, "\n")
+	return rows, selectedRow
 }

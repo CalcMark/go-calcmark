@@ -120,6 +120,14 @@ func (m *Model) transitionToEditing() {
 	m.state = StateEditing
 }
 
+// flushTyping puts keystrokes still waiting for the eval debounce into the
+// document. Call it before anything that reads the document, such as a save.
+func (m *Model) flushTyping() {
+	if m.userIsTyping {
+		m.transitionToProcessing()
+	}
+}
+
 // transitionToProcessing moves the editor to StateProcessing.
 // Called when debounce timer fires, ENTER is pressed, or navigation happens.
 func (m *Model) transitionToProcessing() {
@@ -131,7 +139,7 @@ func (m *Model) transitionToProcessing() {
 	// or modified for the current line. When editBufLoaded is false (e.g., after
 	// undo/redo reset), there is nothing to save and writing editBuf="" would
 	// destroy the document's actual content.
-	if m.editBufLoaded {
+	if m.editBufLoaded && !m.editBufMatchesLine() {
 		m.updateCurrentLine(m.editBuf)
 		m.modified = true
 	}

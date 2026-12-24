@@ -15,6 +15,8 @@ import (
 
 // saveFile saves the document to a file.
 func (m *Model) saveFile(filename string) {
+	m.flushTyping()
+
 	// Use provided filename or current filepath
 	if filename == "" {
 		filename = m.filepath
@@ -69,6 +71,8 @@ func (m *Model) saveFile(filename string) {
 
 // exportFile exports the document to a file in the specified format.
 func (m *Model) exportFile(filename, formatName string) {
+	m.flushTyping()
+
 	if filename == "" {
 		m.statusMsg = "No filename specified"
 		m.statusIsErr = true

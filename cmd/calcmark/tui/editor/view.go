@@ -29,58 +29,10 @@ func (m Model) View() tea.View {
 		return tea.NewView("Goodbye!\n")
 	}
 
-	// Modal overlays - render centered on screen with consistent background
-	switch m.mode {
-	case StateHelp:
-		helpView := m.renderHelpOverlay()
+	if overlay := m.renderModalOverlay(); overlay != "" {
 		return tea.NewView(lipgloss.Place(m.width, m.height,
 			lipgloss.Center, lipgloss.Center,
-			helpView,
-			lipgloss.WithWhitespaceChars(" "),
-			lipgloss.WithWhitespaceStyle(lipgloss.NewStyle().Foreground(theme.OverlayWhitespaceFg).Background(theme.OverlayWhitespaceFg)),
-		))
-
-	case StateCommandMenu:
-		menuPopup := m.renderCommandMenuPopup()
-		return tea.NewView(lipgloss.Place(m.width, m.height,
-			lipgloss.Center, lipgloss.Center,
-			menuPopup,
-			lipgloss.WithWhitespaceChars(" "),
-			lipgloss.WithWhitespaceStyle(lipgloss.NewStyle().Foreground(theme.OverlayWhitespaceFg).Background(theme.OverlayWhitespaceFg)),
-		))
-
-	case StateFilePicker:
-		pickerOverlay := m.renderFilePickerOverlay()
-		return tea.NewView(lipgloss.Place(m.width, m.height,
-			lipgloss.Center, lipgloss.Center,
-			pickerOverlay,
-			lipgloss.WithWhitespaceChars(" "),
-			lipgloss.WithWhitespaceStyle(lipgloss.NewStyle().Foreground(theme.OverlayWhitespaceFg).Background(theme.OverlayWhitespaceFg)),
-		))
-
-	case StateExport:
-		exportOverlay := m.renderExportOverlay()
-		return tea.NewView(lipgloss.Place(m.width, m.height,
-			lipgloss.Center, lipgloss.Center,
-			exportOverlay,
-			lipgloss.WithWhitespaceChars(" "),
-			lipgloss.WithWhitespaceStyle(lipgloss.NewStyle().Foreground(theme.OverlayWhitespaceFg).Background(theme.OverlayWhitespaceFg)),
-		))
-
-	case StateShareTo:
-		shareOverlay := m.renderShareOverlay()
-		return tea.NewView(lipgloss.Place(m.width, m.height,
-			lipgloss.Center, lipgloss.Center,
-			shareOverlay,
-			lipgloss.WithWhitespaceChars(" "),
-			lipgloss.WithWhitespaceStyle(lipgloss.NewStyle().Foreground(theme.OverlayWhitespaceFg).Background(theme.OverlayWhitespaceFg)),
-		))
-
-	case StateOpenFrom:
-		openFromOverlay := m.renderOpenFromOverlay()
-		return tea.NewView(lipgloss.Place(m.width, m.height,
-			lipgloss.Center, lipgloss.Center,
-			openFromOverlay,
+			overlay,
 			lipgloss.WithWhitespaceChars(" "),
 			lipgloss.WithWhitespaceStyle(lipgloss.NewStyle().Foreground(theme.OverlayWhitespaceFg).Background(theme.OverlayWhitespaceFg)),
 		))
@@ -259,13 +211,33 @@ func (m Model) View() tea.View {
 	if m.mode == StateAutocomplete && m.autocompleteState.Visible {
 		popup := m.renderAutocompletePopup()
 		if popup != "" {
-			row, col := m.calculatePopupScreenPosition(contentHeight)
+			row, col := m.calculatePopupScreenPosition(contentHeight, aligned)
 			allUILines = overlayPopupOnLines(allUILines, popup, row, col)
 		}
 	}
 
 	// Join all lines - no bare newlines, all fully styled
 	return tea.NewView(strings.Join(allUILines, "\n"))
+}
+
+// renderModalOverlay returns the overlay that covers the editor in the current
+// mode, or "" when the document itself is shown.
+func (m Model) renderModalOverlay() string {
+	switch m.mode {
+	case StateHelp:
+		return m.renderHelpOverlay()
+	case StateCommandMenu:
+		return m.renderCommandMenuPopup()
+	case StateFilePicker:
+		return m.renderFilePickerOverlay()
+	case StateExport:
+		return m.renderExportOverlay()
+	case StateShareTo:
+		return m.renderShareOverlay()
+	case StateOpenFrom:
+		return m.renderOpenFromOverlay()
+	}
+	return ""
 }
 
 // computeAlignedPanes computes both pane line structures once with fixed widths.

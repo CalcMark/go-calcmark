@@ -48,6 +48,18 @@ func NewOverlayStyle(innerWidth int) OverlayStyle {
 	}
 }
 
+// visibleRows returns the rows that fit in height, starting at offset, moved
+// as little as needed to keep the focus row in view. Pass focus -1 to scroll
+// freely. The offset actually used is returned for the next frame.
+func visibleRows(rows []string, offset, focus, height int) ([]string, int) {
+	height = max(height, 1)
+	if focus >= 0 {
+		offset = max(min(offset, focus), focus-height+1)
+	}
+	offset = max(min(offset, len(rows)-height), 0)
+	return rows[offset:min(offset+height, len(rows))], offset
+}
+
 // PadLine creates a line padded to InnerWidth with the given foreground/background.
 func (o OverlayStyle) PadLine(content string, fg color.Color, bg color.Color, bold bool) string {
 	style := lipgloss.NewStyle().Foreground(fg).Background(bg)

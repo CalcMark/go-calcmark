@@ -270,6 +270,36 @@ func (m Model) handleBackspaceKey() (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
+// handleDeleteWordKey deletes from the cursor back to the previous word
+// boundary. With a selection, or at the start of a line, it does what
+// Backspace does.
+func (m Model) handleDeleteWordKey() (tea.Model, tea.Cmd) {
+	m.loadCurrentLineIntoEditBuffer()
+	if m.HasSelection() || m.cursorCol == 0 {
+		return m.handleBackspaceKey()
+	}
+
+	start := wordBoundaryLeft([]rune(m.editBuf), m.cursorCol)
+	op := EditOperation{
+		Type:         OpDelete,
+		Line:         m.cursorLine,
+		Col:          start,
+		CursorLine:   m.cursorLine,
+		CursorCol:    m.cursorCol,
+		ScrollOffset: m.scrollOffset,
+	}
+
+	m.undoManager.ForceBoundary()
+	m.transitionToEditing()
+	m.editBuf, op.OldText = runeDelete(m.editBuf, start, m.cursorCol-start)
+	m.cursorCol = start
+	undoCmd := m.recordEdit(op)
+	m.undoManager.ForceBoundary()
+
+	next, debounceCmd := m.debounceUpdate()
+	return next, tea.Batch(debounceCmd, undoCmd)
+}
+
 func (m Model) handleDeleteKey() (tea.Model, tea.Cmd) {
 	// Delete key deletes selection if one exists
 	if m.HasSelection() {
@@ -437,16 +467,23 @@ func (m *Model) saveCurrentLine(save bool) {
 	}
 }
 
+// editBufMatchesLine reports whether the document already holds the edit buffer.
+func (m *Model) editBufMatchesLine() bool {
+	lines := m.GetLines()
+	return m.cursorLine < len(lines) && lines[m.cursorLine] == m.editBuf
+}
+
 // saveCurrentLineAndMoveTo saves the current edit buffer and moves to a new line,
 // staying in edit mode. Used for up/down navigation while editing.
 func (m *Model) saveCurrentLineAndMoveTo(newLine int) {
-	// Save current line content
-	m.updateCurrentLine(m.editBuf)
-	m.modified = true
-
-	// CRITICAL: Re-evaluate after saving line so preview shows updated results
-	m.redetectBlockTypes()
-	m.reEvaluate()
+	// Save the line and re-evaluate only when it was edited. Moving through
+	// an unchanged document is not an edit and must stay cheap.
+	if !m.editBufMatchesLine() {
+		m.updateCurrentLine(m.editBuf)
+		m.modified = true
+		m.redetectBlockTypes()
+		m.reEvaluate()
+	}
 	m.userIsTyping = false // Navigation commits the typing
 
 	// Remember cursor column to try to preserve it

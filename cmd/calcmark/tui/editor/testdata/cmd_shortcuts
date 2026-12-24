@@ -3,7 +3,7 @@ run observe=debug
 key cmd+a
 ----
 -- debug:
-mode=StateDefault cursorLine=3 cursorCol=6 cursorVisual=3 cursorHighlight=3 scrollOffset=0 totalSource=4 totalVisual=4 editBuf="" selectionAnchorLine=0 selectionAnchorCol=0 sourcePreviewMatch=true cursorInBounds=true highlightMatch=true mappingComplete=true
+mode=StateDefault cursorLine=3 cursorCol=6 cursorVisual=3 cursorHighlight=3 scrollOffset=0 totalSource=4 totalVisual=4 editBuf="z = 30" selectionAnchorLine=0 selectionAnchorCol=0 sourcePreviewMatch=true cursorInBounds=true highlightMatch=true mappingComplete=true
 
 # Test Cmd+C (Copy) with selection via Super key
 run observe=debug
@@ -11,7 +11,7 @@ key cmd+a
 key cmd+c
 ----
 -- debug:
-mode=StateDefault cursorLine=3 cursorCol=6 cursorVisual=3 cursorHighlight=3 scrollOffset=0 totalSource=4 totalVisual=4 editBuf="" selectionAnchorLine=0 selectionAnchorCol=0 sourcePreviewMatch=true cursorInBounds=true highlightMatch=true mappingComplete=true
+mode=StateDefault cursorLine=3 cursorCol=6 cursorVisual=3 cursorHighlight=3 scrollOffset=0 totalSource=4 totalVisual=4 editBuf="z = 30" selectionAnchorLine=0 selectionAnchorCol=0 sourcePreviewMatch=true cursorInBounds=true highlightMatch=true mappingComplete=true
 
 # Test Cmd+Z (Undo) via Super key - type then undo
 run observe=debug

@@ -1,6 +1,8 @@
 package editor
 
 import (
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -200,5 +202,42 @@ func TestDeleteWord(t *testing.T) {
 				t.Errorf("after undo line = %q, want %q", got, "price + shipping")
 			}
 		})
+	}
+}
+
+func TestSelectAllThenArrowKeepsEveryLine(t *testing.T) {
+	for _, key := range []rune{tea.KeyLeft, tea.KeyRight, tea.KeyUp, tea.KeyDown} {
+		t.Run(press(key).String(), func(t *testing.T) {
+			m := pressRunes(openEditor(t, "a = 1\nb = 2\nc = 3\n", 100, 24), "z")
+			m = send(m, tea.KeyPressMsg{Code: 'a', Mod: tea.ModSuper}, press(key), press(tea.KeyUp))
+			if got, want := strings.Join(m.GetLines(), "|"), "za = 1|b = 2|c = 3"; got != want {
+				t.Errorf("lines = %q, want %q", got, want)
+			}
+		})
+	}
+}
+
+func TestSaveAndExportRightAfterTypingKeepTheLastKeys(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "budget.cm")
+	m := openEditor(t, "a = 1\n", 100, 24)
+	m.filepath = path
+	m = pressRunes(send(m, press(tea.KeyEnd)), "2")
+
+	// No debounce message has arrived yet, as when Ctrl+S follows fast typing.
+	exported := m
+	exported.exportFile(path+".export.cm", "cm")
+	m = send(m, tea.KeyPressMsg{Code: 's', Mod: tea.ModCtrl})
+
+	for _, file := range []string{path, path + ".export.cm"} {
+		got, err := os.ReadFile(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.HasPrefix(string(got), "a = 12\n") {
+			t.Errorf("%s = %q, want it to start with %q", filepath.Base(file), got, "a = 12\n")
+		}
+	}
+	if m = send(m, evalDebounceMsg{editBufSnapshot: "a = 12"}); m.IsModified() {
+		t.Error("document is marked as changed right after saving")
 	}
 }

@@ -51,7 +51,7 @@ var EditorCommands = []Command{
 	{Name: "Open From Gist", Accelerator: "", Description: "Open document from GitHub Gist", Category: "share"},
 
 	// Help commands
-	{Name: "Full Help", Accelerator: "F1", Description: "Show full help", Category: "help"},
+	{Name: "Full Help", Accelerator: "", Description: "Show full help", Category: "help"},
 }
 
 // handleCommandMenuKey processes keys when the command menu popup is visible.

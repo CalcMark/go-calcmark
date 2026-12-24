@@ -381,36 +381,7 @@ func New(doc *document.Document) Model {
 		selectionAnchorCol:  -1,
 	}
 
-	// Initialize autocomplete: single combined source wrapping shared functions.
-	// Closures capture 'm' for lazy access to current environment and frontmatter.
-	combined := NewCombinedSuggestionSource(
-		func() map[string]string {
-			if m.eval == nil {
-				return nil
-			}
-			env := m.eval.GetEnvironment()
-			vars := env.GetAllVariables()
-			result := make(map[string]string)
-			for name, val := range vars {
-				result[name] = m.displayFormat(val)
-			}
-			return result
-		},
-		func() map[string]int {
-			definedOnLine := make(map[string]int)
-			for _, lr := range m.GetLineResults() {
-				if lr.VarName != "" {
-					definedOnLine[lr.VarName] = lr.LineNum
-				}
-			}
-			return definedOnLine
-		},
-		func() *document.Frontmatter {
-			return m.doc.GetFrontmatter()
-		},
-	)
-	m.combinedSource = combined
-	m.suggestionSource = combined
+	m.bindSuggestionSource()
 
 	// CRITICAL: Transition to StateReady - establishes all invariants
 	// This is the ONLY state transition during initialization

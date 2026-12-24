@@ -116,6 +116,10 @@ func (m Model) handleRightKey() (tea.Model, tea.Cmd) {
 const mouseScrollLines = 3
 
 func (m Model) handleMouseWheel(msg tea.MouseWheelMsg) (tea.Model, tea.Cmd) {
+	if m.mode == StateHelp {
+		return m.handleHelpWheel(msg)
+	}
+
 	var delta int
 	switch msg.Button {
 	case tea.MouseWheelUp:
@@ -172,13 +176,13 @@ func (m Model) handleMouseWheel(msg tea.MouseWheelMsg) (tea.Model, tea.Cmd) {
 
 func (m Model) handlePageUpKey() (tea.Model, tea.Cmd) {
 	m.prepareNavigation(false)
-	m.moveCursor(-(m.height - 4), 0)
+	m.moveCursor(-m.pageSize(), 0)
 	return m, nil
 }
 
 func (m Model) handlePageDownKey() (tea.Model, tea.Cmd) {
 	m.prepareNavigation(false)
-	m.moveCursor(m.height-4, 0)
+	m.moveCursor(m.pageSize(), 0)
 	return m, nil
 }
 
@@ -371,13 +375,13 @@ func (m Model) handleShiftEndKey() (tea.Model, tea.Cmd) {
 
 func (m Model) handleShiftPageUpKey() (tea.Model, tea.Cmd) {
 	m.prepareNavigation(true)
-	m.moveCursor(-(m.height - 4), 0)
+	m.moveCursor(-m.pageSize(), 0)
 	return m, nil
 }
 
 func (m Model) handleShiftPageDownKey() (tea.Model, tea.Cmd) {
 	m.prepareNavigation(true)
-	m.moveCursor(m.height-4, 0)
+	m.moveCursor(m.pageSize(), 0)
 	return m, nil
 }
 
@@ -444,18 +448,19 @@ func (m *Model) moveCursor(dLine, dCol int) {
 		return
 	}
 
-	// Move line
-	m.cursorLine += dLine
-	if m.cursorLine < 0 {
-		m.cursorLine = 0
-	}
-	if m.cursorLine >= total {
-		m.cursorLine = total - 1
-	}
+	target := max(0, min(m.cursorLine+dLine, total-1))
 
 	// In Reading mode, snap to nearest visible line after page jump.
 	if m.previewMode == PreviewReading && len(m.readingNav.visibleLines) > 0 {
-		m.cursorLine = m.readingNav.nearestVisible(m.cursorLine)
+		target = m.readingNav.nearestVisible(target)
+	}
+
+	// The edit buffer belongs to the line the cursor is on, so it has to be
+	// saved and reloaded; otherwise the next keystroke writes the old line's
+	// text over the new one.
+	if target != m.cursorLine {
+		m.loadCurrentLineIntoEditBuffer()
+		m.saveCurrentLineAndMoveTo(target)
 	}
 
 	// Move column
@@ -473,6 +478,12 @@ func (m *Model) moveCursor(dLine, dCol int) {
 
 	// Adjust scroll with margin
 	m.adjustScrollForCursor()
+}
+
+// pageSize returns how many lines a page key moves: one less than the pane
+// shows (its height without the header row), so every line is seen once.
+func (m *Model) pageSize() int {
+	return max(m.getVisibleHeight()-2, 1)
 }
 
 // getVisibleHeight returns the number of visible content lines in the viewport.
