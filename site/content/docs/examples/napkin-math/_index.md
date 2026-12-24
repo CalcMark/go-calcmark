@@ -64,9 +64,32 @@ load = 10000 req/s as napkin
 capacity = 450 req/s as napkin
 ```
 
+## One Value or the Whole Result
+
+`as napkin` rounds the result of the whole calculation. `~` in front of a value rounds only that value, before the calculation uses it:
+
+| You write | You see | What gets rounded |
+|---|---|---|
+| `$1234 * 128` | `$157,952.00` | Nothing |
+| `$1234 * 128 as napkin` | `~$160K` | The result, after multiplying |
+| `~($1234 * 128)` | `~$160K` | The result, because the parentheses hold the whole calculation |
+| `~$1234 * 128` | `$153,600.00` | The price, before multiplying: `$1,200 * 128` |
+| `$1234 * ~128` | `$160,420.00` | The quantity, before multiplying: `$1,234 * 130` |
+
+```calcmark
+price = $1234
+quantity = 128
+rough_total = price * quantity as napkin
+from_rough_price = ~price * quantity
+from_rough_quantity = price * ~quantity
+```
+
+See [`~` versus `as napkin`](/docs/user-guide/formatting/#napkin-tilde) for when to use each.
+
 ### What This Demonstrates
 
-- `as napkin` rounds to 2 significant figures
+- `as napkin` rounds the result to 2 significant figures
+- `~value` rounds one input to 2 significant figures
 - Human-readable suffixes: K, M, B, T
 - Works with negative numbers
 - Works with unit quantities and rates

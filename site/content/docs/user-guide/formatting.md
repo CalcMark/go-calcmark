@@ -104,7 +104,7 @@ Results show the digits you need to check them:
 2. **It changes the stored value, not only the display.** A later line that uses the estimate calculates with the rounded figure.
 3. **It picks a friendlier unit** for quantities, and shows a leading `~` on numbers, quantities and currencies to say the result is approximate.
 
-**Syntax:** `expression as napkin`, or `~value`
+**Syntax:** `expression as napkin` rounds the result of the whole calculation. `~value` rounds only that value, before the calculation uses it. [See how they differ](#napkin-tilde).
 
 **Works with:** Number, Quantity, Currency, Duration, Rate. Durations and rates are rounded the same way but show no `~`.
 
@@ -141,19 +141,48 @@ twice_rough = rough * 2
 
 This is useful for quick back-of-the-envelope calculations where exact precision is not needed.
 
-#### The `~` shorthand {#napkin-tilde}
+#### `~` rounds one value, `as napkin` rounds the result {#napkin-tilde}
 
-Write `~` right before a value as a shorthand for `as napkin` on that value. `~1234567` is `1234567 as napkin`, and `~daily_posts` is `daily_posts as napkin`.
+Both keep 2 significant figures. They differ in what they round, so they can give different answers on the same line:
+
+- **`~` marks one value as approximate.** It works like writing "about" in front of a number: `~$1234` is "about $1,200". The value is rounded first, and the rest of the calculation uses the rounded value. Its position matters.
+- **`as napkin` applies to the whole calculation before it.** Everything is worked out with exact values, and only the result is rounded. It goes at the end of the line.
+
+| You write | You see | What gets rounded |
+|---|---|---|
+| `$1234 * 128` | `$157,952.00` | Nothing |
+| `$1234 * 128 as napkin` | `~$160K` | The result, after multiplying |
+| `~($1234 * 128)` | `~$160K` | The result, because the parentheses hold the whole calculation |
+| `~$1234 * 128` | `$153,600.00` | The price, before multiplying: `$1,200 * 128` |
+| `$1234 * ~128` | `$160,420.00` | The quantity, before multiplying: `$1,234 * 130` |
+
+The same thing with named values:
 
 ```calcmark
-daily_posts = 1143000
-estimate = ~daily_posts
-budget = ~$1234567
+price = $1234
+quantity = 128
+rough_total = price * quantity as napkin
+from_rough_price = ~price * quantity
+from_rough_quantity = price * ~quantity
 ```
 
-The `~` must touch the value: `~ 1200` with a space is not a calculation. Like a minus sign, it applies only to the value right after it, so `~1000 * 3` estimates the 1000 and then multiplies. Wrap a whole expression in parentheses to estimate the result: `~(1000 * 3)`. A `~~` pair is markdown strikethrough, never a double estimate.
+**Which one to use:** put `~` on an input you are unsure of, such as a guessed price. Put `as napkin` at the end when the inputs are right and you only want a rough answer.
 
-`~` rounds exactly like `as napkin`: 2 significant figures, and the rounded value is what later lines use.
+**A result shows `~` only when the result itself was rounded.** `~$1234 * 128` shows `$153,600.00` with no `~`, even though it was built from an estimated price. To mark that result as approximate too, add `as napkin` to the end of the line.
+
+**How far `~` reaches:** like a minus sign, it applies to the value right after it.
+
+| You write | You see | What `~` covers |
+|---|---|---|
+| `~1234 + 5678` | `6,878` | `1234` |
+| `~(1234 + 5678)` | `~6.9K` | The sum in parentheses |
+| `~avg(1234, 5678)` | `~3.5K` | The function's result |
+| `avg(~1234, 5678)` | `3,439` | The first input only |
+| `~1234 km in miles` | `745.65 miles` | `1234 km`, before converting |
+
+On a single value there is nothing else to round, so `~1234567` and `1234567 as napkin` are the same.
+
+The `~` must touch the value: `~ 1200` with a space is not a calculation. A `~~` pair is markdown strikethrough, never a double estimate.
 
 ### Precise Display {#precise-display}
 
