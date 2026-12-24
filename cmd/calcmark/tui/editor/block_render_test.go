@@ -5,7 +5,6 @@ import (
 	"testing"
 
 	"github.com/CalcMark/go-calcmark/v2/spec/document"
-
 	"github.com/charmbracelet/x/ansi"
 )
 
