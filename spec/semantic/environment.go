@@ -26,7 +26,28 @@ type VarInfo struct {
 // Environment tracks variable bindings during semantic analysis.
 // This is separate from Go's context.Context - it's simply variable storage.
 type Environment struct {
-	vars map[string]*VarInfo
+	vars  map[string]*VarInfo
+	outer Scope
+}
+
+// Scope is a set of names defined before the code being checked.
+type Scope interface {
+	// Lookup returns the value of a name and whether the name is defined. The
+	// value is nil for a name whose own calculation failed.
+	Lookup(name string) (types.Type, bool)
+	// All returns every defined name with its value.
+	All() map[string]types.Type
+}
+
+// SetOuter makes the names in outer visible here, without copying them. Call it
+// before checking anything. A name in outer replaces a built-in constant.
+func (e *Environment) SetOuter(outer Scope) {
+	for name := range e.vars {
+		if _, ok := outer.Lookup(name); ok {
+			delete(e.vars, name)
+		}
+	}
+	e.outer = outer
 }
 
 // NewEnvironment creates a new environment pre-populated with the
@@ -67,22 +88,35 @@ func (e *Environment) SetWithRange(name string, value types.Type, r *ast.Range) 
 // Get retrieves a variable binding.
 // Returns the value and true if found, nil and false if not found.
 func (e *Environment) Get(name string) (types.Type, bool) {
-	info, ok := e.vars[name]
+	info, ok := e.GetInfo(name)
 	if !ok {
 		return nil, false
 	}
-	return info.Type, ok
+	return info.Type, true
 }
 
 // GetInfo retrieves full variable information including range.
 func (e *Environment) GetInfo(name string) (*VarInfo, bool) {
-	info, ok := e.vars[name]
-	return info, ok
+	if info, ok := e.vars[name]; ok {
+		return info, true
+	}
+	if e.outer != nil {
+		if value, ok := e.outer.Lookup(name); ok {
+			return &VarInfo{Type: value}, true
+		}
+	}
+	return nil, false
 }
 
 // Has checks if a variable is defined.
 func (e *Environment) Has(name string) bool {
-	_, ok := e.vars[name]
+	if _, ok := e.vars[name]; ok {
+		return true
+	}
+	if e.outer == nil {
+		return false
+	}
+	_, ok := e.outer.Lookup(name)
 	return ok
 }
 
@@ -90,7 +124,8 @@ func (e *Environment) Has(name string) bool {
 // Useful for creating scoped environments.
 func (e *Environment) Clone() *Environment {
 	newEnv := &Environment{
-		vars: make(map[string]*VarInfo),
+		vars:  make(map[string]*VarInfo),
+		outer: e.outer,
 	}
 	maps.Copy(newEnv.vars, e.vars)
 	return newEnv
@@ -99,6 +134,9 @@ func (e *Environment) Clone() *Environment {
 // GetAllVariables returns the map of all variables.
 func (e *Environment) GetAllVariables() map[string]types.Type {
 	result := make(map[string]types.Type)
+	if e.outer != nil {
+		maps.Copy(result, e.outer.All())
+	}
 	for name, info := range e.vars {
 		result[name] = info.Type
 	}

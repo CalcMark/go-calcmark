@@ -1,6 +1,9 @@
 package features
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestFilterSuggestions(t *testing.T) {
 	suggestions := []Suggestion{
@@ -58,5 +61,19 @@ func TestMatchesPrefix(t *testing.T) {
 				t.Errorf("MatchesPrefix(%q, %q) = %v, want %v", tt.s, tt.prefix, got, tt.want)
 			}
 		})
+	}
+}
+
+// The in-place comparison must agree with lowercasing both strings, also for
+// letters whose lowercase form has another length.
+func TestMatchesPrefixAgreesWithToLower(t *testing.T) {
+	words := []string{"", "k", "K", "\u212a", "\u212aelvin", "kelvin", "\u0130stanbul", "istanbul", "i", "\u00c4rea", "\u00e4", "Zone", "[a", "{a", "@Tax", "ab", "abk", "ab\u212a"}
+	for _, s := range words {
+		for _, prefix := range words {
+			want := strings.HasPrefix(strings.ToLower(s), strings.ToLower(prefix))
+			if got := MatchesPrefix(s, prefix); got != want {
+				t.Errorf("MatchesPrefix(%q, %q) = %v, want %v", s, prefix, got, want)
+			}
+		}
 	}
 }

@@ -29,35 +29,6 @@ func validateReadFilePath(path string) error {
 	return validateFileConstraints(absPath)
 }
 
-// validateFilePath performs security checks on file path for commands that
-// write files (edit/TUI). Restricts access to the current working directory.
-func validateFilePath(path string) error {
-	cleanPath := filepath.Clean(path)
-
-	if strings.Contains(cleanPath, "..") {
-		return fmt.Errorf("invalid path: path traversal detected")
-	}
-
-	absPath, err := filepath.Abs(cleanPath)
-	if err != nil {
-		return fmt.Errorf("invalid path: %w", err)
-	}
-
-	// Security: Ensure the resolved path is within the current working directory.
-	// Write commands (edit) should not create or modify files outside cwd.
-	cwd, err := os.Getwd()
-	if err != nil {
-		return fmt.Errorf("cannot determine working directory: %w", err)
-	}
-
-	relPath, err := filepath.Rel(cwd, absPath)
-	if err != nil || strings.HasPrefix(relPath, "..") {
-		return fmt.Errorf("invalid path: file must be within current directory")
-	}
-
-	return validateFileConstraints(absPath)
-}
-
 // validateFileConstraints checks extension, existence, type, and size.
 // Shared by both read-only and write path validators.
 func validateFileConstraints(absPath string) error {

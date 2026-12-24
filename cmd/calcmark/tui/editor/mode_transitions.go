@@ -106,13 +106,10 @@ func (m *Model) resetForNewDocument(doc *document.Document, eval *implDoc.Evalua
 	m.newFileName = ""
 
 	m.undoManager.Clear()
+	m.memo.clear()
 	if m.renderCache != nil {
 		m.renderCache.Clear()
 	}
-
-	m.pinnedVars = make(map[string]bool)
-	m.changedVars = make(map[string]bool)
-	m.autoPinVariables()
 
 	m.transitionToReady()
 }

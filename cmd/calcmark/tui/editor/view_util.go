@@ -11,11 +11,35 @@ import (
 	"github.com/charmbracelet/x/ansi"
 )
 
+// lineWidth is the number of columns one line takes on screen. Plain ASCII with
+// color sequences, which is most of what the editor draws, is counted directly;
+// anything else goes through the full Unicode measurement.
+func lineWidth(line string) int {
+	width := 0
+	for i := 0; i < len(line); i++ {
+		switch c := line[i]; {
+		case c >= ' ' && c < 0x7f:
+			width++
+		case c == '\x1b' && i+1 < len(line) && line[i+1] == '[':
+			i += 2
+			for i < len(line) && (line[i] >= '0' && line[i] <= '9' || line[i] == ';' || line[i] == ':') {
+				i++
+			}
+			if i >= len(line) || line[i] != 'm' {
+				return lipgloss.Width(line)
+			}
+		default:
+			return lipgloss.Width(line)
+		}
+	}
+	return width
+}
+
 // padToWidth pads a string to exactly width visual columns (no truncation).
 // Uses lipgloss.Width for correct unicode handling.
 // Pads with styled spaces using the given background color to prevent terminal bleed-through.
 func padToWidth(s string, width int, bg color.Color) string {
-	visualWidth := lipgloss.Width(s)
+	visualWidth := lineWidth(s)
 	if visualWidth >= width {
 		return s
 	}
@@ -27,7 +51,7 @@ func padToWidth(s string, width int, bg color.Color) string {
 // ensureFullWidth ensures a complete line (with all components) is exactly the target width.
 // This should be called on the FINAL assembled line, not on individual components.
 func ensureFullWidth(line string, width int, bg color.Color) string {
-	currentWidth := lipgloss.Width(line)
+	currentWidth := lineWidth(line)
 	if currentWidth >= width {
 		return line
 	}
@@ -48,8 +72,33 @@ func colorToANSIBgParams(c color.Color) string {
 // A reset between two spans clears every attribute, the background included, so the
 // background is set again after each one. Resets come in two spellings.
 func maintainBackground(line string, bg color.Color) string {
-	seq := ansi.Style{}.BackgroundColor(bg).String()
-	return seq + strings.NewReplacer("\x1b[0m", "\x1b[0m"+seq, "\x1b[m", "\x1b[m"+seq).Replace(line)
+	return keepAfterResets(line, ansi.Style{}.BackgroundColor(bg).String())
+}
+
+// keepAfterResets writes seq at the start of line and again after every reset in it.
+func keepAfterResets(line, seq string) string {
+	var b strings.Builder
+	b.Grow(len(line) + 8*len(seq))
+	b.WriteString(seq)
+	for {
+		i := strings.Index(line, "\x1b[")
+		if i < 0 {
+			break
+		}
+		end := i + len("\x1b[")
+		b.WriteString(line[:end])
+		line = line[end:]
+		for _, reset := range []string{"m", "0m"} {
+			if strings.HasPrefix(line, reset) {
+				b.WriteString(reset)
+				b.WriteString(seq)
+				line = line[len(reset):]
+				break
+			}
+		}
+	}
+	b.WriteString(line)
+	return b.String()
 }
 
 // replaceBackground swaps all occurrences of oldBg with newBg in glamour-rendered ANSI output,
@@ -104,7 +153,7 @@ func wrapStyledLine(line string, maxWidth int) []string {
 		return []string{line}
 	}
 
-	visualWidth := lipgloss.Width(line)
+	visualWidth := lineWidth(line)
 	if visualWidth <= maxWidth {
 		return []string{line}
 	}

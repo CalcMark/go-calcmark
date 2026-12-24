@@ -8,8 +8,8 @@ import (
 	"github.com/charmbracelet/x/ansi"
 )
 
-// TestRenderTextBlockSimple_OrderedList verifies that ordered lists render with correct numbering
-func TestRenderTextBlockSimple_OrderedList(t *testing.T) {
+// TestRenderTextBlock_OrderedList verifies that ordered lists render with correct numbering
+func TestRenderTextBlock_OrderedList(t *testing.T) {
 	// Create a document with an ordered list
 	content := "1. First item\n1. Second item\n1. Third item"
 	doc, err := document.NewDocument(content)
@@ -32,7 +32,7 @@ func TestRenderTextBlockSimple_OrderedList(t *testing.T) {
 		t.Fatalf("Failed to create renderer: %v", err)
 	}
 
-	rendered := RenderTextBlockSimple(textBlock, renderer)
+	rendered := renderer.RenderLine(strings.Join(textBlock.InterpolatedSource(), "\n"))
 
 	t.Logf("Rendered %d lines:", len(rendered))
 	for i, line := range rendered {
@@ -71,8 +71,8 @@ func TestRenderTextBlockSimple_OrderedList(t *testing.T) {
 	}
 }
 
-// TestRenderTextBlockSimple_UnorderedList verifies unordered lists still work
-func TestRenderTextBlockSimple_UnorderedList(t *testing.T) {
+// TestRenderTextBlock_UnorderedList verifies unordered lists still work
+func TestRenderTextBlock_UnorderedList(t *testing.T) {
 	content := "- First item\n- Second item\n- Third item"
 	doc, err := document.NewDocument(content)
 	if err != nil {
@@ -94,7 +94,7 @@ func TestRenderTextBlockSimple_UnorderedList(t *testing.T) {
 		t.Fatalf("Failed to create renderer: %v", err)
 	}
 
-	rendered := RenderTextBlockSimple(textBlock, renderer)
+	rendered := renderer.RenderLine(strings.Join(textBlock.InterpolatedSource(), "\n"))
 
 	t.Logf("Rendered %d lines:", len(rendered))
 	for i, line := range rendered {
@@ -112,8 +112,8 @@ func TestRenderTextBlockSimple_UnorderedList(t *testing.T) {
 	}
 }
 
-// TestRenderTextBlockSimple_MixedContent verifies mixed markdown content
-func TestRenderTextBlockSimple_MixedContent(t *testing.T) {
+// TestRenderTextBlock_MixedContent verifies mixed markdown content
+func TestRenderTextBlock_MixedContent(t *testing.T) {
 	content := "# Header\n\n1. First\n1. Second\n\n- Bullet\n- Point"
 	doc, err := document.NewDocument(content)
 	if err != nil {
@@ -135,7 +135,7 @@ func TestRenderTextBlockSimple_MixedContent(t *testing.T) {
 		t.Fatalf("Failed to create renderer: %v", err)
 	}
 
-	rendered := RenderTextBlockSimple(textBlock, renderer)
+	rendered := renderer.RenderLine(strings.Join(textBlock.InterpolatedSource(), "\n"))
 
 	t.Logf("Rendered %d lines:", len(rendered))
 	for i, line := range rendered {
@@ -164,8 +164,8 @@ func TestRenderTextBlockSimple_MixedContent(t *testing.T) {
 	}
 }
 
-// TestRenderTextBlockSimple_EmptyBlock verifies empty blocks are handled
-func TestRenderTextBlockSimple_EmptyBlock(t *testing.T) {
+// TestRenderTextBlock_EmptyBlock verifies empty blocks are handled
+func TestRenderTextBlock_EmptyBlock(t *testing.T) {
 	content := ""
 	doc, err := document.NewDocument(content)
 	if err != nil {
@@ -189,154 +189,10 @@ func TestRenderTextBlockSimple_EmptyBlock(t *testing.T) {
 		t.Fatalf("Failed to create renderer: %v", err)
 	}
 
-	rendered := RenderTextBlockSimple(textBlock, renderer)
+	rendered := renderer.RenderLine(strings.Join(textBlock.InterpolatedSource(), "\n"))
 
 	// Empty block should produce empty or minimal output
 	t.Logf("Empty block rendered to %d lines", len(rendered))
-}
-
-// TestRenderTextBlockAligned_BasicAlignment verifies alignment mapping works
-func TestRenderTextBlockAligned_BasicAlignment(t *testing.T) {
-	content := "Line 1\nLine 2\nLine 3"
-	doc, err := document.NewDocument(content)
-	if err != nil {
-		t.Fatalf("Failed to create document: %v", err)
-	}
-
-	blocks := doc.GetBlocks()
-	if len(blocks) == 0 {
-		t.Fatal("Document has no blocks")
-	}
-
-	textBlock, ok := blocks[0].Block.(*document.TextBlock)
-	if !ok {
-		t.Fatalf("First block is not a TextBlock, got %T", blocks[0].Block)
-	}
-
-	renderer, err := NewMarkdownRenderer(80)
-	if err != nil {
-		t.Fatalf("Failed to create renderer: %v", err)
-	}
-
-	results := RenderTextBlockAligned(textBlock, renderer)
-
-	t.Logf("Got %d alignment results:", len(results))
-	for i, r := range results {
-		t.Logf("  [%d] Source line %d -> %d preview lines: %v",
-			i, r.SourceLineIndex, len(r.PreviewLines), r.PreviewLines)
-	}
-
-	// Should have one result per source line
-	sourceLines := textBlock.Source()
-	if len(results) != len(sourceLines) {
-		t.Errorf("Expected %d results (one per source line), got %d",
-			len(sourceLines), len(results))
-	}
-
-	// Each result should have correct source index
-	for i, r := range results {
-		if r.SourceLineIndex != i {
-			t.Errorf("Result %d has wrong SourceLineIndex: expected %d, got %d",
-				i, i, r.SourceLineIndex)
-		}
-	}
-}
-
-// TestRenderTextBlockAligned_OrderedList verifies ordered list alignment
-func TestRenderTextBlockAligned_OrderedList(t *testing.T) {
-	content := "1. First item\n1. Second item\n1. Third item"
-	doc, err := document.NewDocument(content)
-	if err != nil {
-		t.Fatalf("Failed to create document: %v", err)
-	}
-
-	blocks := doc.GetBlocks()
-	if len(blocks) == 0 {
-		t.Fatal("Document has no blocks")
-	}
-
-	textBlock, ok := blocks[0].Block.(*document.TextBlock)
-	if !ok {
-		t.Fatalf("First block is not a TextBlock, got %T", blocks[0].Block)
-	}
-
-	renderer, err := NewMarkdownRenderer(80)
-	if err != nil {
-		t.Fatalf("Failed to create renderer: %v", err)
-	}
-
-	results := RenderTextBlockAligned(textBlock, renderer)
-
-	t.Logf("Got %d alignment results:", len(results))
-	for i, r := range results {
-		t.Logf("  [%d] Source line %d -> preview: %v",
-			i, r.SourceLineIndex, r.PreviewLines)
-	}
-
-	// Collect all preview lines
-	var allPreview []string
-	for _, r := range results {
-		allPreview = append(allPreview, r.PreviewLines...)
-	}
-
-	fullOutput := strings.Join(allPreview, "\n")
-	t.Logf("Full preview output:\n%s", fullOutput)
-	fullOutput = ansi.Strip(fullOutput)
-
-	// Verify proper numbering appears
-	if !strings.Contains(fullOutput, "1.") {
-		t.Error("Preview should contain '1.'")
-	}
-	if !strings.Contains(fullOutput, "2.") {
-		t.Error("Preview should contain '2.'")
-	}
-	if !strings.Contains(fullOutput, "3.") {
-		t.Error("Preview should contain '3.'")
-	}
-}
-
-// TestRenderTextBlockAligned_WithEmptyLines verifies empty line handling
-func TestRenderTextBlockAligned_WithEmptyLines(t *testing.T) {
-	content := "Line 1\n\nLine 3"
-	doc, err := document.NewDocument(content)
-	if err != nil {
-		t.Fatalf("Failed to create document: %v", err)
-	}
-
-	blocks := doc.GetBlocks()
-	if len(blocks) == 0 {
-		t.Fatal("Document has no blocks")
-	}
-
-	textBlock, ok := blocks[0].Block.(*document.TextBlock)
-	if !ok {
-		t.Fatalf("First block is not a TextBlock, got %T", blocks[0].Block)
-	}
-
-	renderer, err := NewMarkdownRenderer(80)
-	if err != nil {
-		t.Fatalf("Failed to create renderer: %v", err)
-	}
-
-	results := RenderTextBlockAligned(textBlock, renderer)
-
-	t.Logf("Got %d alignment results:", len(results))
-	for i, r := range results {
-		t.Logf("  [%d] Source line %d -> preview: %v",
-			i, r.SourceLineIndex, r.PreviewLines)
-	}
-
-	// Should have 3 results (including empty line)
-	if len(results) != 3 {
-		t.Errorf("Expected 3 results, got %d", len(results))
-	}
-
-	// Middle result should have empty preview
-	if len(results) >= 2 {
-		if len(results[1].PreviewLines) != 1 || results[1].PreviewLines[0] != "" {
-			t.Error("Empty source line should produce empty preview line")
-		}
-	}
 }
 
 // TestDeterminism verifies the function is deterministic
@@ -363,9 +219,9 @@ func TestDeterminism(t *testing.T) {
 	}
 
 	// Render multiple times
-	rendered1 := RenderTextBlockSimple(textBlock, renderer)
-	rendered2 := RenderTextBlockSimple(textBlock, renderer)
-	rendered3 := RenderTextBlockSimple(textBlock, renderer)
+	rendered1 := renderer.RenderLine(strings.Join(textBlock.InterpolatedSource(), "\n"))
+	rendered2 := renderer.RenderLine(strings.Join(textBlock.InterpolatedSource(), "\n"))
+	rendered3 := renderer.RenderLine(strings.Join(textBlock.InterpolatedSource(), "\n"))
 
 	// Results should be identical
 	if len(rendered1) != len(rendered2) || len(rendered1) != len(rendered3) {
@@ -415,7 +271,7 @@ a = 2
 		t.Logf("\nBlock %d: %T", i, blockNode.Block)
 
 		if textBlock, ok := blockNode.Block.(*document.TextBlock); ok {
-			rendered := RenderTextBlockSimple(textBlock, renderer)
+			rendered := renderer.RenderLine(strings.Join(textBlock.InterpolatedSource(), "\n"))
 			t.Logf("  TextBlock rendered to %d lines:", len(rendered))
 			for j, line := range rendered {
 				t.Logf("    [%d] %q", j, line)
@@ -492,7 +348,7 @@ func TestIntegration_OrderedListAfterCalc(t *testing.T) {
 		t.Fatalf("Failed to create renderer: %v", err)
 	}
 
-	rendered := RenderTextBlockSimple(textBlock, renderer)
+	rendered := renderer.RenderLine(strings.Join(textBlock.InterpolatedSource(), "\n"))
 	t.Logf("TextBlock with ordered list rendered to %d lines:", len(rendered))
 	for i, line := range rendered {
 		t.Logf("  [%d] %q", i, line)

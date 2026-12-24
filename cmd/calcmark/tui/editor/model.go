@@ -30,7 +30,6 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/CalcMark/go-calcmark/v2/cmd/calcmark/config"
 	"github.com/CalcMark/go-calcmark/v2/cmd/calcmark/tui/components"
-	"github.com/CalcMark/go-calcmark/v2/cmd/calcmark/tui/shared"
 	"github.com/CalcMark/go-calcmark/v2/format/display"
 	implDoc "github.com/CalcMark/go-calcmark/v2/impl/document"
 	"github.com/CalcMark/go-calcmark/v2/spec/document"
@@ -157,7 +156,6 @@ type InputState int
 const (
 	StateDefault      InputState = iota // Normal document editing with live preview and error display
 	StateAutocomplete                   // Autocomplete dropdown active
-	StateGlobals                        // Globals panel active, preview shows global values
 	StateHelp                           // Interactive help overlay with actionable/advisory items
 	StateCommandMenu                    // Command menu popup active
 	StateFilePicker                     // File picker for save/open operations
@@ -174,8 +172,6 @@ func (s InputState) String() string {
 		return "StateDefault"
 	case StateAutocomplete:
 		return "StateAutocomplete"
-	case StateGlobals:
-		return "StateGlobals"
 	case StateHelp:
 		return "StateHelp"
 	case StateCommandMenu:
@@ -294,19 +290,12 @@ type Model struct {
 	// File picker purpose
 	filePickerPurpose FilePickerPurpose // Why the file picker was opened (save or open)
 
-	// Globals panel
-	globalsExpanded bool
-	globalsFocusIdx int
-
-	// Pinned variables
-	pinnedVars  map[string]bool
-	changedVars map[string]bool
-
 	// UI state
 	width        int
 	height       int
 	quitting     bool
 	previewMode  PreviewMode         // Preview pane mode: Full, Minimal, Rendered, Hidden
+	memo         *frameMemo          // Work kept between frames, shared by every copy of the model
 	renderCache  *RenderedBlockCache // Memoized glamour output for TextBlocks in PreviewRendered mode
 	visualScroll *visualScrollState  // Shared visual scroll offset for stable viewport
 	readingNav   *readingNavState    // Visible source lines in Reading mode for cursor snapping
@@ -324,9 +313,6 @@ type Model struct {
 
 	// Styles
 	styles config.Styles
-
-	// Keybindings
-	keys shared.KeyMap
 
 	// Autocomplete state
 	autocompleteState components.AutosuggestState
@@ -364,19 +350,17 @@ func New(doc *document.Document) Model {
 		eval:                nil,
 		mode:                StateDefault,
 		userIsTyping:        false,
-		pinnedVars:          make(map[string]bool),
-		changedVars:         make(map[string]bool),
 		changedBlockIDs:     make(map[string]bool),
 		undoManager:         NewUndoManager(1000),
 		exportFormatOpts:    []string{"text", "cm", "json", "html", "md"},
 		width:               80,
 		height:              24,
 		previewMode:         PreviewFull,
+		memo:                newFrameMemo(),
 		renderCache:         NewRenderedBlockCache(128),
 		visualScroll:        &visualScrollState{},
 		readingNav:          &readingNavState{},
 		styles:              config.GetStyles(),
-		keys:                shared.DefaultKeyMap(),
 		selectionAnchorLine: -1, // No selection initially
 		selectionAnchorCol:  -1,
 	}
@@ -386,9 +370,6 @@ func New(doc *document.Document) Model {
 	// CRITICAL: Transition to StateReady - establishes all invariants
 	// This is the ONLY state transition during initialization
 	m.transitionToReady()
-
-	// Auto-pin all variables
-	m.autoPinVariables()
 
 	// Initialize savedContent to current content (new documents start "saved")
 	m.savedContent = m.getDocumentContent()
@@ -407,6 +388,7 @@ func NewWithFile(filepath string, doc *document.Document) Model {
 // If not called, the zero-value Formatter falls back to en-US defaults.
 func (m *Model) SetFormatter(f display.Formatter) {
 	m.formatter = f
+	m.memo.clear()
 }
 
 // SetDebugKeys enables or disables logging of raw key events to /tmp/cm-keys.log.
@@ -446,28 +428,6 @@ func (m Model) displayFormat(t types.Type) string {
 // ========================================
 // Document accessors
 // ========================================
-
-// builtinConstants contains mathematical constants that should not be pinned.
-// These are always available in the environment and showing them clutters the display.
-var builtinConstants = map[string]bool{
-	"PI":       true,
-	"E":        true,
-	"AVOGADRO": true,
-}
-
-// autoPinVariables pins all user-defined variables in the document.
-// Built-in constants (PI, E) are excluded to avoid cluttering the pinned panel.
-func (m *Model) autoPinVariables() {
-	for _, node := range m.doc.GetBlocks() {
-		if calcBlock, ok := node.Block.(*document.CalcBlock); ok {
-			for _, varName := range calcBlock.Variables() {
-				if !builtinConstants[varName] {
-					m.pinnedVars[varName] = true
-				}
-			}
-		}
-	}
-}
 
 // getDocumentContent returns the document as a string, including frontmatter.
 // CRITICAL: Returns content with trailing newline to preserve line count.
@@ -683,19 +643,9 @@ func (m Model) ScrollOffset() int {
 	return m.scrollOffset
 }
 
-// ShowPreview returns whether preview pane is visible (not hidden).
-func (m Model) ShowPreview() bool {
-	return m.previewMode != PreviewHidden
-}
-
 // ShowSource returns whether source pane is visible.
 func (m Model) ShowSource() bool {
 	return m.previewMode != PreviewReading
-}
-
-// PreviewModeValue returns the current preview mode.
-func (m Model) PreviewModeValue() PreviewMode {
-	return m.previewMode
 }
 
 // Width returns the current width.
@@ -711,16 +661,6 @@ func (m Model) Height() int {
 // IsModified returns whether the document has unsaved changes.
 func (m Model) IsModified() bool {
 	return m.modified
-}
-
-// FilePath returns the current file path.
-func (m Model) FilePath() string {
-	return m.filepath
-}
-
-// Key returns the key map.
-func (m Model) Key() shared.KeyMap {
-	return shared.DefaultKeyMap()
 }
 
 // ========================================

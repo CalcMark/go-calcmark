@@ -42,6 +42,9 @@ func (m Model) View() tea.View {
 	totalWidth := m.width
 	totalHeight := m.height
 
+	m.memo.nextFrame()
+	m.renderCache.nextFrame()
+
 	// Compute line results ONCE per frame and pass to all sub-renderers.
 	// Must happen before height calculation because footer height depends on
 	// whether the cursor line has an error.
@@ -408,7 +411,7 @@ func (m Model) computeAlignedModelFresh(sourceWidth, previewWidth int, results [
 	}
 
 	// Compute with render functions that match view.go behavior
-	return ComputeAlignedModel(input, m.renderCalcLine, func(line string, width int) []string {
+	return ComputeAlignedModel(input, m.renderCalcLines, func(line string, width int) []string {
 		mdRenderer := m.getMarkdownRenderer(width)
 		if mdRenderer != nil {
 			return mdRenderer.RenderLine(line)

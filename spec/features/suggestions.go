@@ -1,6 +1,9 @@
 package features
 
-import "strings"
+import (
+	"strings"
+	"unicode/utf8"
+)
 
 // Suggestion represents an autocompletion suggestion.
 // This type is shared between the TUI editor and the LSP server.
@@ -22,7 +25,28 @@ type SuggestionSource interface {
 
 // MatchesPrefix checks if s starts with prefix (case-insensitive).
 func MatchesPrefix(s string, prefix string) bool {
-	return strings.HasPrefix(strings.ToLower(s), strings.ToLower(prefix))
+	// Completion asks this of every known name on every key press, so the usual
+	// all-ASCII case is compared in place instead of lowercasing two copies.
+	for i := range len(prefix) {
+		if i >= len(s) {
+			return false
+		}
+		a, b := s[i], prefix[i]
+		if a >= utf8.RuneSelf || b >= utf8.RuneSelf {
+			return strings.HasPrefix(strings.ToLower(s), strings.ToLower(prefix))
+		}
+		if asciiLower(a) != asciiLower(b) {
+			return false
+		}
+	}
+	return true
+}
+
+func asciiLower(c byte) byte {
+	if 'A' <= c && c <= 'Z' {
+		return c + 'a' - 'A'
+	}
+	return c
 }
 
 // FilterSuggestions returns suggestions that match the given prefix.

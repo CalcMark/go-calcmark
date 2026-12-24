@@ -3,14 +3,17 @@ package editor
 
 import (
 	"time"
-
-	tea "charm.land/bubbletea/v2"
 )
 
 // undoGroupingDelay is the duration of typing pause that creates an undo boundary.
 // Consecutive typing within this duration groups into a single undo step.
 // Per CONTEXT.md: 1-2 seconds, starting with 1 second.
 const undoGroupingDelay = 1000 * time.Millisecond
+
+// maxUndoText is how many bytes of document text the undo history may hold.
+// Some edits store the whole document before and after, so the number of steps
+// alone doesn't bound the memory.
+const maxUndoText = 64 << 20
 
 // undoGroupMsg is sent when the grouping timer fires to commit the current batch.
 // The batchID field prevents stale timer commits using the same pattern as evalDebounceMsg.
@@ -156,6 +159,15 @@ type UndoBatch struct {
 	Timestamp time.Time
 }
 
+// textBytes returns how much document text the batch holds.
+func (b UndoBatch) textBytes() int {
+	n := 0
+	for _, op := range b.Operations {
+		n += len(op.OldText) + len(op.NewText)
+	}
+	return n
+}
+
 // Reverse returns a slice of reversed operations in reverse order.
 // This is used to undo the entire batch: operations must be reversed
 // in the opposite order they were originally applied.
@@ -176,7 +188,7 @@ func (b UndoBatch) Reverse() []EditOperation {
 // - Soft limit of 1000 states
 // - Oldest states dropped silently when full
 // - Fresh history on file open
-// - Max 2x file size memory budget
+// - Oldest states dropped once their text passes maxUndoText
 //
 // Grouping behavior (from CONTEXT.md):
 // - Timer expiry (1 second pause) -> auto boundary
@@ -207,6 +219,9 @@ type UndoManager struct {
 
 	// maxHistory is the maximum number of batches to keep.
 	maxHistory int
+
+	// textBytes is the document text held by the batches in history.
+	textBytes int
 
 	// groupID is incremented on each AddOperation to invalidate pending timers.
 	// When a timer fires, if its batchID doesn't match groupID, the timer is stale.
@@ -240,19 +255,25 @@ func (m *UndoManager) AddOperation(op EditOperation) {
 	m.groupID++
 }
 
+// push adds a batch to history, dropping the oldest ones while there are too
+// many or they hold too much text. The newest batch always stays.
+func (m *UndoManager) push(batch UndoBatch) {
+	m.textBytes += batch.textBytes()
+	for m.size == m.maxHistory || (m.size > 0 && m.textBytes > maxUndoText) {
+		oldest := (m.head - m.size + m.maxHistory) % m.maxHistory
+		m.textBytes -= m.history[oldest].textBytes()
+		m.history[oldest] = UndoBatch{}
+		m.size--
+	}
+	m.history[m.head] = batch
+	m.head = (m.head + 1) % m.maxHistory
+	m.size++
+}
+
 // GetGroupID returns the current groupID for timer validation.
 // Timer messages compare their batchID against this value to detect staleness.
 func (m *UndoManager) GetGroupID() int {
 	return m.groupID
-}
-
-// CreateGroupCmd returns a tea.Cmd that fires undoGroupMsg after undoGroupingDelay.
-// The message includes the current groupID so stale timers can be detected.
-func (m *UndoManager) CreateGroupCmd() tea.Cmd {
-	batchID := m.groupID
-	return tea.Tick(undoGroupingDelay, func(t time.Time) tea.Msg {
-		return undoGroupMsg{batchID: batchID}
-	})
 }
 
 // CommitBatch finalizes the current operations as a batch in history.
@@ -268,12 +289,7 @@ func (m *UndoManager) CommitBatch() {
 		Timestamp:  time.Now(),
 	}
 
-	// Push to circular buffer
-	m.history[m.head] = batch
-	m.head = (m.head + 1) % m.maxHistory
-	if m.size < m.maxHistory {
-		m.size++
-	}
+	m.push(batch)
 
 	// Reset current batch
 	m.current = make([]EditOperation, 0)
@@ -293,6 +309,7 @@ func (m *UndoManager) Undo() (UndoBatch, bool) {
 
 	batch := m.history[m.head]
 	m.history[m.head] = UndoBatch{}
+	m.textBytes -= batch.textBytes()
 
 	// Push to redo stack
 	m.redoStack = append(m.redoStack, batch)
@@ -314,12 +331,7 @@ func (m *UndoManager) Redo() (UndoBatch, bool) {
 	m.redoStack[lastIdx] = UndoBatch{}
 	m.redoStack = m.redoStack[:lastIdx]
 
-	// Push to circular buffer
-	m.history[m.head] = batch
-	m.head = (m.head + 1) % m.maxHistory
-	if m.size < m.maxHistory {
-		m.size++
-	}
+	m.push(batch)
 
 	return batch, true
 }
@@ -343,6 +355,7 @@ func (m *UndoManager) Clear() {
 	clear(m.current)
 	m.head = 0
 	m.size = 0
+	m.textBytes = 0
 	m.redoStack = m.redoStack[:0]
 	m.current = m.current[:0]
 }

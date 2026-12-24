@@ -155,7 +155,6 @@ func (m Model) handleEnterKeySplit() (tea.Model, tea.Cmd) {
 		m.cursorCol = 0
 		m.editBuf = textAfter
 		m.adjustScrollForCursor()
-		m.autoPinVariables()
 	} else {
 		// Non-frontmatter: use the standard three-step approach
 		m.editBuf = textBefore
@@ -451,7 +450,6 @@ func (m *Model) saveCurrentLine(save bool) {
 				m.doc = newDoc
 				m.fullReEvaluate()
 				m.modified = true
-				m.autoPinVariables()
 			}
 		} else if len(m.GetLines()) > 0 {
 			// Normal case: update existing line
@@ -554,9 +552,6 @@ func (m *Model) redetectBlockTypes() {
 	}
 	m.cursorLine = cursorLine
 	m.cursorCol = cursorCol
-
-	// Auto-pin any new variables
-	m.autoPinVariables()
 }
 
 // updateCurrentLine updates the line at cursorLine with new content.
@@ -591,7 +586,6 @@ func (m *Model) updateCurrentLine(newContent string) {
 		m.frontmatterErr = nil
 		m.doc = newDoc
 		m.fullReEvaluate()
-		m.autoPinVariables()
 		return
 	}
 
@@ -678,9 +672,6 @@ func (m *Model) insertLine(at int) {
 
 	// Adjust scroll to keep cursor visible with margin
 	m.adjustScrollForCursor()
-
-	// Auto-pin any new variables
-	m.autoPinVariables()
 }
 
 // insertLineIntoBlock inserts an empty line at position `at` by modifying the
@@ -749,6 +740,7 @@ func (m *Model) insertLineIntoBlock(at int) {
 func (m *Model) fullReEvaluate() {
 	m.eval = implDoc.NewEvaluator()
 	m.eval.SetDisplayFormatter(m.formatter)
+	defer m.memo.evaluated()
 	if err := m.eval.Evaluate(m.doc); err != nil {
 		m.statusMsg = "Document has errors — see preview pane"
 		m.statusIsErr = true
@@ -757,8 +749,6 @@ func (m *Model) fullReEvaluate() {
 
 // reEvaluate re-evaluates affected blocks after an edit.
 func (m *Model) reEvaluate() {
-	m.changedVars = make(map[string]bool)
-
 	// Use EvaluateAffectedBlocks for incremental evaluation
 	if len(m.changedBlockIDs) > 0 {
 		affectedIDs := make([]string, 0, len(m.changedBlockIDs))
@@ -768,6 +758,7 @@ func (m *Model) reEvaluate() {
 
 		orderedBlocks := m.doc.GetBlocksInDependencyOrder(affectedIDs)
 		m.eval.EvaluateAffectedBlocks(m.doc, orderedBlocks)
+		m.memo.evaluated()
 
 		// Update changedBlockIDs to include ALL affected blocks (including dependents)
 		// This allows the view to show visual feedback for cascading changes
@@ -776,21 +767,6 @@ func (m *Model) reEvaluate() {
 			m.changedBlockIDs[id] = true
 		}
 
-		// Track changed variables
-		for _, id := range orderedBlocks {
-			node, ok := m.doc.GetBlock(id)
-			if !ok {
-				continue
-			}
-			if calcBlock, ok := node.Block.(*document.CalcBlock); ok {
-				for _, varName := range calcBlock.Variables() {
-					m.changedVars[varName] = true
-					if !builtinConstants[varName] {
-						m.pinnedVars[varName] = true
-					}
-				}
-			}
-		}
 	}
 	// Note: changedBlockIDs is NOT cleared here - it persists until the next edit
 	// so the view can show which blocks were affected by the last change
@@ -886,7 +862,6 @@ func (m *Model) deleteLine() {
 		if m.cursorLine >= total && total > 0 {
 			m.cursorLine = total - 1
 		}
-		m.autoPinVariables()
 		return
 	}
 
@@ -976,9 +951,7 @@ func (m Model) insertFrontmatter() (tea.Model, tea.Cmd) {
 	m.editBuf = ""
 	m.editBufLoaded = false // New line — needs loading
 
-	m.globalsExpanded = true
 	m.modified = true
-	m.autoPinVariables()
 
 	// Record the operation for undo/redo
 	op := EditOperation{

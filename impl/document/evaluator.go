@@ -632,25 +632,11 @@ func (e *Evaluator) evaluateCalcBlockSelective(blockID string, block *document.C
 	// 2. Semantic check with the provided environment
 	checker := semantic.NewChecker()
 
-	// Pre-populate checker environment with interpreter's environment,
-	// but EXCLUDE variables that were PREVIOUSLY successfully evaluated in THIS block
+	// The checker sees the interpreter's environment,
+	// but EXCLUDES variables that were PREVIOUSLY successfully evaluated in THIS block
 	// to avoid false redefinition errors during incremental re-evaluation.
 	// If the block's source has changed to define NEW variables, those WILL be checked.
-	previouslyDefinedSet := stringSet(block.Variables())
-	for varName, value := range env.GetAllVariables() {
-		// Skip variables that this block previously defined successfully
-		if _, prev := previouslyDefinedSet[varName]; !prev {
-			checker.GetEnvironment().Set(varName, value)
-		}
-	}
-	// Also register errored variables so the semantic checker treats them as "defined".
-	for varName := range env.GetAllErroredVars() {
-		if _, prev := previouslyDefinedSet[varName]; !prev {
-			if _, alreadySet := checker.GetEnvironment().Get(varName); !alreadySet {
-				checker.GetEnvironment().Set(varName, nil)
-			}
-		}
-	}
+	checker.GetEnvironment().SetOuter(definedBefore{env: env, except: stringSet(block.Variables())})
 
 	// Provide frontmatter context for @directive validation
 	if doc != nil {
@@ -999,8 +985,8 @@ func (e *Evaluator) evaluateCalcBlockWithPass(ctx context.Context, blockID strin
 	// 2. Semantic check with current environment
 	checker := semantic.NewChecker()
 
-	// Pre-populate checker environment with interpreter's environment,
-	// but EXCLUDE variables that were PREVIOUSLY successfully evaluated in THIS block
+	// The checker sees the interpreter's environment,
+	// but EXCLUDES variables that were PREVIOUSLY successfully evaluated in THIS block
 	// to avoid false redefinition errors during incremental re-evaluation.
 	// Note: Variables() may be populated by dependency analysis before evaluation,
 	// so we check if the block has Results to determine if it's been evaluated before.
@@ -1010,23 +996,7 @@ func (e *Evaluator) evaluateCalcBlockWithPass(ctx context.Context, blockID strin
 		previouslyDefinedSet = stringSet(block.Variables())
 	}
 
-	for varName, value := range e.env.GetAllVariables() {
-		// Skip variables that this block previously evaluated successfully
-		if _, prev := previouslyDefinedSet[varName]; prev {
-			continue
-		}
-		checker.GetEnvironment().Set(varName, value)
-	}
-	// Also register errored variables so the semantic checker treats them as "defined".
-	// The interpreter will detect them as errored and produce CascadingError.
-	for varName := range e.env.GetAllErroredVars() {
-		if _, prev := previouslyDefinedSet[varName]; prev {
-			continue
-		}
-		if _, alreadySet := checker.GetEnvironment().Get(varName); !alreadySet {
-			checker.GetEnvironment().Set(varName, nil)
-		}
-	}
+	checker.GetEnvironment().SetOuter(definedBefore{env: e.env, except: previouslyDefinedSet})
 
 	// Provide frontmatter context for @directive validation
 	if doc != nil {
@@ -1157,6 +1127,41 @@ func (e *Evaluator) evaluateCalcBlockWithPass(ctx context.Context, blockID strin
 	block.SetDirty(false)
 
 	return nil
+}
+
+// definedBefore shows the semantic checker the names defined so far. It reads
+// the interpreter's environment in place: copying it for every block made
+// evaluation slower with the square of the document's length.
+//
+// A name whose calculation failed counts as defined, with no value, so using it
+// is reported as blocked by that failure and not as an undefined variable.
+type definedBefore struct {
+	env    *interpreter.Environment
+	except map[string]struct{} // names this block defined last time
+}
+
+func (d definedBefore) Lookup(name string) (types.Type, bool) {
+	if _, skip := d.except[name]; skip {
+		return nil, false
+	}
+	if value, ok := d.env.Get(name); ok {
+		return value, true
+	}
+	_, failed := d.env.GetError(name)
+	return nil, failed
+}
+
+func (d definedBefore) All() map[string]types.Type {
+	all := d.env.GetAllVariables()
+	for name := range d.env.GetAllErroredVars() {
+		if _, ok := all[name]; !ok {
+			all[name] = nil
+		}
+	}
+	for name := range d.except {
+		delete(all, name)
+	}
+	return all
 }
 
 // evalPassState holds per-pass caches computed once per document evaluation

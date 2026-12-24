@@ -115,11 +115,12 @@ type AlignedModelInput struct {
 
 // ComputeAlignedModel computes the visual line alignment from the given inputs.
 // This is a pure function - same inputs always produce same outputs.
-func ComputeAlignedModel(input AlignedModelInput, renderCalcLine func(r LineResult, width int) string, renderMarkdown func(line string, width int) []string) AlignedModel {
-	var sourceLines []AlignedLine
-	var previewLines []AlignedLine
-	sourceToVisual := make(map[int]int)
-	visualToSource := make(map[int]int)
+func ComputeAlignedModel(input AlignedModelInput, renderCalcLine func(r LineResult, width int) []string, renderMarkdown func(line string, width int) []string) AlignedModel {
+	// Most lines take one row, so the result count is a good first size.
+	sourceLines := make([]AlignedLine, 0, len(input.Results))
+	previewLines := make([]AlignedLine, 0, len(input.Results))
+	sourceToVisual := make(map[int]int, len(input.Results))
+	visualToSource := make(map[int]int, len(input.Results))
 
 	// Process results block by block to maintain document structure.
 	// A "block" is either a CalcBlock or TextBlock from the document model.
@@ -431,18 +432,18 @@ func renderPerLinePreview(blockResults []LineResult, input AlignedModelInput, re
 func resolvePreviewLines(
 	lr LineResult, blockLineIdx int, isCalcBlock bool,
 	textCache map[int][]string, input AlignedModelInput,
-	renderCalcLine func(LineResult, int) string,
+	renderCalcLine func(LineResult, int) []string,
 	renderMarkdown func(string, int) []string,
 ) []string {
 	var lines []string
 
 	switch {
 	case isCalcBlock && renderCalcLine != nil:
-		lines = wrapStyledLine(renderCalcLine(lr, input.PreviewWidth), input.PreviewWidth)
+		lines = renderCalcLine(lr, input.PreviewWidth)
 	case !isCalcBlock && lr.Diagnostic != nil && renderCalcLine != nil:
 		// Text block line with a diagnostic (e.g., reserved keyword as variable name)
 		// — render through the calc line renderer to show the warning.
-		lines = wrapStyledLine(renderCalcLine(lr, input.PreviewWidth), input.PreviewWidth)
+		lines = renderCalcLine(lr, input.PreviewWidth)
 	case !isCalcBlock && textCache != nil:
 		lines = textCache[blockLineIdx]
 	case renderMarkdown != nil:
@@ -518,47 +519,6 @@ func (a *AlignedModel) CursorVisualLine(sourceLine int) int {
 		return v
 	}
 	return -1
-}
-
-// SourceLineAt returns the source line index for the given visual line.
-// Returns -1 if the visual line is out of bounds.
-func (a *AlignedModel) SourceLineAt(visualLine int) int {
-	if s, ok := a.VisualToSource[visualLine]; ok {
-		return s
-	}
-	return -1
-}
-
-// VisibleRange calculates the range of visual lines to display given scroll offset and height.
-// Returns (start, end) indices where end is exclusive.
-func (a *AlignedModel) VisibleRange(scrollOffset, height int) (start, end int) {
-	start = max(scrollOffset, 0)
-	if start >= a.TotalVisualLines {
-		start = max(0, a.TotalVisualLines-1)
-	}
-
-	end = min(start+height, a.TotalVisualLines)
-
-	return start, end
-}
-
-// ScrollOffsetForCursor calculates the scroll offset needed to keep the cursor visible.
-// Returns the adjusted scroll offset.
-func (a *AlignedModel) ScrollOffsetForCursor(cursorSourceLine, currentScrollOffset, viewportHeight int) int {
-	cursorVisual := a.CursorVisualLine(cursorSourceLine)
-	if cursorVisual < 0 {
-		return currentScrollOffset
-	}
-
-	// Ensure cursor is within visible range
-	if cursorVisual < currentScrollOffset {
-		return cursorVisual
-	}
-	if cursorVisual >= currentScrollOffset+viewportHeight {
-		return cursorVisual - viewportHeight + 1
-	}
-
-	return currentScrollOffset
 }
 
 // Invariants returns a set of boolean checks for the model's consistency.

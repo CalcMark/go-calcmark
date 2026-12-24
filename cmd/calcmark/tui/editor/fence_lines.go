@@ -140,7 +140,6 @@ func (m Model) handleWrapInFence() (tea.Model, tea.Cmd) {
 	m.doc = newDoc
 	m.frontmatterErr = nil
 	m.fullReEvaluate()
-	m.autoPinVariables()
 	m.ClearSelection()
 	m.cursorLine++ // the opener pushed the line down
 	m.editBuf = ""
@@ -210,7 +209,6 @@ func (m Model) handleEnterAfterOpener() (tea.Model, tea.Cmd) {
 	m.doc = newDoc
 	m.frontmatterErr = nil
 	m.fullReEvaluate()
-	m.autoPinVariables()
 	m.cursorLine = beforeLine + 1
 	m.cursorCol = 0
 	m.editBuf = ""

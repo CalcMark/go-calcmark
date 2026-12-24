@@ -169,7 +169,6 @@ func (m *Model) applyDocReplace(content string) {
 	m.doc = newDoc
 	m.frontmatterErr = nil
 	m.fullReEvaluate()
-	m.autoPinVariables()
 	m.editBufLoaded = false
 }
 

@@ -336,7 +336,6 @@ savings = salary * savings_rate`
 	m.width = 80
 	m.height = 30 // Tall enough to see all content
 	m.previewMode = PreviewFull
-	m.globalsExpanded = true
 
 	allLines := m.GetLines()
 

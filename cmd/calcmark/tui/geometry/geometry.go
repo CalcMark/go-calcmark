@@ -2,47 +2,6 @@ package geometry
 
 import "github.com/mattn/go-runewidth"
 
-// RowGeometry describes the visual layout of a single logical row
-// when rendered in a two-column layout with text wrapping.
-type RowGeometry struct {
-	Height     int      // Number of visual lines needed (max of left, right)
-	LeftLines  []string // Left column visual lines (padded to Height with empty strings)
-	RightLines []string // Right column visual lines (padded to Height with empty strings)
-}
-
-// CalculateRowGeometry computes the visual layout for a single logical row.
-// srcLine is the source text for the left column.
-// resultContent is the result text for the right column (empty string if no result).
-// leftWidth is the available width for the left column.
-// rightWidth is the available width for the right column.
-func CalculateRowGeometry(srcLine, resultContent string, leftWidth, rightWidth int) RowGeometry {
-	leftWrapped := WrapText(srcLine, leftWidth)
-
-	var rightWrapped []string
-	if resultContent != "" {
-		rightWrapped = WrapText(resultContent, rightWidth)
-	}
-
-	h := max(len(leftWrapped), len(rightWrapped))
-	if h == 0 {
-		h = 1
-	}
-
-	finalLeft := make([]string, h)
-	finalRight := make([]string, h)
-
-	for i := range h {
-		if i < len(leftWrapped) {
-			finalLeft[i] = leftWrapped[i]
-		}
-		if i < len(rightWrapped) {
-			finalRight[i] = rightWrapped[i]
-		}
-	}
-
-	return RowGeometry{Height: h, LeftLines: finalLeft, RightLines: finalRight}
-}
-
 // WrapText wraps text to fit within maxWidth, preferring word boundaries.
 // Returns a slice of strings, each fitting within maxWidth.
 // Uses runewidth.StringWidth for correct unicode width handling (CJK, emoji, etc).
@@ -56,7 +15,8 @@ func WrapText(text string, maxWidth int) []string {
 		return []string{""}
 	}
 
-	if runewidth.StringWidth(text) <= maxWidth {
+	// No character is wider than its UTF-8 encoding is long, so short text fits.
+	if len(text) <= maxWidth || runewidth.StringWidth(text) <= maxWidth {
 		return []string{text}
 	}
 
@@ -109,12 +69,4 @@ func WrapText(text string, maxWidth int) []string {
 	}
 
 	return result
-}
-
-// StringWidth returns the visual width of a string, accounting for unicode
-// character widths (CJK double-width, emoji, combining characters).
-// This is a convenience wrapper around runewidth.StringWidth so callers
-// don't need to import the runewidth package directly.
-func StringWidth(s string) int {
-	return runewidth.StringWidth(s)
 }

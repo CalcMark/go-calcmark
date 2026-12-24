@@ -90,8 +90,12 @@ func (m *Model) GetLineResults() []LineResult {
 			// Informational notes ("info") are not errors: they ride
 			// beside the line's value, so they get their own map.
 			diagnostics := b.Diagnostics()
-			diagByLine := make(map[int]*document.Diagnostic)
-			noteByLine := make(map[int]string)
+			var diagByLine map[int]*document.Diagnostic
+			var noteByLine map[int]string
+			if len(diagnostics) > 0 {
+				diagByLine = make(map[int]*document.Diagnostic)
+				noteByLine = make(map[int]string)
+			}
 			for i := range diagnostics {
 				diag := &diagnostics[i]
 				if diag.Line <= 0 {
@@ -205,7 +209,7 @@ func (m *Model) GetLineResults() []LineResult {
 
 				// Get result for this statement if available
 				if stmtIdx < len(stmtResults) && stmtResults[stmtIdx] != nil {
-					lr.Value = m.displayFormat(stmtResults[stmtIdx])
+					lr.Value = m.memo.text(stmtResults[stmtIdx], m.displayFormat)
 					lr.Note = noteByLine[blockLineNum]
 
 					// Check if this result was affected by the scale transform.
@@ -234,7 +238,7 @@ func (m *Model) GetLineResults() []LineResult {
 					if varName := getAssignmentVarName(statements[stmtIdx]); varName != "" {
 						lr.VarName = varName
 					}
-					lr.ReferencedVars = document.ExtractStatementReferences(statements[stmtIdx])
+					lr.ReferencedVars = m.memo.references(statements[stmtIdx])
 				}
 
 				results = append(results, lr)
@@ -249,7 +253,10 @@ func (m *Model) GetLineResults() []LineResult {
 
 			// Build diagnostic map (same pattern as CalcBlock)
 			textDiags := b.Diagnostics()
-			textDiagByLine := make(map[int]*document.Diagnostic)
+			var textDiagByLine map[int]*document.Diagnostic
+			if len(textDiags) > 0 {
+				textDiagByLine = make(map[int]*document.Diagnostic)
+			}
 			for i := range textDiags {
 				d := &textDiags[i]
 				if d.Line > 0 {

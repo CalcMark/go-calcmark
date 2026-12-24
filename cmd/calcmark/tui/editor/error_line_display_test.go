@@ -73,7 +73,7 @@ rent = $1500
 		CursorLine:         0,
 		PreviewMode:        PreviewFull,
 	}
-	aligned := ComputeAlignedModel(input, m.renderCalcLine, nil)
+	aligned := ComputeAlignedModel(input, m.renderCalcLines, nil)
 
 	// Find which preview line contains the error indicator
 	for i, pl := range aligned.PreviewLines {

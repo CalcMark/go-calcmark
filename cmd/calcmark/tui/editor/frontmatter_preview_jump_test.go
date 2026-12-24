@@ -37,7 +37,6 @@ salary = $5000
 	m.width = 80
 	m.height = 24
 	m.previewMode = PreviewFull
-	m.globalsExpanded = true
 
 	// Render the preview with cursor on different frontmatter lines.
 	// The globals panel content should remain at the same vertical positions
@@ -167,7 +166,6 @@ savings = salary * savings_rate
 	m.width = 80
 	m.height = 30 // Taller to fit all content
 	m.previewMode = PreviewFull
-	m.globalsExpanded = true
 
 	// Helper to render preview and find a content line
 	renderAndFindLine := func(cursorLine int, desc string) ([]string, int) {

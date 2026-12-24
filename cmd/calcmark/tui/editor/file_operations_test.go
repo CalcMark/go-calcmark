@@ -69,8 +69,8 @@ func TestOpenFile(t *testing.T) {
 	if m.filepath != tmpFile {
 		t.Errorf("Filepath not set correctly: %s", m.filepath)
 	}
-	if m.pinnedVars["a"] != true || m.pinnedVars["b"] != true {
-		t.Error("Variables should be auto-pinned")
+	if !defines(m, "a") || !defines(m, "b") {
+		t.Error("Variables should be evaluated")
 	}
 
 	// Try opening non-existent file
@@ -1197,10 +1197,10 @@ func TestOpenFileHonoursEmbeddedMode(t *testing.T) {
 	if m.statusIsErr {
 		t.Fatalf("open: %s", m.statusMsg)
 	}
-	if m.pinnedVars["rent"] {
+	if defines(m, "rent") {
 		t.Error("rent is prose in embedded mode, but it was evaluated")
 	}
-	if !m.pinnedVars["a"] {
+	if !defines(m, "a") {
 		t.Error("a, inside the fence, should be evaluated")
 	}
 }

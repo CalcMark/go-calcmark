@@ -4,71 +4,9 @@ package editor
 // These methods compute state that the View() method consumes.
 
 import (
-	"fmt"
-	"strings"
-
 	"github.com/CalcMark/go-calcmark/v2/cmd/calcmark/tui/components"
 	"github.com/CalcMark/go-calcmark/v2/cmd/calcmark/tui/geometry"
-	"github.com/CalcMark/go-calcmark/v2/spec/document"
 )
-
-// getGlobalsCount returns the number of global variables.
-// Returns 0 when frontmatter has parse errors to stay consistent with
-// GetGlobalsPanelState() which returns no globals on error.
-func (m *Model) getGlobalsCount() int {
-	fm := m.doc.GetFrontmatter()
-	if fm == nil || m.frontmatterErr != nil {
-		return 0
-	}
-	return len(fm.Globals) + len(fm.Exchange)
-}
-
-// isFrontmatterStructuralLine returns true if a frontmatter source line is
-// structural (should render as a blank row in the preview pane) rather than
-// a value line (should render with the corresponding formatted value).
-//
-// Structural: --- delimiters, section headers (exchange:, globals:), blanks, comments.
-// Value: indented key-value pairs like "  USD_EUR: 0.6".
-func isFrontmatterStructuralLine(line string) bool {
-	trimmed := strings.TrimSpace(line)
-	if trimmed == "---" || trimmed == "" {
-		return true
-	}
-	if strings.HasPrefix(trimmed, "#") {
-		return true // YAML comment
-	}
-	if trimmed == "exchange:" || trimmed == "globals:" {
-		return true
-	}
-	return false
-}
-
-// buildFrontmatterValueMap builds a map from YAML key names to their formatted
-// display values, using the globals panel state. Keys are normalized (trimmed).
-func (m *Model) buildFrontmatterValueMap() map[string]formattedGlobal {
-	result := make(map[string]formattedGlobal)
-	state := m.GetGlobalsPanelState()
-	for _, g := range state.Globals {
-		result[g.Name] = formattedGlobal{value: g.Value, isExchange: g.IsExchange}
-	}
-	return result
-}
-
-// formattedGlobal holds a formatted global value and its type for rendering.
-type formattedGlobal struct {
-	value      string
-	isExchange bool
-}
-
-// extractFrontmatterKey extracts the YAML key name from a frontmatter value line.
-// For "  USD_EUR: 0.6" returns "USD_EUR". For "  tax_rate: 0.32" returns "tax_rate".
-func extractFrontmatterKey(line string) string {
-	trimmed := strings.TrimSpace(line)
-	if idx := strings.Index(trimmed, ":"); idx > 0 {
-		return trimmed[:idx]
-	}
-	return ""
-}
 
 // GetStatusBarState returns state for the status bar.
 func (m *Model) GetStatusBarState() components.StatusBarState {
@@ -126,102 +64,6 @@ func (m *Model) GetStatusBarState() components.StatusBarState {
 	}
 }
 
-// GetPinnedPanelState returns state for the pinned panel.
-func (m *Model) GetPinnedPanelState(height int) components.PinnedPanelState {
-	vars := m.collectPinnedVariables()
-	return components.PinnedPanelState{
-		Variables: vars,
-		ScrollY:   0,
-		Height:    height,
-	}
-}
-
-// collectPinnedVariables gathers pinned variables for display.
-func (m *Model) collectPinnedVariables() []components.PinnedVar {
-	var result []components.PinnedVar
-	seen := make(map[string]bool)
-
-	// Track frontmatter variables
-	fmVars := make(map[string]bool)
-	if fm := m.doc.GetFrontmatter(); fm != nil {
-		for name := range fm.Globals {
-			fmVars[name] = true
-		}
-	}
-
-	// Collect in document order
-	for _, node := range m.doc.GetBlocks() {
-		if calcBlock, ok := node.Block.(*document.CalcBlock); ok {
-			for _, varName := range calcBlock.Variables() {
-				if !m.pinnedVars[varName] || seen[varName] {
-					continue
-				}
-				seen[varName] = true
-
-				valueStr := "?"
-				if m.eval != nil {
-					env := m.eval.GetEnvironment()
-					if val, ok := env.Get(varName); ok {
-						valueStr = m.displayFormat(val)
-					}
-				}
-
-				result = append(result, components.PinnedVar{
-					Name:          varName,
-					Value:         valueStr,
-					Changed:       m.changedVars[varName],
-					IsFrontmatter: fmVars[varName],
-				})
-			}
-		}
-	}
-
-	return result
-}
-
-// GetGlobalsPanelState returns state for the globals panel.
-// When frontmatter has parse errors (frontmatterErr != nil), returns an empty
-// globals list. Stale values from a previous successful parse must NOT leak
-// into the preview — the user should see no values until the YAML is valid.
-func (m *Model) GetGlobalsPanelState() components.GlobalsPanelState {
-	var globals []components.GlobalVar
-	var errMsg string
-
-	if m.frontmatterErr != nil {
-		errMsg = m.frontmatterErr.Error()
-	}
-
-	// Only populate globals when frontmatter is valid (no parse errors).
-	// When frontmatterErr is set, the fm struct may still contain stale data
-	// from the last successful parse — returning those values would show
-	// incorrect results in the preview pane.
-	fm := m.doc.GetFrontmatter()
-	if fm != nil && m.frontmatterErr == nil {
-		for _, name := range fm.GlobalKeys() {
-			globals = append(globals, components.GlobalVar{
-				Name:       name,
-				Value:      fmt.Sprintf("%v", fm.Globals[name]),
-				IsExchange: false,
-			})
-		}
-		for _, name := range fm.ExchangeKeys() {
-			globals = append(globals, components.GlobalVar{
-				Name:       name,
-				Value:      fm.Exchange[name].StringFixed(4),
-				IsExchange: true,
-			})
-		}
-	}
-
-	return components.GlobalsPanelState{
-		Globals:    globals,
-		Expanded:   m.globalsExpanded,
-		FocusIndex: m.globalsFocusIdx,
-		Focused:    m.mode == StateGlobals,
-		Error:      errMsg,
-	}
-}
-
 // GetAlignedModel computes the aligned model for the given pane widths.
 // Used by tests and non-View() callers to inspect visual alignment.
 func (m *Model) GetAlignedModel(sourceWidth, previewWidth int) *AlignedModel {
@@ -243,7 +85,7 @@ func (m *Model) GetAlignedModel(sourceWidth, previewWidth int) *AlignedModel {
 		input.RenderedTextBlocks = m.renderTextBlocks(previewWidth)
 	}
 
-	aligned := ComputeAlignedModel(input, m.renderCalcLine, func(line string, width int) []string {
+	aligned := ComputeAlignedModel(input, m.renderCalcLines, func(line string, width int) []string {
 		mdRenderer, _ := NewMarkdownRenderer(width)
 		if mdRenderer != nil {
 			return mdRenderer.RenderLine(line)

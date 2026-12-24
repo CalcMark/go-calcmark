@@ -241,3 +241,9 @@ func TestSaveAndExportRightAfterTypingKeepTheLastKeys(t *testing.T) {
 		t.Error("document is marked as changed right after saving")
 	}
 }
+
+// defines reports whether the document gave name a value.
+func defines(m Model, name string) bool {
+	_, ok := m.eval.GetEnvironment().Get(name)
+	return ok
+}

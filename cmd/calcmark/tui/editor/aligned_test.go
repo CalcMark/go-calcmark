@@ -7,11 +7,11 @@ import (
 )
 
 // mockRenderCalcLine returns a simple representation for testing
-func mockRenderCalcLine(r LineResult, width int) string {
+func mockRenderCalcLine(r LineResult, width int) []string {
 	if r.Value != "" {
-		return r.VarName + " = " + r.Value
+		return wrapStyledLine(r.VarName+" = "+r.Value, width)
 	}
-	return ""
+	return []string{""}
 }
 
 // mockRenderMarkdown returns the line as-is for testing
@@ -113,14 +113,6 @@ func TestComputeAlignedModel_WrappedSource(t *testing.T) {
 	// Check mapping: source line 0 maps to visual line 0
 	if v := model.CursorVisualLine(0); v != 0 {
 		t.Errorf("CursorVisualLine(0) = %d, want 0", v)
-	}
-
-	// Check reverse mapping: all wrapped visual lines map back to source line 0
-	for i := 0; i < model.TotalVisualLines; i++ {
-		srcLine := model.SourceLineAt(i)
-		if srcLine < 0 || srcLine > 1 {
-			t.Errorf("SourceLineAt(%d) = %d, want 0 or 1", i, srcLine)
-		}
 	}
 
 	// Check invariants
@@ -229,68 +221,6 @@ func TestComputeAlignedModel_MultipleBlocks(t *testing.T) {
 		if _, ok := model.SourceToVisual[i]; !ok {
 			t.Errorf("Source line %d has no visual mapping", i)
 		}
-	}
-}
-
-func TestAlignedModel_VisibleRange(t *testing.T) {
-	model := AlignedModel{
-		TotalVisualLines: 100,
-	}
-
-	tests := []struct {
-		name         string
-		scrollOffset int
-		height       int
-		wantStart    int
-		wantEnd      int
-	}{
-		{"normal", 10, 20, 10, 30},
-		{"at_top", 0, 20, 0, 20},
-		{"at_bottom", 90, 20, 90, 100},
-		{"past_bottom", 95, 20, 95, 100},
-		{"negative_offset", -5, 20, 0, 20},
-		{"zero_height", 10, 0, 10, 10},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			start, end := model.VisibleRange(tt.scrollOffset, tt.height)
-			if start != tt.wantStart || end != tt.wantEnd {
-				t.Errorf("VisibleRange(%d, %d) = (%d, %d), want (%d, %d)",
-					tt.scrollOffset, tt.height, start, end, tt.wantStart, tt.wantEnd)
-			}
-		})
-	}
-}
-
-func TestAlignedModel_ScrollOffsetForCursor(t *testing.T) {
-	model := AlignedModel{
-		TotalVisualLines: 100,
-		SourceToVisual:   map[int]int{0: 0, 10: 10, 50: 50, 90: 90},
-	}
-
-	tests := []struct {
-		name          string
-		cursorSource  int
-		currentOffset int
-		viewportH     int
-		wantOffset    int
-	}{
-		{"cursor_visible", 10, 5, 20, 5},       // cursor at 10, visible in 5-25
-		{"cursor_above", 10, 30, 20, 10},       // cursor at 10, scroll down
-		{"cursor_below", 50, 10, 20, 31},       // cursor at 50, scroll up
-		{"cursor_at_bottom", 90, 70, 20, 71},   // cursor at 90, just visible
-		{"cursor_not_mapped", 999, 10, 20, 10}, // unmapped cursor, no change
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			got := model.ScrollOffsetForCursor(tt.cursorSource, tt.currentOffset, tt.viewportH)
-			if got != tt.wantOffset {
-				t.Errorf("ScrollOffsetForCursor(%d, %d, %d) = %d, want %d",
-					tt.cursorSource, tt.currentOffset, tt.viewportH, got, tt.wantOffset)
-			}
-		})
 	}
 }
 
