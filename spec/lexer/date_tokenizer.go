@@ -77,64 +77,32 @@ func (l *Lexer) tryReadDateKeyword() (TokenType, bool) {
 
 // peekWord returns the next word without advancing
 func (l *Lexer) peekWord() string {
-	var word []rune
-	pos := l.pos
-
-	for pos < len(l.text) && (unicode.IsLetter(l.text[pos]) || l.text[pos] == '_') {
-		word = append(word, l.text[pos])
-		pos++
+	end := l.pos
+	for end < len(l.text) && (unicode.IsLetter(l.text[end]) || l.text[end] == '_') {
+		end++
 	}
-
-	return string(word)
+	return string(l.text[l.pos:end])
 }
 
 // peekTwoWords returns the next two words separated by space
-func (l *Lexer) peekTwoWords() string {
-	pos := l.pos
-	var result []rune
-	wordsFound := 0
-
-	for pos < len(l.text) && wordsFound < 2 {
-		ch := l.text[pos]
-
-		if unicode.IsLetter(ch) || ch == '_' {
-			result = append(result, ch)
-			pos++
-		} else if ch == ' ' && len(result) > 0 {
-			result = append(result, ch)
-			pos++
-			wordsFound++
-		} else {
-			break
-		}
-	}
-
-	return strings.TrimSpace(string(result))
-}
+func (l *Lexer) peekTwoWords() string { return l.peekWords(2) }
 
 // peekThreeWords returns the next three words separated by spaces.
 // Used for three-word phrases like "this fiscal quarter".
-func (l *Lexer) peekThreeWords() string {
-	pos := l.pos
-	var result []rune
-	wordsFound := 0
+func (l *Lexer) peekThreeWords() string { return l.peekWords(3) }
 
-	for pos < len(l.text) && wordsFound < 3 {
-		ch := l.text[pos]
-
-		if unicode.IsLetter(ch) || ch == '_' {
-			result = append(result, ch)
-			pos++
-		} else if ch == ' ' && len(result) > 0 {
-			result = append(result, ch)
-			pos++
-			wordsFound++
-		} else {
+// peekWords returns up to n words, each ended by a space, without advancing.
+func (l *Lexer) peekWords(n int) string {
+	end := l.pos
+	for found := 0; end < len(l.text) && found < n; end++ {
+		ch := l.text[end]
+		if ch == ' ' && end > l.pos {
+			found++
+		} else if !unicode.IsLetter(ch) && ch != '_' {
 			break
 		}
 	}
-
-	return strings.TrimSpace(string(result))
+	return strings.TrimSpace(string(l.text[l.pos:end]))
 }
 
 // tryReadNotation attempts to read Q1-Q4, FQ1-FQ4, FY26/FY2026, CY26/CY2026 patterns.
@@ -197,15 +165,11 @@ func isAllDigits(s string) bool {
 // peekAlphanumWord returns the next word of letters and digits (no spaces) without advancing.
 // Used for notation patterns like Q1, FQ3, FY2026, CY26.
 func (l *Lexer) peekAlphanumWord() string {
-	var word []rune
-	pos := l.pos
-
-	for pos < len(l.text) && (unicode.IsLetter(l.text[pos]) || unicode.IsDigit(l.text[pos])) {
-		word = append(word, l.text[pos])
-		pos++
+	end := l.pos
+	for end < len(l.text) && (unicode.IsLetter(l.text[end]) || unicode.IsDigit(l.text[end])) {
+		end++
 	}
-
-	return string(word)
+	return string(l.text[l.pos:end])
 }
 
 // tryReadMonthName attempts to read a month name
