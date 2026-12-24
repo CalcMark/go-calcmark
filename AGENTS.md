@@ -24,7 +24,7 @@ You are an expert language designer and implementer for the go-calcmark language
   - ./spec/features/registry.go describe the main features of the language.
   - ./spec/document/frontmatter_registry.go is the source of truth for CalcMark-specific frontmatter keys (`exchange`, `globals`, `scale`, `convert_to`, `measurement`, `fiscal_year_starts`, `calendar_year_offset`, `mode`). They live under one top-level `calcmark:` key (spec/document/frontmatter_namespace.go); every key except `mode` is also read at the top level as the legacy form. LSP hover/completion/documentSymbol and `semantic.CheckFrontmatter` all consult it; non-CalcMark keys pass through untouched in `Frontmatter.Extra`.
 - Use Go for everything
-- Clear separate between the calcmark language specification in the spec directory and the implementation of the language as an interpreter and REPL in the impl directory.
+- Clear separate between the calcmark language specification in the spec directory and the implementation of the language as an interpreter in the impl directory.
   - Dependencies go one way
   - The spec can **never** depend on the implementation.
 - Golden examples in ./testdata are used both as valid and invalid grammar, semantic analysis, and runtime behavior. They are a great way to get oriented as to what the Calcmark language supports and does not support.

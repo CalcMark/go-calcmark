@@ -187,34 +187,3 @@ func RenderStatusBar(state StatusBarState, width int, style StatusBarStyle) stri
 
 	return line1 + "\n" + line2
 }
-
-// RenderMinimalStatusBar renders a compact status bar for narrow terminals.
-func RenderMinimalStatusBar(state StatusBarState, width int, style StatusBarStyle) string {
-	barBg := style.Bar.GetBackground()
-
-	// Just show filename (truncated if needed) and modified indicator
-	name := state.Filename
-	if name == "" {
-		name = "[New]"
-	}
-
-	maxNameLen := width - 10
-	if len(name) > maxNameLen && maxNameLen > 3 {
-		name = name[:maxNameLen-3] + "..."
-	}
-
-	content := style.Filename.Render(name)
-	contentWidth := lipgloss.Width(name)
-	if state.Modified {
-		content += style.Modified.Render(" [+]")
-		contentWidth += 4
-	}
-
-	// Build with explicit padding — 1 char left pad, then content, then fill
-	line := StyledPadding(1, barBg) + content
-	remaining := width - 1 - contentWidth
-	if remaining > 0 {
-		line += StyledPadding(remaining, barBg)
-	}
-	return line
-}

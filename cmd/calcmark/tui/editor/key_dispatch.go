@@ -6,7 +6,6 @@ package editor
 import (
 	"fmt"
 
-	"charm.land/bubbles/v2/key"
 	tea "charm.land/bubbletea/v2"
 )
 
@@ -60,7 +59,7 @@ func (m Model) handleKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	}
 
 	// Handle command menu toggle (Ctrl+H/F1) - works regardless of mode
-	if key.Matches(msg, m.keys.Help) {
+	if k := msg.String(); k == "ctrl+h" || k == "f1" {
 		if m.mode == StateCommandMenu {
 			m.exitOverlay()
 		} else {
@@ -75,8 +74,6 @@ func (m Model) handleKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		return m.handleHelpOverlayKey(msg)
 	case StateAutocomplete:
 		return m.handleAutocompleteKey(msg)
-	case StateGlobals:
-		return m.handleGlobalsKey(msg)
 	case StateCommandMenu:
 		return m.handleCommandMenuKey(msg)
 	case StateFilePicker:

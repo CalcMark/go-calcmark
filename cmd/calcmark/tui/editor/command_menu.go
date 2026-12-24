@@ -195,8 +195,3 @@ func (m Model) executeCommandByName(name string) (tea.Model, tea.Cmd) {
 
 	return m, nil
 }
-
-// GetCommandMenuState returns the command menu state for rendering.
-func (m Model) GetCommandMenuState() CommandMenuState {
-	return m.commandMenuState
-}

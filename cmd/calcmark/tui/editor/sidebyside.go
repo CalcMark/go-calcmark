@@ -95,8 +95,3 @@ func stripResetCodes(s string) string {
 	result = strings.ReplaceAll(result, "\x1b[m", "")
 	return result
 }
-
-// TotalWidth returns the total width of the rendered output (left + divider + right).
-func (s *SideBySide) TotalWidth() int {
-	return s.leftWidth + 1 + s.rightWidth
-}

@@ -41,10 +41,10 @@ func calcBlockCount(doc *document.Document) int {
 
 func TestMarkdownFile_OpensEmbedded(t *testing.T) {
 	m := openMarkdown(t)
-	if m.pinnedVars["rent"] {
+	if defines(m, "rent") {
 		t.Error("rent is prose in a .md file, but it was evaluated")
 	}
-	if !m.pinnedVars["a"] {
+	if !defines(m, "a") {
 		t.Error("a, inside the fence, should be evaluated")
 	}
 }
@@ -86,7 +86,7 @@ func TestMarkdownFile_CtrlGWrapsLineInFence(t *testing.T) {
 	if got := m.getDocumentContent(); got != want {
 		t.Fatalf("content:\n%s\nwant:\n%s", got, want)
 	}
-	if !m.pinnedVars["rent"] {
+	if !defines(m, "rent") {
 		t.Error("rent should be evaluated once it is in a fence")
 	}
 	if m.cursorLine != 3 {

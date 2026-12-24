@@ -34,7 +34,7 @@ cd go-calcmark
 task test      # Run all tests
 task quality   # Lint + modernize + staticcheck
 task build     # Build the cm binary
-task dev       # Start the REPL
+task dev       # Start the editor
 ```
 
 ## Key Directories

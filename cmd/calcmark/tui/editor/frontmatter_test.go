@@ -11,51 +11,6 @@ import (
 	"github.com/cockroachdb/datadriven"
 )
 
-func TestIsFrontmatterStructuralLine(t *testing.T) {
-	tests := []struct {
-		line     string
-		expected bool
-	}{
-		{"---", true},
-		{"  ---  ", true},
-		{"", true},
-		{"   ", true},
-		{"# comment", true},
-		{"  # indented comment", true},
-		{"exchange:", true},
-		{"globals:", true},
-		{"  USD_EUR: 0.85", false},
-		{"  tax_rate: 0.2", false},
-		{"  my_var: 42", false},
-	}
-	for _, tt := range tests {
-		got := isFrontmatterStructuralLine(tt.line)
-		if got != tt.expected {
-			t.Errorf("isFrontmatterStructuralLine(%q) = %v, want %v", tt.line, got, tt.expected)
-		}
-	}
-}
-
-func TestExtractFrontmatterKey(t *testing.T) {
-	tests := []struct {
-		line     string
-		expected string
-	}{
-		{"  USD_EUR: 0.85", "USD_EUR"},
-		{"  tax_rate: 0.2", "tax_rate"},
-		{"  my_var: 42", "my_var"},
-		{"---", ""},
-		{"exchange:", "exchange"},
-		{"", ""},
-	}
-	for _, tt := range tests {
-		got := extractFrontmatterKey(tt.line)
-		if got != tt.expected {
-			t.Errorf("extractFrontmatterKey(%q) = %q, want %q", tt.line, got, tt.expected)
-		}
-	}
-}
-
 // TestFrontmatterRoundTrip verifies that frontmatter is preserved through edit cycles.
 // This is the core regression test for the bug: frontmatter was lost after first edit
 // because getDocumentContent() and GetLines() only iterated blocks, not frontmatter.
@@ -330,11 +285,6 @@ y = 20
 		t.Errorf("Status should be 'Frontmatter inserted', got %q", m.statusMsg)
 	}
 
-	// Verify globals panel is expanded
-	if !m.globalsExpanded {
-		t.Error("Globals panel should be expanded after insert")
-	}
-
 	// Verify modified flag
 	if !m.modified {
 		t.Error("Document should be marked modified after insert")
@@ -396,12 +346,6 @@ x = my_var + 1
 	// Initially no error
 	if m.frontmatterErr != nil {
 		t.Fatal("Should have no frontmatter error initially")
-	}
-
-	// Verify globals panel state reports no error
-	state := m.GetGlobalsPanelState()
-	if state.Error != "" {
-		t.Errorf("GlobalsPanelState.Error should be empty, got %q", state.Error)
 	}
 }
 

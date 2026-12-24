@@ -30,8 +30,8 @@ func TestNew(t *testing.T) {
 	if m.doc != doc {
 		t.Error("Expected document to be set")
 	}
-	if !m.pinnedVars["x"] || !m.pinnedVars["y"] {
-		t.Error("Expected variables to be auto-pinned")
+	if !defines(m, "x") || !defines(m, "y") {
+		t.Error("Expected variables to be evaluated")
 	}
 }
 
@@ -173,17 +173,6 @@ func TestGetStatusBarState(t *testing.T) {
 	}
 }
 
-func TestGetPinnedPanelState(t *testing.T) {
-	doc, _ := document.NewDocument("x = 10\ny = 20\n")
-	m := New(doc)
-
-	state := m.GetPinnedPanelState(10)
-
-	if len(state.Variables) != 2 {
-		t.Errorf("Expected 2 pinned variables, got %d", len(state.Variables))
-	}
-}
-
 func TestGetLineResults(t *testing.T) {
 	doc, _ := document.NewDocument("x = 10\ny = x + 5\n")
 	m := New(doc)
@@ -207,63 +196,6 @@ func TestGetLineResults(t *testing.T) {
 	}
 	if !hasCalcResult {
 		t.Error("Expected to find at least one calc result with variable")
-	}
-}
-
-func TestGlobalsPanelState(t *testing.T) {
-	// Test document with frontmatter globals
-	// Note: exchange format requires FROM_TO keys like USD_EUR
-	content := `---
-globals:
-  tax_rate: 0.25
-exchange:
-  USD_EUR: 0.85
-  USD_GBP: 0.73
----
-income = 5000
-tax = income * @globals.tax_rate`
-
-	doc, err := document.NewDocument(content)
-	if err != nil {
-		t.Fatalf("Failed to create document: %v", err)
-	}
-	m := New(doc)
-
-	state := m.GetGlobalsPanelState()
-
-	// Should have globals from frontmatter
-	if len(state.Globals) < 1 {
-		t.Errorf("Expected at least 1 global, got %d", len(state.Globals))
-	}
-
-	// Check for expected globals
-	var foundTaxRate, foundExchange bool
-	for _, g := range state.Globals {
-		if g.Name == "tax_rate" {
-			foundTaxRate = true
-		}
-		if g.IsExchange && (g.Name == "USD_EUR" || g.Name == "USD_GBP") {
-			foundExchange = true
-		}
-	}
-
-	if !foundTaxRate {
-		t.Error("Expected to find tax_rate global")
-	}
-	if !foundExchange {
-		t.Error("Expected to find exchange rate globals")
-	}
-
-	// Test collapsed/expanded state
-	if state.Expanded {
-		t.Error("Globals should be collapsed by default")
-	}
-
-	// Expand globals
-	m.globalsExpanded = true
-	state = m.GetGlobalsPanelState()
-	if !state.Expanded {
-		t.Error("Globals should be expanded after setting flag")
 	}
 }
 

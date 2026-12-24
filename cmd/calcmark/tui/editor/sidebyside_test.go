@@ -180,16 +180,6 @@ func TestSideBySide_NoGaps(t *testing.T) {
 	}
 }
 
-func TestSideBySide_TotalWidth(t *testing.T) {
-	// TotalWidth includes divider (1 char)
-	// leftContent=30, divider=1, right=50 → total=81
-	sbs := NewSideBySide(30, 50, lipgloss.Color("236"), lipgloss.Color("235"))
-
-	if sbs.TotalWidth() != 81 {
-		t.Errorf("TotalWidth() = %d, expected 81", sbs.TotalWidth())
-	}
-}
-
 // =============================================================================
 // Phase 10 PREVIEW-XX Requirements Tests
 // =============================================================================

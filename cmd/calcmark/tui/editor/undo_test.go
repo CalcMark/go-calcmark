@@ -780,24 +780,6 @@ func TestUndoGroupMsg_StaleTimer(t *testing.T) {
 	}
 }
 
-// TestUndoManager_CreateGroupCmd tests that CreateGroupCmd returns a valid tea.Cmd.
-func TestUndoManager_CreateGroupCmd(t *testing.T) {
-	m := NewUndoManager(100)
-
-	// Add an operation to have a non-zero groupID
-	m.AddOperation(EditOperation{Type: OpInsert, NewText: "test"})
-
-	// CreateGroupCmd should return a non-nil tea.Cmd
-	cmd := m.CreateGroupCmd()
-	if cmd == nil {
-		t.Error("CreateGroupCmd() returned nil")
-	}
-
-	// We can't easily test the tea.Tick behavior without running the bubbletea
-	// runtime, but we can verify the command is created and the groupID is captured
-	// The actual timer firing and message handling is tested in integration tests
-}
-
 // TestUndoResetsEditBufLoaded verifies that undo resets editBufLoaded
 // so the cursor line's content is freshly loaded from the document.
 //

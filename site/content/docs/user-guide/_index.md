@@ -77,7 +77,7 @@ The CalcMark editor provides keyboard shortcuts for common actions. Press **Ctrl
 
 ## Locale Formatting {#locale-formatting}
 
-CalcMark can format output numbers using locale-specific decimal and thousands separators. This affects how results are displayed in all output modes (editor, REPL, eval, convert).
+CalcMark can format output numbers using locale-specific decimal and thousands separators. This affects how results are displayed in all output modes (editor, eval, convert).
 
 ### Setting Your Locale
 

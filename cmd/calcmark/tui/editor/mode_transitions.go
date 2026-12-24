@@ -110,9 +110,5 @@ func (m *Model) resetForNewDocument(doc *document.Document, eval *implDoc.Evalua
 		m.renderCache.Clear()
 	}
 
-	m.pinnedVars = make(map[string]bool)
-	m.changedVars = make(map[string]bool)
-	m.autoPinVariables()
-
 	m.transitionToReady()
 }

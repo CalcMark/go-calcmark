@@ -229,7 +229,6 @@ func (m *Model) DeleteSelection() (deletedText string, cmd tea.Cmd) {
 			m.frontmatterErr = nil
 			m.doc = newDoc
 			m.fullReEvaluate()
-			m.autoPinVariables()
 		}
 
 		m.cursorLine = startLine

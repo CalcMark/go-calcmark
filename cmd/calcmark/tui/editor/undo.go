@@ -3,8 +3,6 @@ package editor
 
 import (
 	"time"
-
-	tea "charm.land/bubbletea/v2"
 )
 
 // undoGroupingDelay is the duration of typing pause that creates an undo boundary.
@@ -244,15 +242,6 @@ func (m *UndoManager) AddOperation(op EditOperation) {
 // Timer messages compare their batchID against this value to detect staleness.
 func (m *UndoManager) GetGroupID() int {
 	return m.groupID
-}
-
-// CreateGroupCmd returns a tea.Cmd that fires undoGroupMsg after undoGroupingDelay.
-// The message includes the current groupID so stale timers can be detected.
-func (m *UndoManager) CreateGroupCmd() tea.Cmd {
-	batchID := m.groupID
-	return tea.Tick(undoGroupingDelay, func(t time.Time) tea.Msg {
-		return undoGroupMsg{batchID: batchID}
-	})
 }
 
 // CommitBatch finalizes the current operations as a batch in history.

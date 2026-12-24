@@ -6,7 +6,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/CalcMark/go-calcmark/v2/cmd/calcmark/tui/components"
 	"github.com/CalcMark/go-calcmark/v2/spec/document"
 )
 
@@ -320,7 +319,6 @@ func TestDependencyChainUpdate(t *testing.T) {
 	}
 }
 
-// TestPinnedVariablesUpdate tests that pinned variables are updated on edits.
 // TestMarkdownInCalcBlockNoError tests that markdown content in CalcBlocks
 // doesn't show unhelpful "undefined_variable" errors in preview.
 func TestMarkdownInCalcBlockNoError(t *testing.T) {
@@ -342,61 +340,6 @@ func TestMarkdownInCalcBlockNoError(t *testing.T) {
 			// The view layer uses document.Detector.IsCalculation() to determine
 			// if a line should show calc error or render as markdown
 		}
-	}
-}
-
-func TestPinnedVariablesUpdate(t *testing.T) {
-	doc, _ := document.NewDocument("total = 100\ntax = total * 0.1\n")
-	m := New(doc)
-
-	// Variables should be auto-pinned
-	if !m.pinnedVars["total"] {
-		t.Error("Expected 'total' to be auto-pinned")
-	}
-	if !m.pinnedVars["tax"] {
-		t.Error("Expected 'tax' to be auto-pinned")
-	}
-
-	// Get pinned panel state
-	state := m.GetPinnedPanelState(10)
-	t.Logf("Pinned variables: %+v", state.Variables)
-
-	// Find tax variable
-	var taxVar *components.PinnedVar
-	for i := range state.Variables {
-		if state.Variables[i].Name == "tax" {
-			taxVar = &state.Variables[i]
-			break
-		}
-	}
-
-	if taxVar == nil {
-		t.Fatal("Expected to find 'tax' in pinned variables")
-	}
-	if taxVar.Value != "10" {
-		t.Errorf("Expected tax=10 (100*0.1), got %s", taxVar.Value)
-	}
-
-	// Change total from 100 to 200
-	m.cursorLine = 0
-	// User is always able to edit - load editBuf
-	m.loadCurrentLineIntoEditBuffer()
-	m.editBuf = "total = 200"
-	m.updateCurrentLine(m.editBuf)
-	m.reEvaluate()
-	m.saveCurrentLine(true)
-
-	// Get updated pinned panel state
-	state = m.GetPinnedPanelState(10)
-	for i := range state.Variables {
-		if state.Variables[i].Name == "tax" {
-			taxVar = &state.Variables[i]
-			break
-		}
-	}
-
-	if taxVar.Value != "20" {
-		t.Errorf("Expected tax=20 (200*0.1) after edit, got %s", taxVar.Value)
 	}
 }
 

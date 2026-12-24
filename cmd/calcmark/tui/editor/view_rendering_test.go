@@ -801,18 +801,6 @@ zstd_compressed = compress(500 MB, zstd)`
 				m.statusMsg = ""
 			},
 		},
-		{
-			name: "globals expanded",
-			mutate: func(m *Model) {
-				m.globalsExpanded = true
-			},
-		},
-		{
-			name: "globals collapsed",
-			mutate: func(m *Model) {
-				m.globalsExpanded = false
-			},
-		},
 	}
 
 	for _, tc := range testCases {

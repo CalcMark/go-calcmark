@@ -49,8 +49,7 @@ func TestLoadDocumentWithEvalErrors(t *testing.T) {
 
 	t.Run("absolute path outside cwd loads successfully", func(t *testing.T) {
 		// Regression: cm ~/Downloads/some.cm failed with
-		// "file must be within current directory" because loadDocument
-		// used validateFilePath (cwd-restricted) instead of validateReadFilePath.
+		// "file must be within current directory".
 		tmpDir := t.TempDir()
 		path := filepath.Join(tmpDir, "outside-cwd.cm")
 		if err := os.WriteFile(path, []byte("x = 42\n"), 0644); err != nil {

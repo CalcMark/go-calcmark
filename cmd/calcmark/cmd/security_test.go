@@ -17,31 +17,6 @@ func createTempCMFile(t *testing.T, dir, name, content string) string {
 	return path
 }
 
-func TestValidateFilePath_CwdRestriction(t *testing.T) {
-	// validateFilePath (used by TUI/edit) requires files within cwd.
-	// Create a file in a temp dir outside cwd to verify it's rejected.
-	tmpDir := t.TempDir()
-	path := createTempCMFile(t, tmpDir, "test.cm", "x = 1")
-
-	err := validateFilePath(path)
-	if err == nil {
-		t.Fatal("expected error for file outside cwd, got nil")
-	}
-	if !strings.Contains(err.Error(), "file must be within current directory") {
-		t.Fatalf("unexpected error: %v", err)
-	}
-}
-
-func TestValidateFilePath_CwdAllowed(t *testing.T) {
-	// Files within cwd should pass validateFilePath.
-	path := createTempCMFile(t, ".", "test-cwd.cm", "x = 1")
-	t.Cleanup(func() { os.Remove(path) })
-
-	if err := validateFilePath(path); err != nil {
-		t.Fatalf("expected no error for file in cwd, got: %v", err)
-	}
-}
-
 func TestValidateReadFilePath_AllowsAbsolutePaths(t *testing.T) {
 	// validateReadFilePath (used by eval/convert) should allow files anywhere.
 	tmpDir := t.TempDir()
