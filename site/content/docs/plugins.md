@@ -131,7 +131,7 @@ Each part has a color to click and a switch that turns its color off. The sample
 
 The default colors adjust to light and dark themes. A color you pick is used in both, so check it in the theme you use at night too.
 
-If you write [CSS snippets](https://help.obsidian.md/snippets), you can set these variables instead, for example to use a different color in each theme. A snippet written for `.theme-dark` or `.theme-light`, like the one below, wins over a color chosen in Settings.
+If you write [CSS snippets](https://obsidian.md/help/snippets), you can set these variables instead, for example to use a different color in each theme. A snippet written for `.theme-dark` or `.theme-light`, like the one below, wins over a color chosen in Settings.
 
 | Variable | Colors |
 |----------|--------|
