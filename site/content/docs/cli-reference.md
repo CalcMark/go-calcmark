@@ -281,7 +281,7 @@ cm fences post.md                              # One file's fences as JSON
 cm fences --hugo content -o data/calcmark.json # Data file for the Hugo module
 ```
 
-Each fence has `index`, `ordinal` (its position among all code fences, as Hugo's `.Ordinal` counts), `line` and `lines`; each line has `source`, and `result` or `error`, plus `variable` and `blank` where they apply.
+Each fence has `index`, `ordinal` (its position among all code fences, as Hugo's `.Ordinal` counts), `line` and `lines`; each line has `source`, and `result` or `error`, plus `variable` and `blank` where they apply. `tokens` splits each line's `source` into names, functions, keywords and the text between them, for coloring; see [Results as JSON](/docs/hugo/#json).
 
 ## `cm open` {#open}
 

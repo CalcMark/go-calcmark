@@ -3,6 +3,7 @@ package calcmark
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/CalcMark/go-calcmark/v2/format"
@@ -10,6 +11,8 @@ import (
 	impldoc "github.com/CalcMark/go-calcmark/v2/impl/document"
 	"github.com/CalcMark/go-calcmark/v2/impl/embedded"
 	"github.com/CalcMark/go-calcmark/v2/spec/document"
+	"github.com/CalcMark/go-calcmark/v2/spec/highlight"
+	"github.com/CalcMark/go-calcmark/v2/spec/types"
 )
 
 // FenceOptions controls how FenceResults formats values.
@@ -31,6 +34,10 @@ type Fence struct {
 	Line int `json:"line"`
 	// Lines holds one entry per line inside the fence.
 	Lines []FenceLine `json:"lines"`
+	// Tokens splits the source of each entry of Lines into names, functions,
+	// keywords and the text between them, for coloring. Joined, a line's
+	// tokens are its source. Absent when the fence can't be evaluated.
+	Tokens [][]highlight.Token `json:"tokens,omitempty"`
 	// Error is set when the fence can't be evaluated as a whole.
 	Error string `json:"error,omitempty"`
 }
@@ -76,6 +83,7 @@ func FenceResults(source string, opts FenceOptions) ([]Fence, error) {
 		}
 	}
 	ordinals := fenceOrdinals(source)
+	names := tableNames(eval)
 
 	fences := []Fence{}
 	for _, seg := range segments {
@@ -96,6 +104,7 @@ func FenceResults(source string, opts FenceOptions) ([]Fence, error) {
 			}
 		} else {
 			f.Lines = fenceLines(cb, df)
+			f.Tokens = fenceTokens(f.Lines, names)
 		}
 		fences = append(fences, f)
 	}
@@ -123,6 +132,45 @@ func fenceLines(cb *document.CalcBlock, df display.Formatter) []FenceLine {
 		lines = append(lines, fl)
 	}
 	return lines
+}
+
+// tableNames returns the names of the document's named tables, which fences
+// can use without a line that defines them.
+func tableNames(eval *impldoc.Evaluator) map[string]bool {
+	names := map[string]bool{}
+	for name, value := range eval.GetEnvironment().GetAllVariables() {
+		if _, ok := value.(*types.Table); ok {
+			names[name] = true
+		}
+	}
+	return names
+}
+
+// fenceTokens splits each line for coloring. names holds the names defined
+// above the fence; the names its lines define are added to it.
+func fenceTokens(lines []FenceLine, names map[string]bool) [][]highlight.Token {
+	tokens := make([][]highlight.Token, 0, len(lines))
+	for _, fl := range lines {
+		line := highlight.Line(fl.Source, func(name string) bool { return names[name] })
+		if fl.Variable != "" {
+			names[fl.Variable] = true
+		} else {
+			line = withoutDefinition(line) // a line that failed defines nothing
+		}
+		tokens = append(tokens, line)
+	}
+	return tokens
+}
+
+// withoutDefinition returns the tokens with a defined name left plain.
+func withoutDefinition(tokens []highlight.Token) []highlight.Token {
+	out := slices.Clone(tokens)
+	for i := range out {
+		if out[i].Kind == highlight.Definition {
+			out[i].Kind = ""
+		}
+	}
+	return out
 }
 
 // splitFenceLines splits a fence body into lines without a trailing empty one.

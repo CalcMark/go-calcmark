@@ -33,6 +33,8 @@ Each fence has:
   ordinal  its position among all fenced code blocks, from 0 (Hugo's .Ordinal)
   line     the line of its opening fence, from 1
   lines    one entry per line: source, result, variable, error, blank
+  tokens   one list per line: its source in pieces, each with a text and,
+           for coloring, a kind: definition, variable, function or keyword
 
 With --hugo, the argument is a Hugo content directory. Every .md file in it
 with a cm fence goes into one JSON object keyed by its path relative to the

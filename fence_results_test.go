@@ -1,6 +1,7 @@
 package calcmark
 
 import (
+	"slices"
 	"strings"
 	"testing"
 )
@@ -87,4 +88,55 @@ func sameLines(a, b []FenceLine) bool {
 		}
 	}
 	return true
+}
+
+// Tools colour a line's source from its tokens. A name is a variable only
+// where it already has a value, in this fence or one above it.
+func TestFenceResults_TokensNameThePartsOfEachLine(t *testing.T) {
+	fences, err := FenceResults("```cm\nrent = 1000\n\nbad = nope + rent\n```\n\n"+
+		"```cm\nyear = avg(rent, 2) as napkin\nbad * 2\n```\n", FenceOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, f := range fences {
+		if len(f.Tokens) != len(f.Lines) {
+			t.Fatalf("got tokens for %d lines, want %d", len(f.Tokens), len(f.Lines))
+		}
+		for i, tokens := range f.Tokens {
+			source := ""
+			for _, tok := range tokens {
+				source += tok.Text
+				if tok.Kind != "" {
+					got = append(got, string(tok.Kind)+" "+tok.Text)
+				}
+			}
+			if source != f.Lines[i].Source {
+				t.Errorf("tokens join to %q, want %q", source, f.Lines[i].Source)
+			}
+		}
+	}
+	want := []string{
+		"definition rent",
+		"variable rent", // bad failed, so it defines nothing
+		"definition year", "function avg", "variable rent", "keyword as", "keyword napkin",
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("got  %q\nwant %q", got, want)
+	}
+}
+
+// A named table in the page's prose is a name its fences can use.
+func TestFenceResults_TokensKnowNamedTables(t *testing.T) {
+	src := "<!-- table: rates (role, rate) -->\n| Role | Rate |\n|------|------|\n| Senior | $250 |\n\n```cm\ncosts = rates.rate * 2\n```\n"
+	fences, err := FenceResults(src, FenceOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tok := range fences[0].Tokens[0] {
+		if tok.Text == "rates.rate" && tok.Kind == "variable" {
+			return
+		}
+	}
+	t.Errorf("rates.rate is not a variable: %+v", fences[0].Tokens[0])
 }

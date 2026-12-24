@@ -29,7 +29,7 @@ The flat costs {{< calcmark "rent" >}} a month.
 
 ` + "```python\nprint(1)\n```" + `
 
-` + "```cm\nyear = rent * 12\n\nbad = nope + 1\n```\n"
+` + "```cm\nyear = rent * 12\n\nbad = nope + 1\ntypical = avg(rent, deposit) as napkin\n```\n"
 
 // hugoModuleExpected is the module's HTML for modulePost's fences. Sites
 // style and script against it, so a change here is a change for them.
@@ -80,7 +80,9 @@ func TestHugoModule_ShowsResultsBesideFences(t *testing.T) {
 	page := readFile(t, filepath.Join(site, "public", "posts", "rent", "index.html"))
 	for _, want := range []string{
 		"The flat costs <span class=\"calcmark-inline\">$1,000.00</span> a month",
-		"<code>deposit = rent * 2</code>",
+		`<span class="calcmark-definition">deposit</span> = <span class="calcmark-variable">rent</span> * 2</code>`,
+		`<span class="calcmark-function">avg</span>(`,
+		`<span class="calcmark-keyword">napkin</span>`,
 		`<span class="calcmark-value">$2,000.00</span>`,
 		`<span class="calcmark-value">$12,000.00</span>`, // the second fence used the first
 		`class="calcmark-error"`,                         // bad = nope + 1
@@ -128,6 +130,24 @@ func TestHugoModule_SiteStylesheetReplacesTheModules(t *testing.T) {
 	}
 }
 
+// Results made by a cm from before it wrote tokens still show, uncolored.
+func TestHugoModule_ShowsResultsWithoutTokens(t *testing.T) {
+	const post = "---\ntitle: Old\ntags: [home]\n---\n```cm\nrent = $1000\n```\n"
+	site := buildModuleSite(t, map[string]string{
+		"content/posts/old.md": post,
+		"data/calcmark.json": `{"posts/old.md":{"0":{"index":0,"ordinal":0,"line":4,` +
+			`"lines":[{"source":"rent = $1000","result":"$1,000.00","variable":"rent"}]}}}`,
+		// Its shortcode needs data this site doesn't have.
+		"content/posts/rent.md": "---\ntitle: Rent\ntags: [home]\n---\n",
+	})
+	page := readFile(t, filepath.Join(site, "public", "posts", "old", "index.html"))
+	for _, want := range []string{"<code>rent = $1000</code>", `<span class="calcmark-value">$1,000.00</span>`} {
+		if !strings.Contains(page, want) {
+			t.Errorf("built page is missing %q:\n%s", want, page)
+		}
+	}
+}
+
 // moduleFences returns the page's fences as built, each ending in a newline.
 func moduleFences(page string) string {
 	var out strings.Builder
@@ -171,8 +191,13 @@ func TestHugoModule_EveryStyleHookIsDocumented(t *testing.T) {
 			hooks[class] = true
 		}
 	}
-	for _, name := range regexp.MustCompile(`--calcmark-[a-z-]+`).FindAllString(readFile(t, hugoModuleCSS), -1) {
+	css := readFile(t, hugoModuleCSS)
+	for _, name := range regexp.MustCompile(`--calcmark-[a-z-]+`).FindAllString(css, -1) {
 		hooks[name] = true
+	}
+	// Some classes are put together in the template, so read them here too.
+	for _, class := range regexp.MustCompile(`\.(calcmark-[a-z-]+)`).FindAllStringSubmatch(css, -1) {
+		hooks[class[1]] = true
 	}
 	if !hooks["calcmark-value"] || !hooks["--calcmark-result-color"] {
 		t.Fatalf("expected classes and variables in the templates, found %v", hooks)
@@ -202,6 +227,21 @@ func TestHugoModule_StyleKeepsThemesOutAndLetsSitesIn(t *testing.T) {
 		if !strings.HasPrefix(selector, ":where(") {
 			t.Errorf("selector %q outranks a site's own class rules; wrap it in :where()", selector)
 		}
+	}
+}
+
+// Each part of a line the module marks has a look, set by its own variable,
+// and mixed from the page's text color so it reads on light and dark pages.
+func TestHugoModule_ColorsNamesFunctionsAndKeywords(t *testing.T) {
+	css := readFile(t, hugoModuleCSS)
+	for _, kind := range []string{"variable", "function", "keyword"} {
+		rule := cssRule(t, css, ":where(.calcmark-"+kind+")")
+		if !strings.Contains(rule, "color: var(--calcmark-"+kind+"-color, color-mix(in srgb, currentColor") {
+			t.Errorf("%s has no color of its own mixed from the page's:%s", kind, rule)
+		}
+	}
+	if rule := cssRule(t, css, ":where(.calcmark-definition)"); !strings.Contains(rule, "var(--calcmark-definition-color,") {
+		t.Errorf("a definition has no tint of its own:%s", rule)
 	}
 }
 

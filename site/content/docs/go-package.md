@@ -327,6 +327,8 @@ for _, f := range fences {
 
 `Fence.Index` counts cm fences only; `Fence.Ordinal` counts every fenced code block on the page. Fences share one top-down scope and the document's frontmatter, exactly as in `cm convert --embedded`.
 
+`Fence.Tokens` has one list per line that splits its source for coloring. Each token has a `Text` and a `Kind`: `definition`, `variable`, `function`, `keyword`, or empty for everything else. The texts of a line's tokens join to its source.
+
 ## The Type System
 
 Every CalcMark value is a `types.Type`. The concrete types are in `github.com/CalcMark/go-calcmark/spec/types`:
