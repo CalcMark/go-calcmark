@@ -298,6 +298,8 @@ func (m Model) handleDefaultKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		return m.handleDeleteKey()
 	case "ctrl+p":
 		return m.handleCtrlP()
+	case "ctrl+backspace", "alt+backspace", "ctrl+w":
+		return m.handleDeleteWordKey()
 	case "ctrl+k":
 		// Delete current line
 		return m.handleDeleteLine()

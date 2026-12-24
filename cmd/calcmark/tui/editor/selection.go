@@ -46,14 +46,12 @@ func (m *Model) collapseSelectionTo(line, col int) {
 	m.undoManager.ForceBoundary()
 
 	if line != m.cursorLine {
-		// Cross-line: flush dirty buffer before moving
-		if m.editBufLoaded {
-			m.saveCurrentLine(true)
-		}
+		// Cross-line: flush a dirty buffer before moving
+		m.loadCurrentLineIntoEditBuffer()
+		m.saveCurrentLineAndMoveTo(line)
 		m.editBufLoaded = false
 	}
 
-	m.cursorLine = line
 	m.cursorCol = col
 	m.ClearSelection()
 	m.adjustScrollForCursor()
@@ -337,18 +335,17 @@ func (m *Model) DeleteSelection() (deletedText string, cmd tea.Cmd) {
 // SelectAll selects all text in the document.
 // Sets anchor to 0,0 and moves cursor to end of last line.
 func (m *Model) SelectAll() {
-	lines := m.GetLines()
-	if len(lines) == 0 {
+	if m.TotalLines() == 0 {
 		// Empty document - nothing to select
 		return
 	}
 
+	// Move the cursor to the end of the last line, saving the line it leaves.
+	m.prepareNavigation(true)
+	m.saveCurrentLineAndMoveTo(m.TotalLines() - 1)
+	m.cursorCol = runeLen(m.editBuf)
+
 	// Set anchor at document start
 	m.selectionAnchorLine = 0
 	m.selectionAnchorCol = 0
-
-	// Move cursor to end of last line
-	m.cursorLine = len(lines) - 1
-	lastLine := lines[m.cursorLine]
-	m.cursorCol = runeLen(lastLine)
 }

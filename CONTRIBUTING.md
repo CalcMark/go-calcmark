@@ -15,7 +15,7 @@ This guide is for developers who want to extend the CalcMark language or contrib
 
 ### Prerequisites
 
-- Go 1.21 or later
+- Go 1.26 or later
 - [Task](https://taskfile.dev/) for running development commands
 - [Node.js](https://nodejs.org/) 20+ (for building the VS Code extension)
 - (Optional) [golangci-lint](https://golangci-lint.run/) for additional strict linting

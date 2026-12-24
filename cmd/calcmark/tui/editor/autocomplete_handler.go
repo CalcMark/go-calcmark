@@ -108,6 +108,43 @@ func (m Model) triggerAutocomplete() (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
+// bindSuggestionSource points autocomplete at this copy of the model. Every
+// Update works on a new copy and each edit replaces its document and evaluator,
+// so a source bound once would only ever know the document as it was opened.
+func (m *Model) bindSuggestionSource() {
+	if m.combinedSource == nil {
+		m.combinedSource = NewCombinedSuggestionSource(nil, nil, nil)
+		m.suggestionSource = m.combinedSource
+	}
+	m.combinedSource.CursorLine = m.cursorLine
+	m.combinedSource.getVariables = m.variableValues
+	m.combinedSource.getDefinedLines = m.variableDefinitionLines
+	m.combinedSource.getFrontmatter = m.doc.GetFrontmatter
+}
+
+// variableValues returns every variable in the document with its shown value.
+func (m *Model) variableValues() map[string]string {
+	if m.eval == nil {
+		return nil
+	}
+	values := make(map[string]string)
+	for name, val := range m.eval.GetEnvironment().GetAllVariables() {
+		values[name] = m.displayFormat(val)
+	}
+	return values
+}
+
+// variableDefinitionLines returns the line each variable is defined on.
+func (m *Model) variableDefinitionLines() map[string]int {
+	lines := make(map[string]int)
+	for _, lr := range m.GetLineResults() {
+		if lr.VarName != "" {
+			lines[lr.VarName] = lr.LineNum
+		}
+	}
+	return lines
+}
+
 // updateAutocompleteState checks for suggestions at current prefix and updates popup state.
 // Called after every character typed to show/hide the popup automatically.
 func (m *Model) updateAutocompleteState() {
@@ -129,13 +166,7 @@ func (m *Model) updateAutocompleteState() {
 		return
 	}
 
-	if m.suggestionSource == nil {
-		return
-	}
-
-	if m.combinedSource != nil {
-		m.combinedSource.CursorLine = m.cursorLine
-	}
+	m.bindSuggestionSource()
 
 	suggestions := m.suggestionSource.GetSuggestions(prefix)
 

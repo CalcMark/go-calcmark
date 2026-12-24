@@ -8,6 +8,7 @@ import (
 	"charm.land/lipgloss/v2"
 	"github.com/CalcMark/go-calcmark/v2/cmd/calcmark/tui/components"
 	"github.com/CalcMark/go-calcmark/v2/cmd/calcmark/tui/geometry"
+	"github.com/charmbracelet/x/ansi"
 )
 
 // padToWidth pads a string to exactly width visual columns (no truncation).
@@ -43,15 +44,12 @@ func colorToANSIBgParams(c color.Color) string {
 	return fmt.Sprintf("48;2;%d;%d;%d", r>>8, g>>8, b>>8)
 }
 
-// maintainBackground ensures a background color persists through ANSI resets in glamour output.
-// Glamour emits \x1b[0m (full reset) between styled spans, which clears the background back
-// to terminal default. This replaces each reset with reset+re-apply-bg, preventing bleed-through
-// in table cells, styled spans, and other glamour-rendered content.
+// maintainBackground keeps a background color through the resets inside a styled line.
+// A reset between two spans clears every attribute, the background included, so the
+// background is set again after each one. Resets come in two spellings.
 func maintainBackground(line string, bg color.Color) string {
-	bgSeq := "\x1b[" + colorToANSIBgParams(bg) + "m"
-	// Prepend bg, and after every reset re-apply it.
-	result := bgSeq + strings.ReplaceAll(line, "\x1b[0m", "\x1b[0m"+bgSeq)
-	return result
+	seq := ansi.Style{}.BackgroundColor(bg).String()
+	return seq + strings.NewReplacer("\x1b[0m", "\x1b[0m"+seq, "\x1b[m", "\x1b[m"+seq).Replace(line)
 }
 
 // replaceBackground swaps all occurrences of oldBg with newBg in glamour-rendered ANSI output,
@@ -64,13 +62,9 @@ func maintainBackground(line string, bg color.Color) string {
 func replaceBackground(line string, oldBg, newBg color.Color) string {
 	oldParams := colorToANSIBgParams(oldBg)
 	newParams := colorToANSIBgParams(newBg)
-	newSeq := "\x1b[" + newParams + "m"
 	// Replace old bg params with new bg params inside any SGR sequence.
 	// This handles both standalone \x1b[48;2;R;G;Bm and combined \x1b[38;...;48;2;R;G;Bm.
-	result := strings.ReplaceAll(line, oldParams, newParams)
-	// Also maintain new bg through resets.
-	result = newSeq + strings.ReplaceAll(result, "\x1b[0m", "\x1b[0m"+newSeq)
-	return result
+	return maintainBackground(strings.ReplaceAll(line, oldParams, newParams), newBg)
 }
 
 // ensureLinesAreFullWidth ensures every line in a multi-line string is exactly the target width.
@@ -88,18 +82,15 @@ func ensureLinesAreFullWidth(content string, width int, bg color.Color) string {
 //
 // Handles ANSI escape codes correctly:
 //   - Uses lipgloss.Width() to measure visual width (ignores escape sequences)
-//   - Strips ANSI reset codes to prevent them from clearing the applied background
+//   - Sets the background again after each reset inside the content
 //   - Wraps content + padding together so background covers the full width
 func overlayPadLine(content string, targetWidth int, bg color.Color) string {
-	// Strip reset codes so they don't clear our background
-	content = stripResetCodes(content)
-
 	visualWidth := lipgloss.Width(content)
 	if visualWidth < targetWidth {
 		content += strings.Repeat(" ", targetWidth-visualWidth)
 	}
 
-	return lipgloss.NewStyle().Background(bg).Render(content)
+	return maintainBackground(content, bg) + "\x1b[0m"
 }
 
 // wrapStyledLine wraps a line containing ANSI escape codes using visual width.
@@ -284,102 +275,16 @@ func overlayPopupOnLines(lines []string, popup string, row, col int) []string {
 }
 
 // overlayStringAt overlays overlay on base starting at column col.
-// Handles ANSI escape codes properly using lipgloss.Width for visual width.
-// Preserves ANSI state from the base line so that text after the overlay
-// retains its original styling (backgrounds, colors).
-//
-// The base line may use either multi-segment ANSI (separate style per component)
-// or single-envelope ANSI (one background wrapping the entire line, as produced
-// by SideBySide.padLine()). Both cases are handled correctly by tracking ALL
-// ANSI sequences seen while scanning the base, then replaying them after the
-// overlay's reset to re-establish the base line's styling context.
+// Columns are what the reader sees: escape sequences take none and wide
+// characters take two. Text to the right of the overlay keeps its styling,
+// because cutting from the left keeps the sequences that came before the cut.
 func overlayStringAt(base, overlay string, col int) string {
-	baseRunes := []rune(base)
-	overlayRunes := []rune(overlay)
-
-	// Collect all non-reset ANSI escape sequences from the base as we scan.
-	// After the overlay, we replay these to restore the base's styling context.
-	// This handles the single-envelope case where stripResetCodes() removed all
-	// internal resets, leaving only the opening \x1b[48;2;R;G;Bm at the start.
-	var baseANSIState []rune
-
-	var result []rune
-
-	// Copy base characters up to col, tracking ANSI state
-	visualCol := 0
-	baseIdx := 0
-	for baseIdx < len(baseRunes) && visualCol < col {
-		r := baseRunes[baseIdx]
-		result = append(result, r)
-		if r == '\x1b' {
-			// Collect this escape sequence for state tracking
-			var esc []rune
-			esc = append(esc, r)
-			for baseIdx < len(baseRunes)-1 && baseRunes[baseIdx] != 'm' {
-				baseIdx++
-				result = append(result, baseRunes[baseIdx])
-				esc = append(esc, baseRunes[baseIdx])
-			}
-			escStr := string(esc)
-			if escStr != "\x1b[0m" && escStr != "\x1b[m" {
-				baseANSIState = append(baseANSIState, esc...)
-			}
-		} else {
-			visualCol++
-		}
-		baseIdx++
+	left := ansi.Truncate(base, col, "")
+	left += strings.Repeat(" ", col-lipgloss.Width(left))
+	right := ansi.TruncateLeft(base, col+lipgloss.Width(overlay), "")
+	const reset = "\x1b[0m"
+	if strings.Contains(left, "\x1b") {
+		left += reset // the base's styling must not reach into the overlay
 	}
-
-	// Pad with spaces if base is shorter than col
-	for visualCol < col {
-		result = append(result, ' ')
-		visualCol++
-	}
-
-	// Append the overlay
-	result = append(result, overlayRunes...)
-
-	// Reset after overlay to prevent overlay styles from bleeding into base text
-	result = append(result, []rune("\x1b[0m")...)
-
-	// Skip the overlaid portion of base using VISUAL width of overlay.
-	// Continue collecting ANSI state from the skipped region.
-	overlayVisualWidth := lipgloss.Width(overlay)
-	for baseIdx < len(baseRunes) && overlayVisualWidth > 0 {
-		r := baseRunes[baseIdx]
-		if r == '\x1b' {
-			var esc []rune
-			for baseIdx < len(baseRunes) {
-				esc = append(esc, baseRunes[baseIdx])
-				if baseRunes[baseIdx] == 'm' {
-					baseIdx++
-					break
-				}
-				baseIdx++
-			}
-			escStr := string(esc)
-			if escStr == "\x1b[0m" || escStr == "\x1b[m" {
-				// Reset clears all state
-				baseANSIState = baseANSIState[:0]
-			} else {
-				baseANSIState = append(baseANSIState, esc...)
-			}
-		} else {
-			overlayVisualWidth--
-			baseIdx++
-		}
-	}
-
-	// Replay accumulated ANSI state to restore the base line's styling.
-	// This covers both cases:
-	// - Single-envelope: the opening \x1b[48;2;...m was captured in the first loop
-	// - Multi-segment: all non-reset codes from both loops are accumulated
-	result = append(result, baseANSIState...)
-
-	// Append rest of base
-	if baseIdx < len(baseRunes) {
-		result = append(result, baseRunes[baseIdx:]...)
-	}
-
-	return string(result)
+	return left + overlay + reset + right
 }

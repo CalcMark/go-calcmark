@@ -113,7 +113,7 @@ run observe=scroll
 key pgdown
 ----
 -- scroll:
-cursorLine=12 scrollOffset=3 totalLines=22 visibleHeight=10
+cursorLine=8 scrollOffset=0 totalLines=22 visibleHeight=10
 cursorInView=true hasTopMargin=true hasBottomMargin=true
 
 # Test Page Up

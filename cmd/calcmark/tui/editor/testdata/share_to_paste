@@ -1,12 +1,9 @@
 # Test pasting into Share To Gist description field via bracketed paste.
 # Bug: paste was routed to document body instead of shareDescription field.
 
-# Navigate to Share To Gist overlay via command menu (index 18)
+# Navigate to Share To Gist overlay via command menu (index 16)
 run observe=debug
 key ctrl+h
-key down
-key down
-key down
 key down
 key down
 key down

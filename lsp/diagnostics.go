@@ -346,7 +346,7 @@ func toLSPDiagnostic(d specDoc.Diagnostic) protocol.Diagnostic {
 		},
 		Severity: &severity,
 		Code:     &protocol.IntegerOrString{Value: code},
-		Source:   strPtr(serverName),
+		Source:   new(serverName),
 		Message:  message,
 		Data:     data,
 	}
@@ -365,5 +365,3 @@ func toLSPSeverity(severity string) protocol.DiagnosticSeverity {
 		return protocol.DiagnosticSeverityInformation
 	}
 }
-
-func strPtr(s string) *string { return &s }

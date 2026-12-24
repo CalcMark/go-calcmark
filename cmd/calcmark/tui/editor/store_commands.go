@@ -12,14 +12,6 @@ import (
 	"github.com/atotto/clipboard"
 )
 
-func init() {
-	// Add store commands to the command menu (native builds only).
-	EditorCommands = append(EditorCommands,
-		Command{Name: "Share To Gist", Accelerator: "", Description: "Share document as GitHub Gist", Category: "file"},
-		Command{Name: "Open From Gist", Accelerator: "", Description: "Open a GitHub Gist", Category: "file"},
-	)
-}
-
 // executeShareToGist runs the share-to-gist workflow:
 // 1. Check gh availability
 // 2. Check auth (offer interactive login if needed)
@@ -64,6 +56,7 @@ func (m Model) executeShareToGist() (tea.Model, tea.Cmd) {
 	}
 
 	// Auth is good — perform the share in a goroutine
+	m.flushTyping()
 	content := m.getDocumentContent()
 	filename := resolveFilename(m.filepath)
 	description := m.shareDescription

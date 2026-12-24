@@ -344,8 +344,7 @@ func TestKnownKeysCompleteness(t *testing.T) {
 // collectMapstructureKeys recursively collects dotted key paths from mapstructure tags.
 func collectMapstructureKeys(t reflect.Type, prefix string) []string {
 	var keys []string
-	for i := range t.NumField() {
-		field := t.Field(i)
+	for field := range t.Fields() {
 		tag := field.Tag.Get("mapstructure")
 		if tag == "" || tag == "-" {
 			continue

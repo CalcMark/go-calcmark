@@ -716,11 +716,10 @@ func (e *Evaluator) evaluateCalcBlockSelective(blockID string, block *document.C
 			}
 
 			// Create diagnostic based on error type
-			var cascErr *interpreter.CascadingError
 			diag := document.Diagnostic{
 				Message: evalErr.Error(),
 			}
-			if errors.As(evalErr, &cascErr) {
+			if cascErr, ok := errors.AsType[*interpreter.CascadingError](evalErr); ok {
 				diag.Code = diagCodeCascadingError
 				diag.Severity = "hint"
 				diag.Detailed = cascErr.VarName
@@ -1097,11 +1096,10 @@ func (e *Evaluator) evaluateCalcBlockWithPass(ctx context.Context, blockID strin
 			}
 
 			// Create diagnostic based on error type
-			var cascErr *interpreter.CascadingError
 			diag := document.Diagnostic{
 				Message: err.Error(),
 			}
-			if errors.As(err, &cascErr) {
+			if cascErr, ok := errors.AsType[*interpreter.CascadingError](err); ok {
 				diag.Code = diagCodeCascadingError
 				diag.Severity = "hint"
 				diag.Detailed = cascErr.VarName

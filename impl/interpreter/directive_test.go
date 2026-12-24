@@ -29,12 +29,10 @@ func (m *mockDirectiveResolver) ResolveGlobal(name string) (types.Type, bool, er
 	return v, ok, nil
 }
 
-func decPtr(v decimal.Decimal) *decimal.Decimal { return &v }
-
 func TestEvalDirectiveRef_ScaleNumeric(t *testing.T) {
 	interp := NewInterpreter()
 	interp.SetDirectiveResolver(&mockDirectiveResolver{
-		scaleFactor: decPtr(decimal.NewFromInt(3)),
+		scaleFactor: new(decimal.NewFromInt(3)),
 	})
 
 	results, err := interp.Eval([]ast.Node{
@@ -58,7 +56,7 @@ func TestEvalDirectiveRef_ScaleNumeric(t *testing.T) {
 func TestEvalDirectiveRef_ScaleMapForm(t *testing.T) {
 	interp := NewInterpreter()
 	interp.SetDirectiveResolver(&mockDirectiveResolver{
-		scaleFactor: decPtr(decimal.NewFromInt(4)),
+		scaleFactor: new(decimal.NewFromInt(4)),
 	})
 
 	results, err := interp.Eval([]ast.Node{
@@ -126,7 +124,7 @@ func TestEvalDirectiveRef_GlobalsCurrency(t *testing.T) {
 func TestEvalDirectiveRef_ArithmeticWithScale(t *testing.T) {
 	interp := NewInterpreter()
 	interp.SetDirectiveResolver(&mockDirectiveResolver{
-		scaleFactor: decPtr(decimal.NewFromInt(2)),
+		scaleFactor: new(decimal.NewFromInt(2)),
 	})
 
 	// x = 100

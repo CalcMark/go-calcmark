@@ -114,6 +114,26 @@ go test ./cmd/calcmark/tui/editor -run Catwalk -v -args -rewrite
 go test ./cmd/calcmark/tui/editor -run "TestEditorCatwalk/edit_variable" -v
 ```
 
+Clipboard tests need a display. On a server without one, install `xclip` and
+`xvfb` and put `xvfb-run -a` in front of the command, also with `-rewrite`.
+
+## Watching the Editor in a Real Terminal
+
+`task check:tui` builds `cm`, then drives it with [VHS](https://github.com/charmbracelet/vhs)
+in a real terminal of about 80 by 24. Each tape in `scripts/tui-checks/` checks
+one thing, fails if the screen or the saved file is wrong, and leaves a GIF and
+screenshots in `dist/tui-checks/`. `lsp.tape` does the same for the language
+server, in Neovim.
+
+```bash
+task check:tui                                    # every check
+vhs scripts/tui-checks/page-keys.tape             # one check
+CM=/path/to/older/cm vhs scripts/tui-checks/page-keys.tape   # against another build
+```
+
+`Wait+Screen /pattern/` is what makes a tape fail. Set `VHS_NO_SANDBOX=1` when
+running as root in a container.
+
 ## Test Coverage Goals
 
 Every user-facing bug should have a catwalk test that:

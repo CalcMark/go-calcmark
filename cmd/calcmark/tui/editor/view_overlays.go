@@ -86,15 +86,25 @@ func (m Model) renderAutocompletePopup() string {
 
 // calculatePopupScreenPosition computes where to place the popup on screen.
 // Returns (row, col) as screen coordinates.
-func (m Model) calculatePopupScreenPosition(contentHeight int) (row, col int) {
-	// The cursor visual position in the content area
-	visualCursorRow := m.cursorLine - m.scrollOffset
+func (m Model) calculatePopupScreenPosition(contentHeight int, aligned alignedPanes) (row, col int) {
+	// The cursor line's first row in the content area, counting wrapped lines.
+	first := resolveVisualLine(aligned.sourceToVisual, m.cursorLine)
+	visualCursorRow := first - m.visualScroll.offset
+
+	// The line being typed may wrap; the popup goes below its last row.
+	extraRows := 0
+	for _, sl := range aligned.sourceLines[min(first+1, len(aligned.sourceLines)):] {
+		if !sl.isWrapped || sl.sourceLineIdx != m.cursorLine {
+			break
+		}
+		extraRows++
+	}
 
 	// Account for source header row (1 line: "Source")
 	headerRows := 1
 
 	// Screen row for popup (below cursor)
-	row = headerRows + visualCursorRow + 1
+	row = headerRows + visualCursorRow + extraRows + 1
 
 	// Ensure popup fits on screen
 	// Height = top border (1) + items + hint (1) + bottom border (1) + optional scroll indicator (1)
@@ -161,15 +171,20 @@ func (m Model) renderCommandMenuPopup() string {
 	lines = append(lines, o.SepRow())
 
 	// Command items — show accelerator and name
+	var items []string
 	for i, cmd := range commands {
 		content := fmt.Sprintf(" %-12s %s", cmd.Accelerator, cmd.Name)
 
 		if i == selected {
-			lines = append(lines, o.WrapRow(o.PadLine(content, theme.PopupSelectedFg, o.SelectedBg, true)))
+			items = append(items, o.WrapRow(o.PadLine(content, theme.PopupSelectedFg, o.SelectedBg, true)))
 		} else {
-			lines = append(lines, o.WrapRow(o.PadLine(content, theme.Text, o.ItemBg, false)))
+			items = append(items, o.WrapRow(o.PadLine(content, theme.Text, o.ItemBg, false)))
 		}
 	}
+
+	// Title, separator, hint and the two borders take 5 rows.
+	shown, _ := visibleRows(items, 0, selected, m.height-5)
+	lines = append(lines, shown...)
 
 	// Hint row
 	lines = append(lines, o.HintRow(" ↑↓ navigate  Enter select  Esc close"))
@@ -222,8 +237,8 @@ func (m Model) renderFilePickerOverlay() string {
 
 	// File picker view — split into lines, pad each with ANSI-aware padding.
 	// The filepicker View() output contains ANSI escape codes for directory
-	// coloring and cursor highlighting, so we use overlayPadLine which strips
-	// ANSI resets and applies background consistently.
+	// coloring and cursor highlighting, so we use overlayPadLine, which
+	// keeps the background through every reset.
 	pickerView := m.filePicker.View()
 
 	for pl := range strings.SplitSeq(pickerView, "\n") {

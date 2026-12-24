@@ -69,8 +69,7 @@ func (f *currencyCaseFix) diagnostic(severity string, stmt ast.Node, lineOff int
 // lacks only an exchange rate. Any other error is returned as it is.
 // interp and env hold the statement's scope.
 func explainEvalError(err error, source []string, stmt ast.Node, interp *interpreter.Interpreter, env *interpreter.Environment) error {
-	var cascading *interpreter.CascadingError
-	if errors.As(err, &cascading) {
+	if _, ok := errors.AsType[*interpreter.CascadingError](err); ok {
 		return err
 	}
 	fix, ok := findCurrencyCase(source, stmt, env, func(code string) bool {

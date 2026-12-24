@@ -111,11 +111,14 @@ func (m Model) computeVisualScroll(aligned alignedPanes, visibleLines int) int {
 	maxOffset := max(0, len(aligned.sourceLines)-visibleLines)
 	offset = min(offset, maxOffset)
 
-	// Only adjust if cursor is outside the current viewport.
-	offset = min(offset, cursorVisualLine)
-	if cursorVisualLine >= offset+visibleLines {
-		offset = cursorVisualLine - visibleLines + 1
+	// Only adjust if part of the cursor line is outside the current viewport.
+	// A line that wraps takes several rows; its first row wins if they don't all fit.
+	lastRow := cursorVisualLine
+	for lastRow+1 < len(aligned.sourceLines) && aligned.sourceLines[lastRow+1].sourceLineIdx == m.cursorLine {
+		lastRow++
 	}
+	offset = max(offset, lastRow-visibleLines+1)
+	offset = min(offset, cursorVisualLine)
 
 	// Persist for next frame.
 	m.visualScroll.offset = offset
@@ -180,6 +183,9 @@ func (m Model) renderSourcePaneAligned(width, height int, aligned alignedPanes) 
 			// Show edit buffer with cursor - handle wrapping
 			editLines := m.renderEditLineWrapped(contentWidth)
 			for j, editLine := range editLines {
+				if linesWritten >= visibleLines {
+					break
+				}
 				var completeLine string
 				if j > 0 {
 					// Continuation lines have no line number

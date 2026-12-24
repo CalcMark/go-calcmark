@@ -7,12 +7,9 @@ run observe=debug
 -- debug:
 mode=StateDefault cursorLine=0 cursorCol=0 cursorVisual=0 cursorHighlight=0 scrollOffset=0 totalSource=4 totalVisual=4 editBuf="" selectionAnchorLine=-1 selectionAnchorCol=-1 sourcePreviewMatch=true cursorInBounds=true highlightMatch=true mappingComplete=true
 
-# Open command menu with Ctrl+H, navigate down to "Share To Gist" (index 18), press Enter
+# Open command menu with Ctrl+H, navigate down to "Share To Gist" (index 16), press Enter
 run observe=debug
 key ctrl+h
-key down
-key down
-key down
 key down
 key down
 key down
@@ -44,9 +41,6 @@ mode=StateDefault cursorLine=0 cursorCol=0 cursorVisual=0 cursorHighlight=0 scro
 # Open share overlay again, toggle visibility and type description
 run observe=debug
 key ctrl+h
-key down
-key down
-key down
 key down
 key down
 key down

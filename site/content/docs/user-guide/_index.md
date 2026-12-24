@@ -26,7 +26,7 @@ This guide covers everything you need to use CalcMark effectively -- from editor
 
 ## Editor Shortcuts {#editor-shortcuts}
 
-The CalcMark editor provides keyboard shortcuts for common actions. Press **F1** for full help inside the editor.
+The CalcMark editor provides keyboard shortcuts for common actions. Press **Ctrl+H** or **F1** for the command menu, and choose **Full Help** at the bottom of it for every shortcut.
 
 ### File {#shortcuts-file}
 
@@ -47,11 +47,11 @@ The CalcMark editor provides keyboard shortcuts for common actions. Press **F1**
 | Ctrl+K | Delete current line |
 | Ctrl+G | Wrap the line or selection in a `cm` fence |
 | Ctrl+F | Add YAML frontmatter |
-| Ctrl+A | Select all |
+| ⌘A | Select all |
 | Ctrl+C | Copy selection |
 | Ctrl+X | Cut selection |
 | Ctrl+V | Paste |
-| Ctrl+Backspace | Delete word |
+| Ctrl+W / Opt+Backspace / Ctrl+Backspace | Delete the word before the cursor |
 
 ### View {#shortcuts-view}
 
@@ -66,11 +66,13 @@ The CalcMark editor provides keyboard shortcuts for common actions. Press **F1**
 |----------|--------|
 | Opt+Left / Opt+B | Move to previous word |
 | Opt+Right / Opt+F | Move to next word |
-| Ctrl+Home | Jump to document start |
-| Ctrl+End | Jump to document end |
+| ⌘Left / Ctrl+A / Home | Jump to line start |
+| ⌘Right / Ctrl+E / End | Jump to line end |
+| ⌘Up / Opt+Up / Ctrl+Home | Jump to document start |
+| ⌘Down / Opt+Down / Ctrl+End | Jump to document end |
 | Ctrl+Left / Ctrl+Right | Move word left/right |
-| Ctrl+D | Scroll down half page |
-| Ctrl+U | Scroll up half page |
+| PgDn | Move down one page |
+| PgUp | Move up one page |
 | Shift+Arrow | Extend selection |
 
 ## Locale Formatting {#locale-formatting}
