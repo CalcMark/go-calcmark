@@ -231,7 +231,7 @@ func createMinimalStyle() ansi.StyleConfig {
 		H1: ansi.StyleBlock{
 			Margin: &zero,
 			StylePrimitive: ansi.StylePrimitive{
-				Bold:            boolPtr(true),
+				Bold:            new(true),
 				Color:           &h1Color,
 				BackgroundColor: &pvBg,
 			},
@@ -239,7 +239,7 @@ func createMinimalStyle() ansi.StyleConfig {
 		H2: ansi.StyleBlock{
 			Margin: &zero,
 			StylePrimitive: ansi.StylePrimitive{
-				Bold:            boolPtr(true),
+				Bold:            new(true),
 				Color:           &h2Color,
 				BackgroundColor: &pvBg,
 			},
@@ -247,7 +247,7 @@ func createMinimalStyle() ansi.StyleConfig {
 		H3: ansi.StyleBlock{
 			Margin: &zero,
 			StylePrimitive: ansi.StylePrimitive{
-				Bold:            boolPtr(true),
+				Bold:            new(true),
 				Color:           &textBright,
 				BackgroundColor: &pvBg,
 			},
@@ -255,7 +255,7 @@ func createMinimalStyle() ansi.StyleConfig {
 		H4: ansi.StyleBlock{
 			Margin: &zero,
 			StylePrimitive: ansi.StylePrimitive{
-				Bold:            boolPtr(true),
+				Bold:            new(true),
 				Color:           &textColor,
 				BackgroundColor: &pvBg,
 			},
@@ -298,7 +298,7 @@ func createMinimalStyle() ansi.StyleConfig {
 				Prefix:          "│ ",
 				Color:           &quoteColor,
 				BackgroundColor: &pvBg,
-				Italic:          boolPtr(true),
+				Italic:          new(true),
 			},
 		},
 		HorizontalRule: ansi.StylePrimitive{
@@ -321,17 +321,17 @@ func createMinimalStyle() ansi.StyleConfig {
 			},
 		},
 		Emph: ansi.StylePrimitive{
-			Italic:          boolPtr(true),
+			Italic:          new(true),
 			Color:           &textColor,
 			BackgroundColor: &pvBg,
 		},
 		Strong: ansi.StylePrimitive{
-			Bold:            boolPtr(true),
+			Bold:            new(true),
 			Color:           &textBright,
 			BackgroundColor: &pvBg,
 		},
 		Strikethrough: ansi.StylePrimitive{
-			CrossedOut:      boolPtr(true),
+			CrossedOut:      new(true),
 			Color:           &textMuted,
 			BackgroundColor: &pvBg,
 		},
@@ -339,13 +339,13 @@ func createMinimalStyle() ansi.StyleConfig {
 		Link: ansi.StylePrimitive{
 			Color:           &linkColor,
 			BackgroundColor: &pvBg,
-			Underline:       boolPtr(true),
+			Underline:       new(true),
 		},
 		// LinkText: styles the visible "[text]" portion of markdown links.
 		LinkText: ansi.StylePrimitive{
 			Color:           &linkColor,
 			BackgroundColor: &pvBg,
-			Underline:       boolPtr(true),
+			Underline:       new(true),
 		},
 		Image: ansi.StylePrimitive{
 			Color:           &textMuted,
@@ -364,9 +364,9 @@ func createMinimalStyle() ansi.StyleConfig {
 					BackgroundColor: &pvBg,
 				},
 			},
-			CenterSeparator: stringPtr("┼"),
-			ColumnSeparator: stringPtr("│"),
-			RowSeparator:    stringPtr("─"),
+			CenterSeparator: new("┼"),
+			ColumnSeparator: new("│"),
+			RowSeparator:    new("─"),
 		},
 		Text: ansi.StylePrimitive{
 			BackgroundColor: &pvBg,
@@ -385,12 +385,4 @@ func resolveThemeColor(ac compat.AdaptiveColor) string {
 	}
 	r, g, b, _ := c.RGBA()
 	return fmt.Sprintf("#%02x%02x%02x", r>>8, g>>8, b>>8)
-}
-
-func boolPtr(v bool) *bool {
-	return &v
-}
-
-func stringPtr(v string) *string {
-	return &v
 }

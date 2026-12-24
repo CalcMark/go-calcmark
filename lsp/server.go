@@ -200,7 +200,7 @@ func (s *Server) initialize(_ *glsp.Context, params *protocol.InitializeParams) 
 	return protocol.InitializeResult{
 		Capabilities: protocol.ServerCapabilities{
 			TextDocumentSync: &protocol.TextDocumentSyncOptions{
-				OpenClose: boolPtr(true),
+				OpenClose: new(true),
 				Change:    &syncKind,
 			},
 			CompletionProvider: &protocol.CompletionOptions{
@@ -314,8 +314,7 @@ func (s *Server) evaluateAs(source string, editingLine int, mode specDoc.Mode) *
 	defer cancel()
 
 	doc, err := embedded.ParseDocumentInMode(source, editingLine, mode)
-	var badSettings *specDoc.FrontmatterError
-	if errors.As(err, &badSettings) {
+	if badSettings, ok := errors.AsType[*specDoc.FrontmatterError](err); ok {
 		snap.missing = badSettings.Missing
 		snap.Diagnostics = append(snap.Diagnostics, wrongEntryDiagnostics(badSettings.Problems)...)
 		snap.Diagnostics = append(snap.Diagnostics, noValueDiagnostics(snap.missing, editingLine)...)
@@ -392,5 +391,3 @@ func (s *Server) renderHTML(snap *DocumentSnapshot) string {
 	}
 	return buf.String()
 }
-
-func boolPtr(b bool) *bool { return &b }

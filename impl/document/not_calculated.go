@@ -18,8 +18,7 @@ import (
 func notCalculatedMessage(line string, parseErr error) (msg, detail string) {
 	trimmed := strings.TrimSpace(line)
 
-	var tooLong *lexer.LimitError
-	if errors.As(parseErr, &tooLong) {
+	if tooLong, ok := errors.AsType[*lexer.LimitError](parseErr); ok {
 		return "this line isn't calculated: " + tooLong.Message, ""
 	}
 	if inner, ok := listItemCalculation(trimmed); ok {

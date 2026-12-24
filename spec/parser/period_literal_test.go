@@ -74,9 +74,9 @@ func TestParser_SpecificDate_ProducesDateLiteralWithExplicitDay(t *testing.T) {
 	}{
 		{"April 1", "1", nil},
 		{"April 15", "15", nil},
-		{"Apr 1 2026", "1", strptr("2026")},
-		{"April 15 2026", "15", strptr("2026")},
-		{"December 25 2026", "25", strptr("2026")},
+		{"Apr 1 2026", "1", new("2026")},
+		{"April 15 2026", "15", new("2026")},
+		{"December 25 2026", "25", new("2026")},
 	}
 	for _, tc := range cases {
 		t.Run(tc.input, func(t *testing.T) {
@@ -147,8 +147,6 @@ func TestParser_BareMonthFlowsThroughEndOf(t *testing.T) {
 		t.Errorf("end of April: inner Keyword = %q, want %q", rdl.Keyword, "this April")
 	}
 }
-
-func strptr(s string) *string { return &s }
 
 // --- U7: BetweenExpr productions ---
 

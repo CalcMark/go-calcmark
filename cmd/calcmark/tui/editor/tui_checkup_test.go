@@ -87,7 +87,7 @@ func TestPageKeysShowEveryLine(t *testing.T) {
 		m = send(m, press(tea.KeyPgDown))
 		seen += strings.Join(screen(m), "\n")
 	}
-	for _, line := range strings.Split(strings.TrimSpace(numberedLines(60)), "\n") {
+	for line := range strings.SplitSeq(strings.TrimSpace(numberedLines(60)), "\n") {
 		if !strings.Contains(seen, line) {
 			t.Errorf("paging through the document never showed %q", line)
 		}

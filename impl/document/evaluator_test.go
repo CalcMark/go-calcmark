@@ -789,8 +789,7 @@ func TestErrorRecovery_CascadingError(t *testing.T) {
 
 	// The error for c should be a CascadingError
 	cErr, _ := env.GetError("c")
-	var cascErr *interpreter.CascadingError
-	if !errors.As(cErr, &cascErr) {
+	if cascErr, ok := errors.AsType[*interpreter.CascadingError](cErr); !ok {
 		t.Errorf("Expected CascadingError for 'c', got %T: %v", cErr, cErr)
 	} else if cascErr.VarName != "a" {
 		t.Errorf("Expected cascading error VarName='a', got %q", cascErr.VarName)

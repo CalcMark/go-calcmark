@@ -15,7 +15,7 @@ func TestDateValidation_February30(t *testing.T) {
 	dateLiteral := &ast.DateLiteral{
 		Month: "February",
 		Day:   "30",
-		Year:  strPtr("2025"),
+		Year:  new("2025"),
 		Range: &ast.Range{},
 	}
 
@@ -119,7 +119,7 @@ func TestDateValidation_InvalidDays(t *testing.T) {
 			dateLiteral := &ast.DateLiteral{
 				Month: tt.month,
 				Day:   tt.invalidDay,
-				Year:  strPtr("2025"),
+				Year:  new("2025"),
 				Range: &ast.Range{},
 			}
 
@@ -239,7 +239,7 @@ func TestDateValidation_ShortMonthNames(t *testing.T) {
 			dateLiteral := &ast.DateLiteral{
 				Month: tt.month,
 				Day:   tt.day,
-				Year:  strPtr("2025"),
+				Year:  new("2025"),
 				Range: &ast.Range{},
 			}
 
@@ -256,9 +256,4 @@ func TestDateValidation_ShortMonthNames(t *testing.T) {
 			}
 		})
 	}
-}
-
-// Helper function
-func strPtr(s string) *string {
-	return &s
 }

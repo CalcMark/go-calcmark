@@ -367,8 +367,7 @@ func TestEvalIdentifier_ErroredTakesPrecedenceOverValue(t *testing.T) {
 		t.Fatal("expected CascadingError when variable is errored, even if value exists")
 	}
 
-	var ce *CascadingError
-	if !errors.As(err, &ce) {
+	if _, ok := errors.AsType[*CascadingError](err); !ok {
 		t.Fatalf("expected CascadingError, got %T: %v", err, err)
 	}
 }
@@ -409,8 +408,7 @@ func TestEvalIdentifier_UndefinedVariable_NotCascading(t *testing.T) {
 		t.Fatal("expected error for undefined variable")
 	}
 
-	var ce *CascadingError
-	if errors.As(err, &ce) {
+	if _, ok := errors.AsType[*CascadingError](err); ok {
 		t.Error("undefined variable error should NOT be a CascadingError")
 	}
 }
