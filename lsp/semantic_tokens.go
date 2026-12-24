@@ -154,7 +154,7 @@ func encodeSemanticTokens(snap *DocumentSnapshot) []protocol.UInteger {
 		// Calc line → tokenize with the lexer
 		tokens := tokenizeLine(lineText)
 		assignMods := classifyAssignmentLHS(tokens)
-		lineBytes := []byte(lineText)
+		lineRunes := []rune(lineText) // token positions count runes, as LSP columns do here
 		for i, tok := range tokens {
 			tokenType, tokenMod, ok := mapTokenType(tok)
 			if !ok {
@@ -167,20 +167,20 @@ func encodeSemanticTokens(snap *DocumentSnapshot) []protocol.UInteger {
 			// QUANTITY tokens span "number unit" (e.g., "5 GB") — split into
 			// two semantic tokens so the number and unit get different colors.
 			if tok.Type == lexer.QUANTITY {
-				numEnd, unitStart := splitQuantityOffsets(lineBytes, tok.StartPos, tok.EndPos)
+				numEnd, unitStart := splitQuantityOffsets(lineRunes, tok.StartPos, tok.EndPos)
 				if numEnd > tok.StartPos && unitStart < tok.EndPos {
 					prevLine, prevStart = emitToken(&data, lineIdx, prevLine, prevStart,
-						runeCount(lineBytes, tok.StartPos), runeCount(lineBytes, numEnd),
+						tok.StartPos, numEnd,
 						semNumber, tokenMod)
 					prevLine, prevStart = emitToken(&data, lineIdx, prevLine, prevStart,
-						runeCount(lineBytes, unitStart), runeCount(lineBytes, tok.EndPos),
+						unitStart, tok.EndPos,
 						semType, 0)
 					continue
 				}
 			}
 
-			startChar := runeCount(lineBytes, tok.StartPos)
-			endChar := runeCount(lineBytes, tok.EndPos)
+			startChar := tok.StartPos
+			endChar := tok.EndPos
 			length := endChar - startChar
 			if length <= 0 {
 				continue
@@ -311,31 +311,20 @@ func emitToken(data *[]protocol.UInteger, lineIdx, prevLine, prevStart, startCha
 
 // splitQuantityOffsets finds the boundary between the numeric and unit parts
 // of a QUANTITY token (e.g., "5 GB" → number ends at space, unit starts after).
-// Returns (numEndByte, unitStartByte) within the line.
-func splitQuantityOffsets(lineBytes []byte, start, end int) (int, int) {
+// Returns (numEnd, unitStart) within the line.
+func splitQuantityOffsets(line []rune, start, end int) (int, int) {
+	end = min(end, len(line))
 	for i := start; i < end; i++ {
-		if lineBytes[i] == ' ' || lineBytes[i] == '\t' {
+		if line[i] == ' ' || line[i] == '\t' {
 			numEnd := i
 			unitStart := i + 1
-			for unitStart < end && (lineBytes[unitStart] == ' ' || lineBytes[unitStart] == '\t') {
+			for unitStart < end && (line[unitStart] == ' ' || line[unitStart] == '\t') {
 				unitStart++
 			}
 			return numEnd, unitStart
 		}
 	}
 	return end, end // no split found
-}
-
-// runeCount returns the number of runes in b[:byteOffset].
-// Converts a byte offset to a rune (character) position for LSP.
-func runeCount(b []byte, byteOffset int) int {
-	if byteOffset < 0 {
-		return 0
-	}
-	if byteOffset > len(b) {
-		byteOffset = len(b)
-	}
-	return utf8.RuneCount(b[:byteOffset])
 }
 
 // classifyAssignmentLHS post-processes tokens to add declaration modifier

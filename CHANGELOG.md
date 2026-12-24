@@ -86,6 +86,11 @@ track every release going forward.
 
 ### Fixed
 
+- **Editor colors and suggestions after `€` or an accent.** On a line with a
+  non-ASCII character, such as `café = €5 in USD`, the language server's
+  semantic colors were shifted left, and typing a unit after `in` or `as`
+  didn't bring up units.
+
 - **Fractional powers of numbers like `1e6` are right.** `1e6 ^ 0.5` gave
   992.3 and `1e10 ^ 0.5` gave 0. They now give 1,000 and 100,000, the same
   as when the number is written out. Any fractional power of a number with a
