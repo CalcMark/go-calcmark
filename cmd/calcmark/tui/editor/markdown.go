@@ -20,8 +20,13 @@ var ansiEscapeRe = regexp.MustCompile(`\x1b\[[0-9;]*m`)
 type MarkdownRenderer struct {
 	renderer     *glamour.TermRenderer
 	width        int
-	hiddenLinkRe *regexp.Regexp // strips invisible URL text from links
+	hiddenLinkRe *regexp.Regexp      // strips invisible URL text from links
+	lines        map[string][]string // RenderLine results; every frame asks for every line
 }
+
+// maxCachedLines bounds the RenderLine cache. Each keystroke on a markdown line
+// adds an entry, so the cache starts over once it is full.
+const maxCachedLines = 4096
 
 // NewMarkdownRenderer creates a renderer with a minimal style that doesn't add extra lines.
 func NewMarkdownRenderer(width int) (*MarkdownRenderer, error) {
@@ -44,6 +49,7 @@ func NewMarkdownRenderer(width int) (*MarkdownRenderer, error) {
 		renderer:     renderer,
 		width:        width,
 		hiddenLinkRe: hiddenLinkRe,
+		lines:        make(map[string][]string),
 	}, nil
 }
 
@@ -73,8 +79,21 @@ func hexToRGB(hex string) (int, int, int) {
 }
 
 // RenderLine renders a single line of markdown, returning wrapped lines as a slice.
-// Glamour handles wrapping to the configured width.
+// Glamour handles wrapping to the configured width. Callers must not modify the
+// returned slice: it is shared by every later call with the same line.
 func (m *MarkdownRenderer) RenderLine(line string) []string {
+	if cached, ok := m.lines[line]; ok {
+		return cached
+	}
+	if len(m.lines) >= maxCachedLines {
+		clear(m.lines)
+	}
+	rendered := m.renderLine(line)
+	m.lines[line] = rendered
+	return rendered
+}
+
+func (m *MarkdownRenderer) renderLine(line string) []string {
 	if strings.TrimSpace(line) == "" {
 		return []string{""}
 	}
