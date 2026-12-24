@@ -106,6 +106,7 @@ func (m *Model) resetForNewDocument(doc *document.Document, eval *implDoc.Evalua
 	m.newFileName = ""
 
 	m.undoManager.Clear()
+	m.memo.clear()
 	if m.renderCache != nil {
 		m.renderCache.Clear()
 	}

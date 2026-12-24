@@ -7,6 +7,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/CalcMark/go-calcmark/v2/cmd/calcmark/tui/components"
+	"github.com/CalcMark/go-calcmark/v2/spec/document"
 )
 
 // ========================================
@@ -491,14 +492,35 @@ func (m *Model) pageSize() int {
 // system and renderer agree on available space. Returns contentHeight (which
 // includes the header row) since the scroll system counts source lines only.
 //
-// Performance: calls GetLineResults() + contextFooterHeight() to compute the
-// exact same value as View(). GetLineResults iterates blocks but does not
-// re-evaluate — this is O(lines), not O(eval).
+// The footer only grows for an error, so the line results are built only when
+// the document has something to report.
 func (m *Model) getVisibleHeight() int {
-	results := m.GetLineResults()
-	footerHeight := m.contextFooterHeight(results)
+	footerHeight := components.ContextFooterHeight
+	if m.hasDiagnostics() {
+		footerHeight = m.contextFooterHeight(m.GetLineResults())
+	}
 	// Identical to View(): contentHeight = max(totalHeight - StatusBarHeight - footerHeight - 2, 5)
 	return max(m.height-components.StatusBarHeight-footerHeight-2, 5)
+}
+
+// hasDiagnostics reports whether any line could carry an error.
+func (m *Model) hasDiagnostics() bool {
+	if m.frontmatterErr != nil {
+		return true
+	}
+	for _, node := range m.doc.GetBlocks() {
+		switch b := node.Block.(type) {
+		case *document.CalcBlock:
+			if b.Error() != nil || len(b.Diagnostics()) > 0 {
+				return true
+			}
+		case *document.TextBlock:
+			if len(b.Diagnostics()) > 0 {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // adjustScrollForCursor ensures the cursor is visible within the viewport,

@@ -7,6 +7,7 @@ import (
 
 	"charm.land/lipgloss/v2"
 	"github.com/CalcMark/go-calcmark/v2/cmd/calcmark/config/theme"
+	"github.com/charmbracelet/x/ansi"
 )
 
 // StyledPadding creates styled spaces with the given background color.
@@ -16,11 +17,13 @@ func StyledPadding(width int, bg color.Color) string {
 	if width <= 0 {
 		return ""
 	}
-	style := lipgloss.NewStyle()
-	if _, ok := bg.(lipgloss.NoColor); !ok {
-		style = style.Background(bg)
+	spaces := strings.Repeat(" ", width)
+	if _, ok := bg.(lipgloss.NoColor); ok || bg == nil {
+		return spaces
 	}
-	return style.Render(strings.Repeat(" ", width))
+	// Written directly because every row on screen is padded several times in
+	// every frame, and a lipgloss.Style costs far more than these few bytes.
+	return ansi.Style{}.BackgroundColor(bg).String() + spaces + ansi.ResetStyle
 }
 
 // StatusBarState holds the data needed to render a status bar.

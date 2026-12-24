@@ -552,8 +552,6 @@ func (m *Model) redetectBlockTypes() {
 	}
 	m.cursorLine = cursorLine
 	m.cursorCol = cursorCol
-
-	// Auto-pin any new variables
 }
 
 // updateCurrentLine updates the line at cursorLine with new content.
@@ -674,8 +672,6 @@ func (m *Model) insertLine(at int) {
 
 	// Adjust scroll to keep cursor visible with margin
 	m.adjustScrollForCursor()
-
-	// Auto-pin any new variables
 }
 
 // insertLineIntoBlock inserts an empty line at position `at` by modifying the
@@ -744,6 +740,7 @@ func (m *Model) insertLineIntoBlock(at int) {
 func (m *Model) fullReEvaluate() {
 	m.eval = implDoc.NewEvaluator()
 	m.eval.SetDisplayFormatter(m.formatter)
+	defer m.memo.evaluated()
 	if err := m.eval.Evaluate(m.doc); err != nil {
 		m.statusMsg = "Document has errors — see preview pane"
 		m.statusIsErr = true
@@ -761,6 +758,7 @@ func (m *Model) reEvaluate() {
 
 		orderedBlocks := m.doc.GetBlocksInDependencyOrder(affectedIDs)
 		m.eval.EvaluateAffectedBlocks(m.doc, orderedBlocks)
+		m.memo.evaluated()
 
 		// Update changedBlockIDs to include ALL affected blocks (including dependents)
 		// This allows the view to show visual feedback for cascading changes

@@ -1,9 +1,9 @@
 package editor
 
 import (
-	"fmt"
 	"image/color"
 	"slices"
+	"strconv"
 	"strings"
 
 	"charm.land/lipgloss/v2"
@@ -151,6 +151,10 @@ func (m Model) renderSourcePaneAligned(width, height int, aligned alignedPanes) 
 	fmCount := m.frontmatterLineCount()
 	fences := fenceDelimiterLines(m.doc)
 
+	gutter := components.StyledPadding(1, srcBg)
+	numStyle := m.styles.LineNumber.Width(lineNumWidth).Align(lipgloss.Right)
+	noLineNum := m.styles.LineNumber.Width(lineNumWidth).Render("")
+
 	linesWritten := 0
 	for i := start; i < end && linesWritten < visibleLines; i++ {
 		if i >= len(sourceLines) {
@@ -167,15 +171,10 @@ func (m Model) renderSourcePaneAligned(width, height int, aligned alignedPanes) 
 		var lineNum string
 		if sl.isPadding || sl.isWrapped {
 			// Padding or wrapped continuation line - no line number
-			lineNum = m.styles.LineNumber.
-				Width(lineNumWidth).
-				Render("")
+			lineNum = noLineNum
 		} else {
 			// Regular line - show line number
-			lineNum = m.styles.LineNumber.
-				Width(lineNumWidth).
-				Align(lipgloss.Right).
-				Render(fmt.Sprintf("%d", sl.lineNum))
+			lineNum = numStyle.Render(strconv.Itoa(sl.lineNum))
 		}
 
 		var content string
@@ -189,12 +188,9 @@ func (m Model) renderSourcePaneAligned(width, height int, aligned alignedPanes) 
 				var completeLine string
 				if j > 0 {
 					// Continuation lines have no line number
-					emptyLineNum := m.styles.LineNumber.Width(lineNumWidth).Render("")
-					gutterStyle := lipgloss.NewStyle().Background(srcBg)
-					completeLine = emptyLineNum + gutterStyle.Render(" ") + editLine
+					completeLine = noLineNum + gutter + editLine
 				} else {
-					gutterStyle := lipgloss.NewStyle().Background(srcBg)
-					completeLine = lineNum + gutterStyle.Render(" ") + editLine
+					completeLine = lineNum + gutter + editLine
 				}
 				// Ensure complete line is exactly width
 				completeLine = ensureFullWidth(completeLine, width, srcBg)
@@ -222,8 +218,7 @@ func (m Model) renderSourcePaneAligned(width, height int, aligned alignedPanes) 
 		}
 
 		// Assemble complete line: lineNum + gutter + content
-		gutterStyle := lipgloss.NewStyle().Background(srcBg)
-		completeLine := lineNum + gutterStyle.Render(" ") + content
+		completeLine := lineNum + gutter + content
 		// Ensure complete line is exactly width
 		completeLine = ensureFullWidth(completeLine, width, srcBg)
 		renderedLines = append(renderedLines, completeLine)
@@ -306,6 +301,12 @@ func (m Model) renderPreviewPaneAligned(width, height int, aligned alignedPanes)
 		}
 	}
 
+	fmCount := m.frontmatterLineCount()
+	var fmLines []string
+	if fmCount > 0 {
+		fmLines = m.GetLines()
+	}
+
 	linesWritten := 0
 	cursorLineProcessed := false
 	for j := start; j < end && linesWritten < resultsHeight; j++ {
@@ -319,10 +320,8 @@ func (m Model) renderPreviewPaneAligned(width, height int, aligned alignedPanes)
 		// so the preview pane is never blank for frontmatter lines.
 		if pl.isFrontmatter {
 			var completeLine string
-			fmCount := m.frontmatterLineCount()
-			sourceLines := m.GetLines()
-			if pl.sourceLineNum < len(sourceLines) {
-				srcLine := sourceLines[pl.sourceLineNum]
+			if pl.sourceLineNum < len(fmLines) {
+				srcLine := fmLines[pl.sourceLineNum]
 
 				// Show frontmatter error on the closing --- line
 				if m.frontmatterErr != nil && pl.sourceLineNum == fmCount-1 {
@@ -601,6 +600,25 @@ func (m Model) getMarkdownRenderer(width int) *MarkdownRenderer {
 		return nil
 	}
 	return r
+}
+
+// renderCalcLines renders a calculation's preview, wrapped to width. Callers must
+// not modify the returned slice: later frames share it.
+func (m Model) renderCalcLines(r LineResult, width int) []string {
+	render := func() []string { return wrapStyledLine(m.renderCalcLine(r, width), width) }
+
+	// A line with neither a value nor its own diagnostic is classified by the
+	// document's globals too, so it is worked out each time.
+	hasValue := r.Error == "" && r.Value != ""
+	hasError := r.Error != "" && r.Diagnostic != nil
+	if m.memo == nil || !hasValue && !hasError {
+		return render()
+	}
+	return m.memo.calcLines.get(calcLineKey{
+		varName: r.VarName, value: r.Value, err: r.Error, note: r.Note,
+		changed: r.WasChanged, blocked: r.IsBlocked, scaled: r.IsScaled, converted: r.IsConverted,
+		width: width, mode: m.previewMode,
+	}, render)
 }
 
 // renderCalcLine renders a single calculation line result.

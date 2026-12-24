@@ -113,6 +113,13 @@ func (c *RenderedBlockCache) getRenderer(width int) *MarkdownRenderer {
 	return r
 }
 
+// nextFrame lets the renderer forget lines that are no longer drawn.
+func (c *RenderedBlockCache) nextFrame() {
+	if c != nil && c.renderer != nil {
+		c.renderer.lines.nextFrame()
+	}
+}
+
 // evictOldest removes the least recently used entry in O(1).
 func (c *RenderedBlockCache) evictOldest() {
 	front := c.order.Front()

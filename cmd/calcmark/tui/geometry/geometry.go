@@ -15,7 +15,8 @@ func WrapText(text string, maxWidth int) []string {
 		return []string{""}
 	}
 
-	if runewidth.StringWidth(text) <= maxWidth {
+	// No character is wider than its UTF-8 encoding is long, so short text fits.
+	if len(text) <= maxWidth || runewidth.StringWidth(text) <= maxWidth {
 		return []string{text}
 	}
 

@@ -85,7 +85,7 @@ func (m *Model) GetAlignedModel(sourceWidth, previewWidth int) *AlignedModel {
 		input.RenderedTextBlocks = m.renderTextBlocks(previewWidth)
 	}
 
-	aligned := ComputeAlignedModel(input, m.renderCalcLine, func(line string, width int) []string {
+	aligned := ComputeAlignedModel(input, m.renderCalcLines, func(line string, width int) []string {
 		mdRenderer, _ := NewMarkdownRenderer(width)
 		if mdRenderer != nil {
 			return mdRenderer.RenderLine(line)

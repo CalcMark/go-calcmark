@@ -122,7 +122,7 @@ func TestPreviewAlignmentIntegration(t *testing.T) {
 				PreviewMode:        PreviewFull,
 			}
 
-			aligned := ComputeAlignedModel(input, m.renderCalcLine, func(line string, width int) []string {
+			aligned := ComputeAlignedModel(input, m.renderCalcLines, func(line string, width int) []string {
 				mdRenderer, _ := NewMarkdownRenderer(width)
 				if mdRenderer != nil {
 					return mdRenderer.RenderLine(line)
@@ -220,7 +220,7 @@ func TestGlamourEmptyLineCompensation(t *testing.T) {
 		PreviewMode:        PreviewFull,
 	}
 
-	aligned := ComputeAlignedModel(input, m.renderCalcLine, func(line string, width int) []string {
+	aligned := ComputeAlignedModel(input, m.renderCalcLines, func(line string, width int) []string {
 		mdRenderer, _ := NewMarkdownRenderer(width)
 		if mdRenderer != nil {
 			return mdRenderer.RenderLine(line)
@@ -323,7 +323,7 @@ func TestGlamourBrittnessMonitoring(t *testing.T) {
 				PreviewMode:        PreviewFull,
 			}
 
-			aligned := ComputeAlignedModel(input, m.renderCalcLine, func(line string, width int) []string {
+			aligned := ComputeAlignedModel(input, m.renderCalcLines, func(line string, width int) []string {
 				mdRenderer, _ := NewMarkdownRenderer(width)
 				if mdRenderer != nil {
 					return mdRenderer.RenderLine(line)

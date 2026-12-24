@@ -129,7 +129,7 @@ func (m *Model) variableValues() map[string]string {
 	}
 	values := make(map[string]string)
 	for name, val := range m.eval.GetEnvironment().GetAllVariables() {
-		values[name] = m.displayFormat(val)
+		values[name] = m.memo.text(val, m.displayFormat)
 	}
 	return values
 }

@@ -54,6 +54,7 @@ func (s *SideBySide) Render(left, right string) string {
 	dividerStyle := lipgloss.NewStyle().
 		Foreground(theme.DividerFg).
 		Background(s.leftBg)
+	divider := dividerStyle.Render("│")
 
 	// Build output line by line
 	var result strings.Builder
@@ -67,7 +68,7 @@ func (s *SideBySide) Render(left, right string) string {
 		result.WriteString(leftPadded)
 
 		// Render vertical divider between panes
-		result.WriteString(dividerStyle.Render("│"))
+		result.WriteString(divider)
 
 		// Pad right line to exact width with right background
 		rightPadded := s.padLine(rightLines[i], s.rightWidth, s.rightBg)
@@ -83,7 +84,7 @@ func (s *SideBySide) Render(left, right string) string {
 // Each reset inside the line is followed by the background again, so styles end
 // where their span ends and the terminal's own color never shows through.
 func (s *SideBySide) padLine(line string, width int, bg color.Color) string {
-	padding := max(width-lipgloss.Width(line), 0)
+	padding := max(width-lineWidth(line), 0)
 	return maintainBackground(line+strings.Repeat(" ", padding), bg) + "\x1b[0m"
 }
 

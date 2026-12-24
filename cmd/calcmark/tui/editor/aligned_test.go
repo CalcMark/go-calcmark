@@ -7,11 +7,11 @@ import (
 )
 
 // mockRenderCalcLine returns a simple representation for testing
-func mockRenderCalcLine(r LineResult, width int) string {
+func mockRenderCalcLine(r LineResult, width int) []string {
 	if r.Value != "" {
-		return r.VarName + " = " + r.Value
+		return wrapStyledLine(r.VarName+" = "+r.Value, width)
 	}
-	return ""
+	return []string{""}
 }
 
 // mockRenderMarkdown returns the line as-is for testing

@@ -295,6 +295,7 @@ type Model struct {
 	height       int
 	quitting     bool
 	previewMode  PreviewMode         // Preview pane mode: Full, Minimal, Rendered, Hidden
+	memo         *frameMemo          // Work kept between frames, shared by every copy of the model
 	renderCache  *RenderedBlockCache // Memoized glamour output for TextBlocks in PreviewRendered mode
 	visualScroll *visualScrollState  // Shared visual scroll offset for stable viewport
 	readingNav   *readingNavState    // Visible source lines in Reading mode for cursor snapping
@@ -355,6 +356,7 @@ func New(doc *document.Document) Model {
 		width:               80,
 		height:              24,
 		previewMode:         PreviewFull,
+		memo:                newFrameMemo(),
 		renderCache:         NewRenderedBlockCache(128),
 		visualScroll:        &visualScrollState{},
 		readingNav:          &readingNavState{},
@@ -386,6 +388,7 @@ func NewWithFile(filepath string, doc *document.Document) Model {
 // If not called, the zero-value Formatter falls back to en-US defaults.
 func (m *Model) SetFormatter(f display.Formatter) {
 	m.formatter = f
+	m.memo.clear()
 }
 
 // SetDebugKeys enables or disables logging of raw key events to /tmp/cm-keys.log.
