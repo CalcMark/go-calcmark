@@ -15,6 +15,9 @@
 .calcmark-error { color: var(--text-error); white-space: normal; }
 .calcmark-blank td { height: 0.8em; }
 .calcmark-squiggle { text-decoration: wavy underline var(--text-error); text-decoration-skip-ink: none; }
+/* The box around a tooltip is CodeMirror's, which is light in every theme. */
+.cm-editor .cm-tooltip.calcmark-tooltip,
+.cm-editor .cm-tooltip:has(> .calcmark-tooltip) { background: var(--background-primary); color: var(--text-normal); border: 1px solid var(--background-modifier-border); border-radius: var(--radius-s); }
 .calcmark-tooltip { padding: 0.4em 0.6em; max-width: 28em; font-size: var(--font-ui-small); }
 .calcmark-tooltip-error { color: var(--text-error); }
 .calcmark-signature-doc { color: var(--text-muted); }

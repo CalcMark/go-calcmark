@@ -4,6 +4,7 @@ Live [CalcMark](https://calcmark.org) results beside the ```` ```cm ```` fences 
 
 - Fences are evaluated top to bottom in one shared scope: a fence sees every name defined in the fences above it.
 - CalcMark settings (`globals`, `exchange`, `scale`, ...) go under the note's `calcmark:` frontmatter key.
+- Definitions, variables, functions and keywords are colored. Settings → CalcMark changes each color or turns it off.
 - Nothing is written into the note. Results show in Reading view and Live Preview.
 - The CalcMark engine runs inside the plugin (WebAssembly); no `cm` binary or network is needed.
 
@@ -47,5 +48,5 @@ The engine is `cmd/calcmark-wasm` in this repository, built with `GOOS=js GOARCH
 ## Tests
 
 - `npm test`: unit tests against a fake Obsidian API and the real WebAssembly engine.
-- `npm run build && xvfb-run -a npm run test:obsidian`: the built plugin inside the real Obsidian desktop app (Linux; downloads Obsidian into `e2e/.cache` the first time). `e2e/install.e2e.mjs` follows the install guide with the release zip; `e2e/plugin.e2e.mjs` checks results in Reading view and Live Preview, later fences following an edit, autocomplete, error underlines with hover, and the settings form. A failed wait saves a screenshot to `e2e/.cache/failures/`. CI runs both on every pull request.
+- `npm run build && xvfb-run -a npm run test:obsidian`: the built plugin inside the real Obsidian desktop app (Linux; downloads Obsidian into `e2e/.cache` the first time). `e2e/install.e2e.mjs` follows the install guide with the release zip; `e2e/plugin.e2e.mjs` checks results in Reading view and Live Preview, later fences following an edit, autocomplete, error underlines with hover, the settings form, and the colors and their settings. A failed wait saves a screenshot to `e2e/.cache/failures/`. CI runs both on every pull request.
 - `npm run build && xvfb-run -a npm run docs:screenshots`: retakes the screenshots on calcmark.org's Plugins page from the real app, following the install guide, into `site/static/images/obsidian/`.

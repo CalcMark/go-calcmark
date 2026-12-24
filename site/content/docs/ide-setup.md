@@ -316,6 +316,8 @@ The CalcMark plugin for [Obsidian](https://obsidian.md) shows results beside eac
 
 **CalcMark settings.** Obsidian shows the nested `calcmark:` frontmatter as one line of raw text, so the plugin has its own form for it. Click the calculator button in the note's header, or run **Edit CalcMark settings for this note** from the command palette. The form edits the note's values (globals), each with what CalcMark reads it as, or why it can't, as you type; exchange rates; unit conversion, scale and measurement; and the fiscal year. Saving writes them under `calcmark:` and leaves the rest of the frontmatter alone.
 
+**Colors.** Definitions get a light tint, and variables, functions and keywords a color each, in Reading view and while you edit. Settings → CalcMark changes each color, turns it off or resets it. [Plugins](/docs/plugins/#obsidian-colors) shows where, and lists the CSS variables for snippets.
+
 A note with two fences, the second using the first:
 
 ````markdown
