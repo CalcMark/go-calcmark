@@ -5,6 +5,8 @@ import (
 	"testing"
 
 	"github.com/CalcMark/go-calcmark/v2/spec/document"
+
+	"github.com/charmbracelet/x/ansi"
 )
 
 // TestAlignment_OneToOneMapping verifies that every source line maps to exactly one preview line.
@@ -203,7 +205,7 @@ func TestAlignment_OrderedLists(t *testing.T) {
 	hasTwo := false
 	hasThree := false
 	for _, line := range previewText {
-		plain := ansiEscapeRe.ReplaceAllString(line, "")
+		plain := ansi.Strip(line)
 		if strings.Contains(plain, "1.") || strings.Contains(plain, "1 ") {
 			hasOne = true
 		}

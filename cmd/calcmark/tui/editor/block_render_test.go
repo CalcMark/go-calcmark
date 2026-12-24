@@ -5,6 +5,8 @@ import (
 	"testing"
 
 	"github.com/CalcMark/go-calcmark/v2/spec/document"
+
+	"github.com/charmbracelet/x/ansi"
 )
 
 // TestRenderTextBlockSimple_OrderedList verifies that ordered lists render with correct numbering
@@ -45,7 +47,7 @@ func TestRenderTextBlockSimple_OrderedList(t *testing.T) {
 
 	// Join all rendered lines to search for numbering
 	fullOutput := strings.Join(rendered, "\n")
-	fullOutput = ansiEscapeRe.ReplaceAllString(fullOutput, "")
+	fullOutput = ansi.Strip(fullOutput)
 
 	// Check that the output contains proper numbering
 	// Glamour renders ordered lists with format "1. ", "2. ", "3. "
@@ -146,7 +148,7 @@ func TestRenderTextBlockSimple_MixedContent(t *testing.T) {
 	}
 
 	fullOutput := strings.Join(rendered, "\n")
-	fullOutput = ansiEscapeRe.ReplaceAllString(fullOutput, "")
+	fullOutput = ansi.Strip(fullOutput)
 
 	// Should contain header, ordered list with numbering, and bullets
 	if !strings.Contains(fullOutput, "Header") {
@@ -280,7 +282,7 @@ func TestRenderTextBlockAligned_OrderedList(t *testing.T) {
 
 	fullOutput := strings.Join(allPreview, "\n")
 	t.Logf("Full preview output:\n%s", fullOutput)
-	fullOutput = ansiEscapeRe.ReplaceAllString(fullOutput, "")
+	fullOutput = ansi.Strip(fullOutput)
 
 	// Verify proper numbering appears
 	if !strings.Contains(fullOutput, "1.") {
@@ -422,7 +424,7 @@ a = 2
 
 			// Check for proper ordered list numbering
 			fullOutput := strings.Join(rendered, "\n")
-			fullOutput = ansiEscapeRe.ReplaceAllString(fullOutput, "")
+			fullOutput = ansi.Strip(fullOutput)
 
 			// First ordered list (lines 2-3 of block 0)
 			if i == 0 {
@@ -499,7 +501,7 @@ func TestIntegration_OrderedListAfterCalc(t *testing.T) {
 
 	// The ordered list should start with "1."
 	fullOutput := strings.Join(rendered, "\n")
-	fullOutput = ansiEscapeRe.ReplaceAllString(fullOutput, "")
+	fullOutput = ansi.Strip(fullOutput)
 	if !strings.Contains(fullOutput, "1.") {
 		t.Error("Ordered list should contain '1.'")
 	}
@@ -548,7 +550,7 @@ func TestRenderBlock_PreservesBlankLines(t *testing.T) {
 
 			t.Logf("Rendered %d lines:", len(result))
 			for i, line := range result {
-				plain := ansiEscapeRe.ReplaceAllString(line, "")
+				plain := ansi.Strip(line)
 				t.Logf("  [%d] plain=%q", i, plain)
 			}
 
@@ -572,7 +574,7 @@ func TestRenderBlock_LinkHidesURL(t *testing.T) {
 	}
 
 	result := renderer.RenderLine("[click here](https://example.com)")
-	fullOutput := ansiEscapeRe.ReplaceAllString(strings.Join(result, "\n"), "")
+	fullOutput := ansi.Strip(strings.Join(result, "\n"))
 
 	t.Logf("Rendered: %q", fullOutput)
 
@@ -586,6 +588,24 @@ func TestRenderBlock_LinkHidesURL(t *testing.T) {
 	}
 }
 
+// TestRenderBlock_BareURLIsVisible verifies that an address written on its own,
+// which has no link text to stand in for it, still shows in the preview.
+func TestRenderBlock_BareURLIsVisible(t *testing.T) {
+	for _, source := range []string{
+		"see https://example.com for rates",
+		"see <https://example.com> for rates",
+	} {
+		renderer, err := NewMarkdownRenderer(80)
+		if err != nil {
+			t.Fatalf("Failed to create renderer: %v", err)
+		}
+		visible := ansi.Strip(strings.Join(renderer.RenderLine(source), "\n"))
+		if !strings.Contains(visible, "see https://example.com for rates") {
+			t.Errorf("RenderLine(%q) shows %q, want the address in it", source, strings.TrimSpace(visible))
+		}
+	}
+}
+
 // TestRenderBlock_TableSeparators verifies table rendering includes separators.
 func TestRenderBlock_TableSeparators(t *testing.T) {
 	renderer, err := NewMarkdownRenderer(80)
@@ -595,7 +615,7 @@ func TestRenderBlock_TableSeparators(t *testing.T) {
 
 	input := "| Name | Value |\n|------|-------|\n| Foo  | 42    |"
 	result := renderer.RenderLine(input)
-	fullOutput := ansiEscapeRe.ReplaceAllString(strings.Join(result, "\n"), "")
+	fullOutput := ansi.Strip(strings.Join(result, "\n"))
 
 	t.Logf("Table rendered: %q", fullOutput)
 
