@@ -424,8 +424,8 @@ func classifyCompletionContext(lineText string, col int, knownNames map[string]b
 
 	// If the last token is an identifier that ends at the cursor position,
 	// it's the prefix being typed. Look at the previous token for context.
-	lastEndRune := runeCountStr(textBeforeCursor, last.EndPos)
-	if last.Type == lexer.IDENTIFIER && lastEndRune >= col {
+	// Token positions count runes, as col does.
+	if last.Type == lexer.IDENTIFIER && last.EndPos >= col {
 		if len(meaningful) >= 2 {
 			last = meaningful[len(meaningful)-2]
 		}
@@ -517,14 +517,6 @@ func snapshotKnownNames(snap *DocumentSnapshot) map[string]bool {
 		out[name] = true
 	}
 	return out
-}
-
-// runeCountStr returns the number of runes in s[:byteOffset].
-func runeCountStr(s string, byteOffset int) int {
-	if byteOffset > len(s) {
-		byteOffset = len(s)
-	}
-	return len([]rune(s[:byteOffset]))
 }
 
 // conversionKeywordItems returns completion items for keywords valid after "as" or "in".

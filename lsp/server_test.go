@@ -263,6 +263,7 @@ func TestClassifyCompletionContext(t *testing.T) {
 		want       completionContext
 	}{
 		{name: "after in space", line: "100 meters in ", col: 14, want: completionContextAfterUnitKeyword},
+		{name: "after in typing, euro amount", line: "€100 in US", col: 10, want: completionContextAfterUnitKeyword},
 		{name: "after in typing", line: "100 meters in fe", col: 16, want: completionContextAfterUnitKeyword},
 		{name: "after as space", line: "price as ", col: 9, want: completionContextAfterUnitKeyword},
 		{name: "after to space", line: "100 meters to ", col: 14, want: completionContextAfterUnitKeyword},

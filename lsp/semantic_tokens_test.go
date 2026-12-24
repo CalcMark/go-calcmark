@@ -1,6 +1,7 @@
 package lsp
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/CalcMark/go-calcmark/v2/spec/lexer"
@@ -375,5 +376,37 @@ func TestEncodeSemanticTokens_LineMappingSurvivesBlanksAndFrontmatter(t *testing
 		if got := types[line]; len(got) == 0 || got[0] != uint32(semVariable) {
 			t.Errorf("line %d tokens = %v, want calc tokens", line, got)
 		}
+	}
+}
+
+// Lexer positions count characters, so a "€" or an accent before a token
+// must not shift its color.
+func TestEncodeSemanticTokens_NonASCIIKeepsPositions(t *testing.T) {
+	data := encodeSemanticTokens(&DocumentSnapshot{Source: "café = €5 in USD"})
+	type span struct{ start, length, kind uint32 }
+	var got []span
+	start := uint32(0)
+	for i := 0; i+4 < len(data); i += 5 {
+		start += data[i+1]
+		got = append(got, span{start, data[i+2], data[i+3]})
+	}
+	want := []span{
+		{0, 4, semVariable}, // café
+		{5, 1, semOperator}, // =
+		{7, 1, semNumber},   // €
+		{8, 1, semNumber},   // 5
+		{10, 2, semKeyword}, // in
+		{13, 3, semNumber},  // USD
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("got  %v\nwant %v", got, want)
+	}
+}
+
+func TestEncodeSemanticTokens_NonASCIISplitsQuantity(t *testing.T) {
+	data := encodeSemanticTokens(&DocumentSnapshot{Source: "é = 5 GB"})
+	want := []uint32{0, 2, 1, semNumber, 0, 0, 2, 2, semType, 0} // "5", then "GB"
+	if len(data) < len(want) || !slices.Equal(data[len(data)-len(want):], want) {
+		t.Errorf("got %v, want it to end in %v", data, want)
 	}
 }
