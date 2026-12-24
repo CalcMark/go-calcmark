@@ -73,6 +73,7 @@ The spec layer defines what CalcMark IS — its grammar, types, and validation r
 | `spec/types` | Value type definitions | `Number`, `Currency`, `Quantity`, `Duration`, `Rate`, `Fraction`, `Percentage`, `Date`, `Boolean` |
 | `spec/units` | Canonical unit mappings | `StandardUnits`, `UnitMapping` (200+ units, UCUM/NIST) |
 | `spec/features` | Feature registry for IDE/help | `Registry`, `Feature`, `Suggestion`, completion functions |
+| `spec/highlight` | Splits a calc line into colored parts; the function and keyword vocabulary | `Line`, `Token`, `Functions`, `KeywordPhrases` |
 | `spec/classifier` | Line classification (calc vs text) | `Classify()` |
 | `spec/identifiers` | Identifier validation | `IsValid()` |
 | `spec/transform` | AST transformation pipeline | Scale application, unit conversion |
