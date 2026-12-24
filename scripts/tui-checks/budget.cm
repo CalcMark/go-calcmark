@@ -1,0 +1,46 @@
+# Household budget
+
+## Income
+salary = $5000
+side_work = $800
+total_income = salary + side_work
+
+## Home
+rent = $1500
+insurance = $150
+repairs = $75
+home_total = sum of rent, insurance, repairs
+
+## Utilities
+power = $90
+water = $35
+internet = $60
+phones = $80
+utilities_total = sum of power, water, internet, phones
+
+## Food
+groceries = $640
+eating_out = $180
+food_total = sum of groceries, eating_out
+
+## Transport
+fuel = $120
+car_insurance = $95
+parking = $40
+transport_total = sum of fuel, car_insurance, parking
+
+## Health
+dentist = $30
+gym = $45
+health_total = sum of dentist, gym
+
+## Saving
+pension = 10% of total_income
+rainy_day = $250
+saving_total = sum of pension, rainy_day
+
+## What is left
+spending = sum of home_total, utilities_total, food_total, transport_total, health_total, saving_total
+left_over = total_income - spending
+
+See the [worked examples](https://calcmark.org/docs/examples/) for more.

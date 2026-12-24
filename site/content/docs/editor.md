@@ -20,13 +20,13 @@ The right pane has three modes. Press **Ctrl+P** to cycle through them:
 
 ### Results
 
-The default mode. Shows calculation results aligned with their source lines. Markdown lines are blank on the right — you only see what CalcMark computed.
+The default mode. Shows calculation results aligned with their source lines. Headings appear beside them so you can find your place, and other Markdown lines are blank on the right.
 
 <img src="/images/editor-results.png" alt="Results mode — calculation results aligned with source lines" width="700">
 
 ### Side-by-Side
 
-Shows rendered Markdown alongside calculation results. Headings, lists, and prose are styled with terminal colors. This is useful when your document mixes explanatory text with calculations and you want to see both.
+Shows rendered Markdown alongside calculation results. Headings, lists, and prose are styled with terminal colors. Links show their text, and you can click them in terminals that support it. This is useful when your document mixes explanatory text with calculations and you want to see both.
 
 <img src="/images/editor-sidebyside.png" alt="Side-by-Side mode — rendered Markdown next to results" width="700">
 
@@ -40,7 +40,7 @@ Reading Mode has its own scroll position — you can scroll the preview independ
 
 ## Keyboard Shortcuts
 
-Press **Ctrl+H** or **F1** to open the help overlay. It lists every shortcut and lets you execute commands directly — highlight an action and press **Enter**.
+Press **Ctrl+H** or **F1** to open the command menu. Highlight a command and press **Enter** to run it. The last entry, **Full Help**, lists every shortcut. In a short window, the arrow keys, **PgUp**, **PgDn** and the mouse wheel scroll it.
 
 <img src="/images/editor-help.png" alt="Help overlay showing all keyboard shortcuts" width="700">
 
@@ -67,6 +67,7 @@ Press **Ctrl+H** or **F1** to open the help overlay. It lists every shortcut and
 | **Ctrl+X** / **⌘X** | Cut selection |
 | **Ctrl+V** / **⌘V** | Paste |
 | **⌘A** | Select all |
+| **Ctrl+W** / **Opt+Backspace** / **Ctrl+Backspace** | Delete the word before the cursor |
 
 Typing ```` ```cm ```` (or ```` ```calcmark ````) on a line and pressing **Enter** closes the fence for you: the editor adds an empty line and the closing ```` ``` ````, and puts the cursor inside. A single **Ctrl+Z** takes both lines back out. If the fence already has a closing line, **Enter** just splits the line as usual.
 
@@ -89,12 +90,12 @@ Typing ```` ```cm ```` (or ```` ```calcmark ````) on a line and pressing **Enter
 | Shortcut | Action |
 |----------|--------|
 | **Ctrl+P** | Cycle preview mode (Results → Side-by-Side → Reading Mode) |
-| **Ctrl+H** / **F1** | Toggle help overlay |
+| **Ctrl+H** / **F1** | Toggle command menu |
 | **Esc** | Close any overlay or popup |
 
 ## Autocomplete
 
-Start typing a function name, unit, or variable — after two characters, a popup appears with matching suggestions. Each suggestion shows a category tag:
+Start typing a function name, unit, or variable, including one you defined a moment ago. After two characters, a popup appears with matching suggestions. Each suggestion shows a category tag:
 
 - **fn** — Built-in functions (`compound`, `throughput`, `read`, etc.)
 - **nl** — Natural language syntax examples

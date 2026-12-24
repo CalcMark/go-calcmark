@@ -244,6 +244,21 @@ tasks:
         cmd: vhs {{.ITEM}}
       - echo '✓ All demos regenerated to site/static/images/'
 
+  check:tui:
+    desc: Drive the TUI and the language server in a real terminal and record each check (needs vhs and nvim)
+    deps:
+      - build
+    preconditions:
+      - sh: command -v vhs
+        msg: "vhs not found: install with brew install vhs"
+      - sh: command -v nvim
+        msg: "nvim not found: install with brew install neovim"
+    cmds:
+      - mkdir -p dist/tui-checks
+      - for: [new-variable, function-help, page-keys, quick-save, undo, menus, preview-modes, lsp]
+        cmd: vhs scripts/tui-checks/{{.ITEM}}.tape
+      - echo '✓ Every check passed. Watch them in dist/tui-checks/*.gif'
+
   # ── Examples ───────────────────────────────────────────────────────
 
   example:dates:
