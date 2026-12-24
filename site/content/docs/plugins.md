@@ -8,7 +8,7 @@ CalcMark works inside other tools as well as in [calcmark.app](https://calcmark.
 
 | Tool | What you get | Needs the `cm` command line tool? |
 |------|--------------|-----------------------------------|
-| [Obsidian](#obsidian) | Results beside the cm fences of a note, autocomplete, error underlines, and a form for the note's CalcMark settings | No. The engine is built into the plugin. |
+| [Obsidian](#obsidian) | Results beside the cm fences of a note, colors, autocomplete, error underlines, and a form for the note's CalcMark settings | No. The engine is built into the plugin. |
 | [Hugo](#hugo) | Results beside the cm fences of a page on your site | Yes, when the site builds |
 | [VS Code, Zed and other editors](#code-editors) | Errors, autocomplete, hover and more in `.cm` files | Yes, on your computer |
 
@@ -120,6 +120,30 @@ Values that every fence can use, exchange rates and unit settings live in the no
 The form shows how CalcMark reads each value as you type, and flags one it can't read. Click **Save** to write them into the note. Use a value in a fence as `@name`, such as `@days_a_week`, or in full as `@globals.days_a_week`.
 
 <img src="/images/obsidian/12-settings-form.png" alt="The CalcMark settings form with a value named days_a_week set to 3, which reads as 3" width="700">
+
+### Colors {#obsidian-colors}
+
+CalcMark puts a light tint behind a name where it gets its value, and colors the names, functions and keywords in each line, both in Reading view and while you edit. To change that, open Settings (the gear icon at the bottom of the left sidebar) and choose **CalcMark** under **Community plugins** at the bottom of the list on the left.
+
+<img src="/images/obsidian/13-color-settings.png" alt="CalcMark in Obsidian's Settings, with a sample fence and a color and a switch for definitions, variables, functions and keywords" width="700">
+
+Each part has a color to click and a switch that turns its color off. The sample at the top and your open notes change as you choose. The round arrow, which appears once you pick a color, brings back the default.
+
+The default colors adjust to light and dark themes. A color you pick is used in both, so check it in the theme you use at night too.
+
+If you write [CSS snippets](https://obsidian.md/help/snippets), you can set these variables instead, for example to use a different color in each theme. A snippet written for `.theme-dark` or `.theme-light`, like the one below, wins over a color chosen in Settings.
+
+| Variable | Colors |
+|----------|--------|
+| `--calcmark-definition-color` | The background behind a name where it is defined |
+| `--calcmark-variable-color` | A name where it is used, and globals such as `@days_a_week` |
+| `--calcmark-function-color` | Functions, such as `avg` |
+| `--calcmark-keyword-color` | Keywords, such as `over` and `napkin` |
+
+```css
+.theme-dark { --calcmark-variable-color: #7ee787; }
+.theme-light { --calcmark-variable-color: #116329; }
+```
 
 [IDE & Editor Setup](/docs/ide-setup/#obsidian) lists everything the plugin does.
 

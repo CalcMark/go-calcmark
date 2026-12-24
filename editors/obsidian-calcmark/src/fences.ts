@@ -7,6 +7,15 @@ export interface FenceLine {
 	blank?: boolean;
 }
 
+/** The parts of a line that get a color; see spec/highlight. */
+export type TokenKind = 'definition' | 'variable' | 'function' | 'keyword';
+
+/** A piece of a line's source. Without a kind it is plain. */
+export interface Token {
+	text: string;
+	kind?: TokenKind;
+}
+
 /** One ```cm fence of a note, as calcmark.FenceResults returns it. */
 export interface Fence {
 	index: number;
@@ -14,12 +23,19 @@ export interface Fence {
 	/** 1-based line of the opening fence. */
 	line: number;
 	lines: FenceLine[];
+	/** The pieces of each entry of lines; absent when the fence can't be evaluated. */
+	tokens?: Token[][];
 	error?: string;
 }
 
 export interface NoteEvaluation {
 	fences: Fence[];
 	error?: string;
+}
+
+/** The pieces of line i, which join to its source. One plain piece without tokens. Pure. */
+export function lineTokens(fence: Fence, i: number): Token[] {
+	return fence.tokens?.[i] ?? [{ text: fence.lines[i].source }];
 }
 
 /** The fence that opens on Obsidian's 0-based section start line. Pure. */

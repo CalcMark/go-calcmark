@@ -286,3 +286,17 @@ func TestSignatureHelp_JSONShape(t *testing.T) {
 		}
 	}
 }
+
+// Once a call's closing parenthesis is typed, its arguments are done, so
+// the rest of the line gets no signature for it.
+func TestSignatureHelp_NoneAfterAClosedCall(t *testing.T) {
+	for _, line := range []string{
+		"usual = avg(coffee, lunch) as napkin",
+		"avg(1, 2) + 3",
+		"x = grow(100, 20, 5)",
+	} {
+		if ctx := extractArgumentContext(line, len([]rune(line))); ctx.funcName != "" {
+			t.Errorf("%q: funcName at the end = %q, want none", line, ctx.funcName)
+		}
+	}
+}

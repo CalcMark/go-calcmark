@@ -27,6 +27,30 @@ describe('renderFence', () => {
 		expect(el.querySelector('.calcmark-error')?.textContent).toBe('engine failed');
 	});
 
+	it('marks definitions, variables, functions and keywords', () => {
+		const el = document.createElement('div');
+		const tokens = [
+			{ text: 'b', kind: 'definition' as const },
+			{ text: ' = ' },
+			{ text: 'avg', kind: 'function' as const },
+			{ text: '(' },
+			{ text: 'a', kind: 'variable' as const },
+			{ text: ', 2) ' },
+			{ text: 'as', kind: 'keyword' as const },
+			{ text: ' napkin' }
+		];
+		const source = 'b = avg(a, 2) as napkin';
+		renderFence(el, source, { index: 0, ordinal: 0, line: 1, lines: [{ source, result: '~2' }], tokens: [tokens] });
+		const code = el.querySelector('.calcmark-source code')!;
+		expect(code.textContent).toBe(source);
+		expect([...code.querySelectorAll('span')].map((s) => [s.className, s.textContent])).toEqual([
+			['calcmark-definition', 'b'],
+			['calcmark-function', 'avg'],
+			['calcmark-variable', 'a'],
+			['calcmark-keyword', 'as']
+		]);
+	});
+
 	it('never puts note text into HTML', () => {
 		const el = document.createElement('div');
 		renderFence(el, '<img src=x onerror=alert(1)>', {

@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { after, before, test } from 'node:test';
-import { caretAfter, eventually, launch, makeVault, openNote, screenshotFailures, sleep } from './obsidian-app.mjs';
+import { caretAfter, eventually, launch, makeVault, openNote, openSettings, screenshotFailures, sleep } from './obsidian-app.mjs';
 
 const TRIP = `---
 tags:
@@ -38,11 +38,13 @@ total = fuel_cost + hotel
 
 const EMPTY_FENCE = '# Scratch\n\n```cm\nlunch = $12\n\n```\n';
 
+const COLORS = '# Coffee\n\n```cm\ncoffee = $4\nusual = avg(coffee, $9) as napkin\n```\n';
+
 let obsidian;
 let vault;
 
 before(async () => {
-	vault = makeVault({ 'Trip.md': TRIP, 'Scratch.md': EMPTY_FENCE, 'Errors.md': EMPTY_FENCE, 'Times.md': EMPTY_FENCE + '\nplain\n' });
+	vault = makeVault({ 'Trip.md': TRIP, 'Scratch.md': EMPTY_FENCE, 'Errors.md': EMPTY_FENCE, 'Colors.md': COLORS, 'Tips.md': '```cm\nlunch = $12\nx = \n```\n', 'Times.md': EMPTY_FENCE + '\nplain\n' });
 	obsidian = await launch(vault);
 	screenshotFailures(obsidian.page);
 });
@@ -187,4 +189,115 @@ test('Typing * in a fence inserts one *, and prose still pairs it', async () => 
 	assert.ok(lines.includes('x = 2 * 3'), `fence lines were ${JSON.stringify(lines)}`);
 	// Outside the fence Obsidian's own pairing is untouched.
 	assert.ok(lines.includes('**'), `prose lines were ${JSON.stringify(lines)}`);
+});
+
+// Each colored part of the Colors note in root, with its computed look.
+const parts = (page, root) =>
+	page.evaluate((root) => {
+		const look = (kind) => {
+			const el = document.querySelector(`${root} .calcmark-${kind}`);
+			if (!el) return null;
+			const { color, backgroundColor } = getComputedStyle(el);
+			// Text inside may be wrapped again by Obsidian; read what is seen.
+			const inner = getComputedStyle(el.querySelector('*') ?? el).color;
+			return { text: el.textContent, color, inner, background: backgroundColor, around: getComputedStyle(el.parentElement).color };
+		};
+		return { definition: look('definition'), variable: look('variable'), function: look('function'), keyword: look('keyword') };
+	}, root);
+
+for (const [name, mode, root] of [
+	['Reading view', 'preview', '.markdown-reading-view'],
+	['the editor', 'live', '.markdown-source-view .cm-content']
+]) {
+	test(`Definitions, variables, functions and keywords have colors in ${name}`, async () => {
+		const { page } = obsidian;
+		await openNote(page, 'Colors.md', mode);
+		if (mode === 'live') await caretAfter(page, 'usual'); // shows the fence's text
+		const seen = await eventually(async () => {
+			const p = await parts(page, root);
+			return p.definition && p.keyword && p;
+		}, `colors in ${name}`);
+		assert.deepEqual([seen.definition.text, seen.variable.text, seen.function.text, seen.keyword.text], ['coffee', 'coffee', 'avg', 'as']);
+		assert.notEqual(seen.definition.background, 'rgba(0, 0, 0, 0)');
+		for (const kind of ['variable', 'function', 'keyword']) {
+			assert.notEqual(seen[kind].color, seen[kind].around, `${kind} has its own color`);
+			assert.equal(seen[kind].inner, seen[kind].color, `nothing repaints the ${kind}`);
+		}
+	});
+}
+
+test('Settings changes a color, turns one off, keeps both, and resets', async () => {
+	const { page } = obsidian;
+	await openNote(page, 'Colors.md', 'preview');
+	await eventually(async () => (await parts(page, '.markdown-reading-view')).variable, 'the note');
+	const settings = await openSettings(page);
+	await settings.locator('.vertical-tab-nav-item', { hasText: 'CalcMark' }).click();
+	const row = (name) => settings.locator('.calcmark-color-row', { hasText: name });
+	await row('Variables').locator('input[type=color]').fill('#cc3300');
+	await row('Functions').locator('.checkbox-container').click();
+	const seen = await eventually(async () => {
+		const p = await parts(page, '.markdown-reading-view');
+		return p.variable.color === 'rgb(204, 51, 0)' && p.function.color === p.function.around && p;
+	}, 'the note to follow the settings');
+	assert.notEqual(seen.keyword.color, seen.keyword.around);
+	// The sample in the Settings window follows too.
+	const sample = settings.locator('.calcmark-color-sample .calcmark-variable');
+	await eventually(async () => (await sample.evaluate((el) => getComputedStyle(el).color)) === 'rgb(204, 51, 0)', 'the sample to follow');
+	// So does a note moved to a window of its own.
+	await page.evaluate(() => {
+		const leaf = window.app.workspace.openPopoutLeaf();
+		void leaf.openFile(window.app.vault.getAbstractFileByPath('Colors.md'), { state: { mode: 'preview' } });
+	});
+	const popout = await eventually(async () => {
+		for (const p of page.context().pages()) {
+			if (p !== page && p !== settings && (await p.locator('.markdown-reading-view .calcmark-variable').count())) return p;
+		}
+		return null;
+	}, 'the note in its own window');
+	assert.equal((await parts(popout, '.markdown-reading-view')).variable.color, 'rgb(204, 51, 0)');
+	const saved = JSON.parse(readFileSync(`${vault}/.obsidian/plugins/calcmark/data.json`, 'utf8'));
+	assert.deepEqual(saved.colors.variable, { on: true, color: '#cc3300' });
+	assert.equal(saved.colors.function.on, false);
+
+	await row('Variables').locator('[aria-label="Use the default color"]').click();
+	await row('Functions').locator('.checkbox-container').click();
+	await eventually(async () => {
+		const p = await parts(page, '.markdown-reading-view');
+		return p.variable.color !== 'rgb(204, 51, 0)' && p.function.color !== p.function.around;
+	}, 'the default colors again');
+	await eventually(async () => (await parts(popout, '.markdown-reading-view')).variable.color !== 'rgb(204, 51, 0)', 'the other window to follow');
+	await popout.close();
+	await settings.close();
+});
+
+// CodeMirror gives its tooltips a light box unless told otherwise, and in a
+// dark theme Obsidian's text on it is nearly white.
+test('Tooltips are readable in light and dark themes', async () => {
+	const { page } = obsidian;
+	const luminance = (rgb) => {
+		const [r, g, b] = rgb.match(/[\d.]+/g).map(Number).map((v) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4));
+		return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+	};
+	const shown = (selector) =>
+		page.evaluate((selector) => {
+			const el = document.querySelector(selector);
+			if (!el) return null;
+			const box = el.closest('.cm-tooltip');
+			return { text: getComputedStyle(el).color, box: getComputedStyle(box).backgroundColor };
+		}, selector);
+	for (const theme of ['obsidian', 'moonstone']) {
+		await page.evaluate((theme) => window.app.changeTheme(theme), theme);
+		await openNote(page, 'Tips.md', 'live');
+		await sleep(1000);
+		await caretAfter(page, 'x = ');
+		await page.keyboard.type('sqrt(', { delay: 40 });
+		const signature = await eventually(() => shown('.calcmark-signature'), `the signature in ${theme}`);
+		await page.locator('.calcmark-definition', { hasText: 'lunch' }).first().hover();
+		const hover = await eventually(() => shown('.calcmark-hover'), `the hover in ${theme}`);
+		for (const [what, { text, box }] of Object.entries({ signature, hover })) {
+			const [hi, lo] = [luminance(text), luminance(box)].sort((a, b) => b - a);
+			assert.ok((hi + 0.05) / (lo + 0.05) >= 4.5, `${what} in ${theme}: ${text} on ${box}`);
+		}
+		await page.mouse.move(0, 0);
+	}
 });

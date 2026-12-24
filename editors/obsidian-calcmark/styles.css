@@ -2,11 +2,22 @@
 .calcmark-lines { border-collapse: collapse; font-family: var(--font-monospace); font-size: var(--code-size); }
 .calcmark-lines td { padding: 0.1em 0.6em; vertical-align: top; border: none; }
 .calcmark-source code { background: none; padding: 0; white-space: pre; font-size: inherit; }
+/* The parts of a line, as on calcmark.app. Settings → CalcMark sets these
+   variables; a CSS snippet can too. The defaults mix in the text color, so
+   they suit light and dark themes. */
+.calcmark-definition { margin: 0 -0.25em; padding: 0 0.25em; border-radius: 0.25em; background: var(--calcmark-definition-color, color-mix(in srgb, #22a06b 14%, transparent)); box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+.calcmark-variable { color: var(--calcmark-variable-color, color-mix(in srgb, currentcolor 40%, #1f9d3a)); }
+.calcmark-function { color: var(--calcmark-function-color, color-mix(in srgb, currentcolor 35%, #8e5fc7)); font-weight: var(--calcmark-function-weight, 600); }
+.calcmark-keyword { color: var(--calcmark-keyword-color, color-mix(in srgb, currentcolor 35%, #8e5fc7)); }
+.calcmark-color-sample { padding: 0.75em 0; }
 .calcmark-result { color: var(--text-accent); white-space: nowrap; }
 .calcmark-value::before { content: "→ "; color: var(--text-faint); }
 .calcmark-error { color: var(--text-error); white-space: normal; }
 .calcmark-blank td { height: 0.8em; }
 .calcmark-squiggle { text-decoration: wavy underline var(--text-error); text-decoration-skip-ink: none; }
+/* The box around a tooltip is CodeMirror's, which is light in every theme. */
+.cm-editor .cm-tooltip.calcmark-tooltip,
+.cm-editor .cm-tooltip:has(> .calcmark-tooltip) { background: var(--background-primary); color: var(--text-normal); border: 1px solid var(--background-modifier-border); border-radius: var(--radius-s); }
 .calcmark-tooltip { padding: 0.4em 0.6em; max-width: 28em; font-size: var(--font-ui-small); }
 .calcmark-tooltip-error { color: var(--text-error); }
 .calcmark-signature-doc { color: var(--text-muted); }

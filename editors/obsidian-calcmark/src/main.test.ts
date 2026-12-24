@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import CalcMarkPlugin from './main';
+import { SAMPLE } from './settings-tab';
 import { files, type Plugin as FakePlugin } from './test/obsidian-fake';
 
 // spec: embedded and freeform modes — in Obsidian each fence shows results
@@ -69,6 +70,44 @@ describe('CalcMark plugin', () => {
 		await settle();
 		expect(values(second)).toEqual(['$900.00']);
 	}, 60_000);
+
+	it('colors the parts of a line, from the engine', async () => {
+		const plugin = new CalcMarkPlugin({} as never, {} as never);
+		await plugin.onload();
+		const el = await render(plugin, 'calcmark', 'total = stay + $100', 9);
+		expect(el.querySelector('.calcmark-definition')?.textContent).toBe('total');
+		expect(el.querySelector('.calcmark-variable')?.textContent).toBe('stay');
+	}, 60_000);
+
+	it('shows a sample in Settings that is what the engine makes of it', async () => {
+		const plugin = new CalcMarkPlugin({} as never, {} as never);
+		await plugin.onload();
+		const source = SAMPLE.lines.map((l) => l.source).join('\n');
+		const el = await render(plugin, 'cm', source, null);
+		expect(values(el)).toEqual(SAMPLE.lines.map((l) => l.result));
+		const parts = [...el.querySelectorAll('.calcmark-source span')].map((s) => [s.className, s.textContent]);
+		expect(parts).toEqual(SAMPLE.tokens!.flat().filter((t) => t.kind).map((t) => [`calcmark-${t.kind}`, t.text]));
+	}, 60_000);
+
+	it('applies saved colors, saves a new choice, and cleans up when turned off', async () => {
+		const plugin = new CalcMarkPlugin({} as never, {} as never);
+		fake(plugin).data = { colors: { variable: { on: true, color: '#112233' } } };
+		await plugin.onload();
+		const css = () => [...document.head.querySelectorAll('style')].map((s) => s.textContent).join('\n');
+		expect(css()).toContain('--calcmark-variable-color: #112233');
+		await plugin.setColors({ ...plugin.colors, keyword: { on: false } });
+		expect(css()).toContain('--calcmark-keyword-color: currentcolor');
+		expect(fake(plugin).data).toEqual({
+			colors: {
+				definition: { on: true },
+				variable: { on: true, color: '#112233' },
+				function: { on: true },
+				keyword: { on: false }
+			}
+		});
+		fake(plugin).unload();
+		expect(css()).not.toContain('--calcmark-');
+	});
 
 	it('offers a command to edit the note’s CalcMark settings', async () => {
 		const plugin = new CalcMarkPlugin({} as never, {} as never);

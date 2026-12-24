@@ -196,6 +196,12 @@ func extractNLArgumentContext(lineText string, col int) argumentContext {
 		return empty
 	}
 
+	// "avg(1, 2) + 3" is a call in parentheses. This runs only when the
+	// cursor is outside every "(", so that call is already closed.
+	if after := len([]rune(funcName)); after < len(exprTrimmed) && exprTrimmed[after] == '(' {
+		return empty
+	}
+
 	// Look up the function name: first in FunctionSpecs, then synonyms.
 	canonicalName := resolveNLFunctionName(funcName)
 	if canonicalName == "" {

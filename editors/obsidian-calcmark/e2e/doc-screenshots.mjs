@@ -164,4 +164,12 @@ await sleep(800);
 await shot(page, '12-settings-form');
 await page.keyboard.press('Escape');
 
+// 13. The colors, in Obsidian's Settings.
+const colorSettings = await openSettings(page);
+await colorSettings.locator('.vertical-tab-nav-item', { hasText: 'CalcMark' }).click();
+await colorSettings.locator('.calcmark-color-row').first().waitFor();
+await sleep(500);
+await shot(colorSettings, '13-color-settings');
+await colorSettings.close();
+
 await close();

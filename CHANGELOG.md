@@ -12,6 +12,13 @@ track every release going forward.
 
 ### Added
 
+- **Colors in Obsidian.** The plugin tints a name where it is defined and
+  colors names, functions and keywords in cm fences, in Reading view and
+  while you edit. Settings → CalcMark picks a color for each, turns it off,
+  or goes back to the default. Also fixed: tooltips were unreadable in dark
+  themes, and a function's signature kept showing after its closing
+  parenthesis.
+
 - **Colors in Hugo fences.** The `hugo-calcmark` module tints a name where
   it is defined and colors names, functions and keywords in the lines, as
   calcmark.app does. Each has a CSS variable and a class; `<code>` now holds

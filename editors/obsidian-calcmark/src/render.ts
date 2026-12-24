@@ -1,4 +1,4 @@
-import type { Fence } from './fences';
+import { lineTokens, type Fence } from './fences';
 
 function add<K extends keyof HTMLElementTagNameMap>(
 	parent: HTMLElement,
@@ -27,13 +27,17 @@ export function renderFence(el: HTMLElement, source: string, fence: Fence | null
 		return;
 	}
 	const table = add(wrap, 'table', 'calcmark-lines');
-	for (const line of fence.lines) {
+	fence.lines.forEach((line, i) => {
 		const row = add(table, 'tr', 'calcmark-line');
 		if (line.blank) row.classList.add('calcmark-blank');
-		add(add(row, 'td', 'calcmark-source'), 'code', undefined, line.source);
+		const code = add(add(row, 'td', 'calcmark-source'), 'code');
+		for (const token of lineTokens(fence, i)) {
+			if (token.kind) add(code, 'span', `calcmark-${token.kind}`, token.text);
+			else code.append(token.text);
+		}
 		const result = add(row, 'td', 'calcmark-result');
 		if (line.result) add(result, 'span', 'calcmark-value', line.result);
 		if (line.error) add(result, 'span', 'calcmark-error', line.error);
-	}
+	});
 	if (fence.error) add(wrap, 'p', 'calcmark-error', fence.error);
 }

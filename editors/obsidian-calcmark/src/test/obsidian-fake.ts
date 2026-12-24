@@ -37,6 +37,13 @@ export class Modal {
 	close(): void {}
 }
 export class Setting {}
+export class PluginSettingTab {
+	containerEl = document.createElement('div');
+	constructor(
+		public app: unknown,
+		public plugin: unknown
+	) {}
+}
 export class EditorSuggest<T> {
 	context: unknown = null;
 	constructor(public app: unknown) {}
@@ -71,5 +78,21 @@ export class Plugin {
 		this.processors.set(language, processor);
 	}
 	registerEvent(): void {}
-	register(): void {}
+	addSettingTab(): void {}
+	/** What the plugin saved in its data.json. */
+	data: unknown = null;
+	async loadData(): Promise<unknown> {
+		return this.data;
+	}
+	async saveData(data: unknown): Promise<void> {
+		this.data = JSON.parse(JSON.stringify(data));
+	}
+	private readonly cleanups: (() => void)[] = [];
+	register(cleanup: () => void): void {
+		this.cleanups.push(cleanup);
+	}
+	/** Turns the plugin off, as Obsidian would. */
+	unload(): void {
+		this.cleanups.splice(0).forEach((cleanup) => cleanup());
+	}
 }
