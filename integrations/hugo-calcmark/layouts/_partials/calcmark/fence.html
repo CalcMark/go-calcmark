@@ -15,10 +15,17 @@
 {{- with $fence -}}
 <div class="calcmark-fence">
 <div class="calcmark-lines">
-{{- range .lines }}
+{{- $tokens := .tokens | default slice -}}
+{{- range $i, $line := .lines }}
 <div class="calcmark-line{{ if .blank }} calcmark-blank{{ end }}{{ if .error }} calcmark-has-error{{ end }}"{{ with .variable }} data-variable="{{ . }}"{{ end }}>
   {{- if not .blank -}}
-    <span class="calcmark-source"><code>{{ .source }}</code></span>
+    <span class="calcmark-source"><code>
+      {{- with index $tokens $i -}}
+        {{- range . -}}
+          {{- with .kind }}<span class="calcmark-{{ . }}">{{ end }}{{ .text }}{{ with .kind }}</span>{{ end -}}
+        {{- end -}}
+      {{- else }}{{ $line.source }}{{ end -}}
+      </code></span>
     {{- if or .result .error -}}
       <span class="calcmark-result"><span class="calcmark-arrow"> → </span>
       {{- with .result }}<span class="calcmark-value">{{ . }}</span>{{ end -}}

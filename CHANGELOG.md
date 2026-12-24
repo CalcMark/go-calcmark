@@ -12,6 +12,15 @@ track every release going forward.
 
 ### Added
 
+- **Colors in Hugo fences.** The `hugo-calcmark` module tints a name where
+  it is defined and colors names, functions and keywords in the lines, as
+  calcmark.app does. Each has a CSS variable and a class; `<code>` now holds
+  `span`s with the new classes `calcmark-definition`, `calcmark-variable`,
+  `calcmark-function` and `calcmark-keyword`. The pieces come from the new
+  `tokens` in `cm fences` output and `calcmark.Fence`, made by the new
+  package `spec/highlight`. Results from an older `cm` still show, in one
+  color.
+
 - **`@name` is short for `@globals.name`.** `x = 100 * @tax_rate` reads the
   frontmatter global `tax_rate`, and so does `{{@tax_rate}}` in prose.
   `@globals.tax_rate` still works. A line that starts with a mention

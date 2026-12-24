@@ -127,7 +127,7 @@ If you'd rather install with Go, `go install github.com/CalcMark/go-calcmark/v2/
 
 ### Change the look {#style}
 
-By default each line is joined to its result by dotted leaders, with the results lined up on the right. Colors are mixed from your page's own text color, so they fit light and dark themes, and the lines use your site's own code font. On a narrow column, such as a phone, a result that doesn't fit beside its line goes under it.
+By default each line is joined to its result by dotted leaders, with the results lined up on the right. In the lines, a name has a light tint where it's defined and a color where it's used, and functions and keywords have a color of their own, as they do on [calcmark.app](https://calcmark.app). Colors are mixed from your page's own text color, so they fit light and dark themes, and the lines use your site's own code font. On a narrow column, such as a phone, a result that doesn't fit beside its line goes under it.
 
 **CSS variables** are the quickest way to change it. Set them in your site's stylesheet, on `:root` or any element around the fence:
 
@@ -142,9 +142,24 @@ By default each line is joined to its result by dotted leaders, with the results
 | --- | --- | --- |
 | `--calcmark-width` | Narrowest a block of lines gets; a longer line widens it, up to the column | `32rem` |
 | `--calcmark-source-color` | Color of the lines you wrote | the page's text color |
+| `--calcmark-definition-color` | Background of a name where it's defined | a light green tint |
+| `--calcmark-variable-color` | Color of a name where it's used | the page's text color mixed with green |
+| `--calcmark-function-color` | Color of function names, such as `avg` | the page's text color mixed with purple |
+| `--calcmark-keyword-color` | Color of keywords, such as `as` and `over` | the page's text color mixed with purple |
 | `--calcmark-result-color` | Color of results | the page's text color mixed with green |
 | `--calcmark-error-color` | Color of errors | the page's text color mixed with red |
 | `--calcmark-leader-color` | Color of the dotted leaders | the page's text color, faint |
+
+For lines in one plain color, set the four that color their parts:
+
+```css
+:root {
+  --calcmark-definition-color: transparent;
+  --calcmark-variable-color: inherit;
+  --calcmark-function-color: inherit;
+  --calcmark-keyword-color: inherit;
+}
+```
 
 **Classes** let you change anything else. The module's look has no CSS specificity, so a plain class rule in your stylesheet wins without `!important`:
 
@@ -163,6 +178,10 @@ By default each line is joined to its result by dotted leaders, with the results
 | `calcmark-blank` | Added to a `calcmark-line` that is empty |
 | `calcmark-has-error` | Added to a `calcmark-line` that failed |
 | `calcmark-source` | `span` around the line you wrote, which is in a `code` element |
+| `calcmark-definition` | `span` around the name a line defines |
+| `calcmark-variable` | `span` around a name that already has a value, or a global such as `@globals.months` |
+| `calcmark-function` | `span` around a function's name |
+| `calcmark-keyword` | `span` around a keyword or a phrase such as `this month` |
 | `calcmark-result` | `span` around the arrow and the value or error; absent when a line has neither |
 | `calcmark-arrow` | `span` with an arrow, hidden by default; it separates line and result where styles don't load, such as a feed reader |
 | `calcmark-value` | `span` with the result |
@@ -170,11 +189,16 @@ By default each line is joined to its result by dotted leaders, with the results
 | `calcmark-no-results` | Added to `calcmark-fence` on the `pre` shown when there are no up-to-date results |
 | `calcmark-inline` | `span` around a value the `calcmark` shortcode puts into prose |
 
-One line looks like this:
+The four classes inside a line need results written by a `cm` newer than 2.12.0. With older results the lines show in one color.
+
+One line looks like this, without the extra line breaks:
 
 ```html
 <div class="calcmark-line" data-variable="deposit">
-  <span class="calcmark-source"><code>deposit = rent * 2</code></span>
+  <span class="calcmark-source"><code>
+    <span class="calcmark-definition">deposit</span> =
+    <span class="calcmark-variable">rent</span> * 2
+  </code></span>
   <span class="calcmark-result">
     <span class="calcmark-arrow"> → </span>
     <span class="calcmark-value">$2,000.00</span>
@@ -196,4 +220,4 @@ These names, the variables and the nesting are fixed: the module's tests compare
 
 ## Results as JSON {#json}
 
-`cm fences page.md` prints the fences of one file as JSON, for any other tool that shows results beside a file's fences. Each fence has `index` (its position among cm fences), `ordinal` (its position among all code fences, as Hugo counts them), `line` (its opening line) and `lines`, one entry per line with `source`, `result`, `variable`, `error` and `blank`. In Go, the same data comes from [`calcmark.FenceResults`](/docs/go-package/#fence-results).
+`cm fences page.md` prints the fences of one file as JSON, for any other tool that shows results beside a file's fences. Each fence has `index` (its position among cm fences), `ordinal` (its position among all code fences, as Hugo counts them), `line` (its opening line) and `lines`, one entry per line with `source`, `result`, `variable`, `error` and `blank`. For coloring, `tokens` has one list per line that splits its `source` into pieces, each with its `text` and, if it is one of these, a `kind`: `definition`, `variable`, `function` or `keyword`. In Go, the same data comes from [`calcmark.FenceResults`](/docs/go-package/#fence-results).

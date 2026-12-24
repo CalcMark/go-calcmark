@@ -28,6 +28,20 @@
 }
 .calcmark-fence .calcmark-source code::before,
 .calcmark-fence .calcmark-source code::after { content: none; }
+/* The parts of a line, colored like calcmark.app: a tinted chip where a name
+   is defined, color where it is used. The chip's padding hangs outside the
+   text, so lines still start at the same edge. */
+:where(.calcmark-definition) {
+  margin: 0 -0.25em;
+  padding: 0 0.25em;
+  border-radius: 0.25em;
+  background: var(--calcmark-definition-color, color-mix(in srgb, #22a06b 14%, transparent));
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+:where(.calcmark-variable) { color: var(--calcmark-variable-color, color-mix(in srgb, currentColor 40%, #1f9d3a)); }
+:where(.calcmark-function) { color: var(--calcmark-function-color, color-mix(in srgb, currentColor 35%, #8e5fc7)); font-weight: 600; }
+:where(.calcmark-keyword) { color: var(--calcmark-keyword-color, color-mix(in srgb, currentColor 35%, #8e5fc7)); }
 /* Dotted leaders carry the eye from a line to its result. */
 :where(.calcmark-result) { display: flex; flex: 1 1 auto; align-items: baseline; justify-content: flex-end; }
 :where(.calcmark-result)::before {

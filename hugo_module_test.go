@@ -132,13 +132,13 @@ func TestHugoModule_SiteStylesheetReplacesTheModules(t *testing.T) {
 
 // Results made by a cm from before it wrote tokens still show, uncolored.
 func TestHugoModule_ShowsResultsWithoutTokens(t *testing.T) {
-	const post = "---\ntitle: Old\n---\n```cm\nrent = $1000\n```\n"
+	const post = "---\ntitle: Old\ntags: [home]\n---\n```cm\nrent = $1000\n```\n"
 	site := buildModuleSite(t, map[string]string{
 		"content/posts/old.md": post,
 		"data/calcmark.json": `{"posts/old.md":{"0":{"index":0,"ordinal":0,"line":4,` +
 			`"lines":[{"source":"rent = $1000","result":"$1,000.00","variable":"rent"}]}}}`,
 		// Its shortcode needs data this site doesn't have.
-		"content/posts/rent.md": "---\ntitle: Rent\n---\n",
+		"content/posts/rent.md": "---\ntitle: Rent\ntags: [home]\n---\n",
 	})
 	page := readFile(t, filepath.Join(site, "public", "posts", "old", "index.html"))
 	for _, want := range []string{"<code>rent = $1000</code>", `<span class="calcmark-value">$1,000.00</span>`} {
@@ -191,8 +191,13 @@ func TestHugoModule_EveryStyleHookIsDocumented(t *testing.T) {
 			hooks[class] = true
 		}
 	}
-	for _, name := range regexp.MustCompile(`--calcmark-[a-z-]+`).FindAllString(readFile(t, hugoModuleCSS), -1) {
+	css := readFile(t, hugoModuleCSS)
+	for _, name := range regexp.MustCompile(`--calcmark-[a-z-]+`).FindAllString(css, -1) {
 		hooks[name] = true
+	}
+	// Some classes are put together in the template, so read them here too.
+	for _, class := range regexp.MustCompile(`\.(calcmark-[a-z-]+)`).FindAllStringSubmatch(css, -1) {
+		hooks[class[1]] = true
 	}
 	if !hooks["calcmark-value"] || !hooks["--calcmark-result-color"] {
 		t.Fatalf("expected classes and variables in the templates, found %v", hooks)
