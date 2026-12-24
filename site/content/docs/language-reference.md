@@ -483,7 +483,7 @@ Multiplicative  ::= Exponent (("*"|"/"|"%") Exponent)*
                      ("per" TimeUnit)?
                      ("over" Expression)?
                      ("at" Expression "per" Expression ("with" Expression)?)?
-Exponent        ::= ("not" | "-" | "+") Exponent | Postfix ("^" Exponent)?
+Exponent        ::= ("not" | "-" | "+" | "~") Exponent | Postfix ("^" Exponent)?
 Postfix         ::= Primary ("%" ("of" Expression)?)?
 Primary         ::= Number | Currency | Quantity | Percentage
                    | Boolean | Date | Duration | Rate
@@ -499,7 +499,7 @@ From **highest** to **lowest**:
 
 1. Parentheses `()`
 2. Exponentiation `^` (right-associative)
-3. Unary `not`, `-`, `+` (prefix)
+3. Unary `not`, `-`, `+`, `~` (prefix)
 4. Postfix `%`, `% of`
 5. Multiplicative `*`, `/`, `%` (left-associative); postfix `per`, `over`, `at`
 6. Additive `+`, `-` (left-associative); postfix `in`, `to`, `as`
@@ -877,6 +877,7 @@ Case-insensitive: `AND`, `and`, `And` all work.
 | `in` | Unit conversion | `10 meters in feet` | `32.81 feet` |
 | `to` | Unit conversion, same as `in` | `10 miles to km` | `16.09 km` |
 | `as` | Unit conversion, same as `in`, or display modifier | `1 mile as km`, `1234567 as napkin` | `1.61 km`, `~1.2M` |
+| `~` | Estimate one value (prefix); see [`~` versus `as napkin`](#tilde-vs-napkin) | `~1234 + 5678` | `6,878` |
 | `per` | Rate denominator | `100 MB per day` | `100 MB/day` |
 | `over` | Accumulation | `100 MB/s over 1 day` | `8.64 TB` (data units are decimal: 1 TB = 1000 GB) |
 | `at...per` | Capacity | `10 TB at 2 TB per disk` | `5 disk` |
@@ -1092,9 +1093,27 @@ See the [User Guide: Natural Language Syntax](/docs/user-guide/functions/#natura
 
 The `as napkin` modifier keeps exactly **2 significant figures** of a value, whatever its size (`1234567` → `~1.2M`, `8734` → `~8.7K`, `0.012345` → `~0.012`), picks a friendlier unit for quantities, and marks numbers, quantities and currencies with a leading `~`. Unlike `round`, `ceil` and `floor`, which round to a fixed number of decimal places, napkin's precision scales with the value. See the [User Guide: Napkin Math](/docs/user-guide/formatting/#napkin-math) for examples.
 
-**Syntax:** `expression as napkin`, or `~value` as a shorthand for `value as napkin`
+**Syntax:**
 
-`~` must touch the value it estimates (`~1200`, `~$5K`, `~daily_posts`, `~(a * b)`). It binds like a unary minus: `~1000 * 3` estimates only the 1000. `~ 1200` with a space and `~~` (markdown strikethrough) are not calculations.
+- `expression as napkin` rounds the **result** of the whole calculation before it.
+- `~value` rounds **only the value it touches**, before the rest of the calculation uses it.
+
+### `~` versus `as napkin` {#tilde-vs-napkin}
+
+The two round the same way but at different points, so the position of `~` changes the answer:
+
+| You write | You see | What gets rounded |
+|---|---|---|
+| `$1234 * 128` | `$157,952.00` | Nothing |
+| `$1234 * 128 as napkin` | `~$160K` | The result, after multiplying |
+| `~($1234 * 128)` | `~$160K` | The result, because the parentheses hold the whole calculation |
+| `~$1234 * 128` | `$153,600.00` | The price, before multiplying: `$1,200 * 128` |
+| `$1234 * ~128` | `$160,420.00` | The quantity, before multiplying: `$1,234 * 130` |
+
+- `~x` means `(x as napkin)`, parentheses included. `~price * qty` is `(price as napkin) * qty`, not `price * qty as napkin`.
+- `~` binds like a unary minus: tighter than `*`, `/`, `+`, `-` and unit conversion, looser than `^`. `~1234 ^ 2` rounds the square.
+- A result shows a leading `~` only when the result itself was rounded. A result built from a `~` value is shown as an ordinary number.
+- `~` must touch its value (`~1200`, `~$5K`, `~daily_posts`, `~(a * b)`, `~avg(a, b)`). `~ 1200` with a space and `~~` (markdown strikethrough) are not calculations.
 
 **Works with:** Number, Quantity, Currency, Duration, Rate
 

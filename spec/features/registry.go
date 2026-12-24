@@ -1210,7 +1210,7 @@ func getKeywords() []Feature {
 			Name:        "as napkin",
 			Category:    CategoryKeyword,
 			Syntax:      "expression as napkin",
-			Description: "Keep exactly 2 significant figures, whatever the size (1234567 → ~1.2M, 0.012345 → ~0.012), pick a friendlier unit, and mark the result approximate. The rounded value is stored, so later lines use it. Unlike round, ceil and floor (fixed decimal places), the precision scales with the value. A ~ right before a value is shorthand: ~1200 is 1200 as napkin",
+			Description: "Round the result of the whole calculation before it. Keep exactly 2 significant figures, whatever the size (1234567 → ~1.2M, 0.012345 → ~0.012), pick a friendlier unit, and mark the result approximate. The rounded value is stored, so later lines use it. Unlike round, ceil and floor (fixed decimal places), the precision scales with the value. A ~ in front of a value rounds only the value it touches, before the calculation uses it: ~$1234 * 128 is $1,200 * 128, while $1234 * 128 as napkin rounds the total",
 			Aliases:     []Alias{{Name: "napkin", Parseable: false}, {Name: "~", Parseable: false}},
 			Example:     "432000 MB as napkin → ~430 GB",
 		},

@@ -91,6 +91,7 @@ Each of these produces a wrong or missing result without an obvious error. They 
 | Cups are 240 mL | `1 cup in mL` | `240 mL` |
 | A rate times a number is still a rate | `$389/month * 12` | `$4,668.00/month`. Use `$389/month over 1 year` for a total |
 | Display values are rounded and rescaled | `1234567.891` shows `1.235M`; `2 cups * 2` shows `1 qt` | Read `numeric_value`, or add `as precise` |
+| `~` rounds one value, `as napkin` rounds the result | `~$1234 * 128` vs `$1234 * 128 as napkin` | `$153,600.00` vs `~$160K`. [See the table](#napkin-math-and-precision) |
 | Growth-function periods are counts | `compound $1000 by 5% over 10 years` | Error. Write `over 10` |
 
 ## Essential Syntax
@@ -210,6 +211,18 @@ total = sum(line_costs)
 1234567 as napkin
 1234567.891 as precise
 ```
+
+`as napkin` goes at the end of a line and rounds the result of the whole calculation. `~` goes in front of one value and rounds only that value, before the calculation uses it:
+
+| You write | You see | What gets rounded |
+|---|---|---|
+| `$1234 * 128` | `$157,952.00` | Nothing |
+| `$1234 * 128 as napkin` | `~$160K` | The result, after multiplying |
+| `~($1234 * 128)` | `~$160K` | The result, because the parentheses hold the whole calculation |
+| `~$1234 * 128` | `$153,600.00` | The price, before multiplying: `$1,200 * 128` |
+| `$1234 * ~128` | `$160,420.00` | The quantity, before multiplying: `$1,234 * 130` |
+
+To round a final answer, use `as napkin`. Use `~` only for an input that is itself a guess. The result of a line with a `~` input is not marked approximate: it has no leading `~` and no `is_approximate`.
 
 ### Multiplier Suffixes
 
