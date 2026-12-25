@@ -100,6 +100,7 @@ func (m *Model) resetForNewDocument(doc *document.Document, eval *implDoc.Evalua
 	m.changedBlockIDs = make(map[string]bool)
 	m.selectionAnchorLine = -1
 	m.selectionAnchorCol = -1
+	m.typedLine = noTypedLine
 
 	m.autocompleteState = components.AutosuggestState{}
 	m.pendingSaveAction = PendingNone

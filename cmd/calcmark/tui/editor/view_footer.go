@@ -1,6 +1,8 @@
 package editor
 
 import (
+	"fmt"
+	"image/color"
 	"strings"
 
 	"charm.land/lipgloss/v2"
@@ -9,9 +11,27 @@ import (
 )
 
 // renderContextFooter renders the context footer showing errors or referenced variables.
-// Delegates to components.RenderContextFooter with prepared state.
 // maxHeight controls the footer height (2 normally, up to 4 on error lines).
 func (m Model) renderContextFooter(width int, results []LineResult, maxHeight int) string {
+	return components.RenderContextFooter(m.contextFooterState(results), width, m.contextFooterBg(), maxHeight)
+}
+
+// renderContextPanel renders the footer and the row above it, which stays blank
+// unless the text needs it.
+func (m Model) renderContextPanel(width int, results []LineResult, footerHeight int) string {
+	return components.RenderContextPanel(m.contextFooterState(results), width, m.contextFooterBg(), footerHeight+1)
+}
+
+func (m Model) contextFooterBg() color.Color {
+	bg := m.styles.ContextFooter.GetBackground()
+	if _, ok := bg.(lipgloss.NoColor); ok {
+		return m.sourcePaneBg()
+	}
+	return bg
+}
+
+// contextFooterState collects what there is to say about the cursor line.
+func (m Model) contextFooterState(results []LineResult) components.ContextFooterState {
 
 	// Build state for the pure render function
 	state := components.ContextFooterState{}
@@ -26,24 +46,8 @@ func (m Model) renderContextFooter(width int, results []LineResult, maxHeight in
 		// Uses the same helper as contextFooterHeight to keep height and
 		// content in sync (pure-functional-layout-calculations pattern).
 		if errResult := m.effectiveErrorForLine(results); errResult != nil {
-			state.HasError = true
-
-			if errResult.IsBlocked {
-				// Blocked errors are caused by an undefined variable from a prior
-				// error. Show a brief message instead of the full diagnostic so the
-				// user focuses on the root cause. Footer stays compact (2 lines).
-				state.ErrorMessage = components.CleanErrorMessage(errResult.Error)
-				state.ErrorHint = "Caused by error above — fix it first"
-			} else {
-				state.Diagnostic = errResult.Diagnostic
-
-				// If no structured diagnostic, parse the error string for display
-				if state.Diagnostic == nil {
-					errInfo := components.ParseErrorForDisplay(errResult.Error)
-					state.ErrorMessage = errInfo.ShortMessage
-					state.ErrorHint = errInfo.Hint
-				}
-			}
+			state = errorFooterState(*errResult, results)
+			state.IsCalcLine = currentResult.IsCalc || currentResult.IsFrontmatter
 		}
 
 		// Get variable references and the result's note if no error
@@ -90,29 +94,54 @@ func (m Model) renderContextFooter(width int, results []LineResult, maxHeight in
 	}
 
 	// Check for function argument context (when typing inside function call)
-	// NOTE: We check this even when there's an error because incomplete function
-	// calls (like "accumulate(") will have parse errors but should still show
-	// parameter help. The function context takes priority over error display
-	// in RenderContextFooter (Priority 0.5 vs Priority 1).
-	if !state.AutocompleteActive {
+	// A call still being typed has its errors held back (see holdsErrors), so an
+	// error here is one to show rather than an unfinished call.
+	if !state.AutocompleteActive && !state.HasError {
 		m.loadCurrentLineIntoEditBuffer()
 		cursorCtx := GetCursorContext(m.editBuf, m.cursorCol)
 		if cursorCtx.InFunctionCall && cursorCtx.ParamSpec != nil {
 			state.InFunctionCall = true
 			state.FunctionName = cursorCtx.FunctionName
 			state.ParamName = cursorCtx.ParamSpec.Name
-			state.ParamExamples = FormatParamHelp(cursorCtx.ParamSpec)
+			state.ParamExamples = formatParamExamples(cursorCtx.ParamSpec)
+			for _, p := range cursorCtx.FunctionSpec.Params {
+				state.ParamNames = append(state.ParamNames, p.Name)
+			}
 			state.ArgIndex = cursorCtx.ArgIndex
 		}
 	}
 
-	// Get themed context footer background
-	contextFooterBg := m.styles.ContextFooter.GetBackground()
-	if _, ok := contextFooterBg.(lipgloss.NoColor); ok {
-		contextFooterBg = m.sourcePaneBg() // Fallback to source pane background
-	}
+	return state
+}
 
-	return components.RenderContextFooter(state, width, contextFooterBg, maxHeight)
+// errorFooterState is the panel's content for a line with an error.
+func errorFooterState(r LineResult, results []LineResult) components.ContextFooterState {
+	state := components.ContextFooterState{HasError: true}
+	switch {
+	case r.IsBlocked:
+		// Point at the root cause instead of repeating its message.
+		state.IsBlocked = true
+		state.ErrorMessage, state.ErrorHint = blockedMessage(r, results)
+	case r.Diagnostic != nil:
+		state.Diagnostic = r.Diagnostic
+	default:
+		info := components.ParseErrorForDisplay(r.Error)
+		state.ErrorMessage, state.ErrorHint = info.ShortMessage, info.Hint
+	}
+	return state
+}
+
+// blockedMessage says what a blocked line waits for and where to fix it.
+func blockedMessage(r LineResult, results []LineResult) (message, hint string) {
+	message = "Waiting for " + r.BlockedBy
+	if r.BlockedBy == "" {
+		message = "Waiting for another line"
+	}
+	if r.CauseLine == 0 {
+		return message, "Fix the error above first"
+	}
+	cause := components.CleanErrorMessage(results[r.CauseLine-1].Error)
+	return message, fmt.Sprintf("Fix line %d first: %s", r.CauseLine, cause)
 }
 
 // getLineReferences returns variables referenced in the given line.

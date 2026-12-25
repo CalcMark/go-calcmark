@@ -285,7 +285,9 @@ func (m Model) handleDefaultKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		return m.handleCtrlEndKey()
 	case "esc":
 		// ESC does nothing in normal editing mode - it's only for canceling special modes
-		// (like globals panel, export mode, save-as dialog, etc.)
+		// (like globals panel, export mode, save-as dialog, etc.).
+		// It does say that typing is done, so errors show.
+		m.typingPaused = true
 		return m, nil
 	case "enter":
 		return m.handleEnterKey()
@@ -293,6 +295,10 @@ func (m Model) handleDefaultKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		return m.handleBackspaceKey()
 	case "delete":
 		return m.handleDeleteKey()
+	case "f8":
+		return m.handleNextError(1)
+	case "shift+f8":
+		return m.handleNextError(-1)
 	case "ctrl+p":
 		return m.handleCtrlP()
 	case "ctrl+backspace", "alt+backspace", "ctrl+w":

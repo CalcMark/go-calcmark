@@ -258,32 +258,3 @@ func TestFrontmatterErrorVisibleFromAnyLineInBlock(t *testing.T) {
 		t.Errorf("Calc line: Footer should not show frontmatter error.\nFooter:\n%s", footer)
 	}
 }
-
-// TestCountWrappedLines verifies line counting for word-wrapped text.
-func TestCountWrappedLines(t *testing.T) {
-	tests := []struct {
-		name  string
-		text  string
-		width int
-		want  int
-	}{
-		{"empty", "", 80, 1},
-		{"short text", "hello world", 80, 1},
-		{"fits in width", "1234567890123456789", 20, 1},
-		{"wraps once", "123456789012345678901", 20, 2},
-		{"wraps twice", "1234567890123456789012345678901234567890x", 20, 3},
-		{"explicit newline", "line1\nline2", 80, 2},
-		{"zero width", "text", 0, 1},
-		{"negative width", "text", -5, 1},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			got := countWrappedLines(tt.text, tt.width)
-			if got != tt.want {
-				t.Errorf("countWrappedLines(%q, %d) = %d, want %d",
-					tt.text, tt.width, got, tt.want)
-			}
-		})
-	}
-}

@@ -8,6 +8,7 @@ import (
 	"charm.land/lipgloss/v2"
 	"github.com/CalcMark/go-calcmark/v2/cmd/calcmark/config/theme"
 	"github.com/CalcMark/go-calcmark/v2/spec/document"
+	"github.com/charmbracelet/x/ansi"
 )
 
 // ContextFooterHeight is the fixed height for the context footer / helper area.
@@ -30,6 +31,7 @@ type ContextFooterState struct {
 	ErrorMessage string
 	ErrorHint    string
 	Diagnostic   *document.Diagnostic
+	IsBlocked    bool // The line only fails because of another one
 
 	// Variable references (when no error)
 	References []VarReference
@@ -50,225 +52,154 @@ type ContextFooterState struct {
 
 	// Function argument context (shown when typing inside function call)
 	InFunctionCall bool
-	FunctionName   string // Name of function being called
-	ParamName      string // Current parameter name
-	ParamExamples  string // Example values for this parameter
-	ArgIndex       int    // Which argument position (0-based)
+	FunctionName   string   // Name of function being called
+	ParamNames     []string // Every parameter, in order
+	ParamName      string   // Current parameter name
+	ParamExamples  string   // Example values for this parameter
+	ArgIndex       int      // Which argument position (0-based)
 }
 
-// RenderContextFooter renders the context footer from the given state.
-// Pure function: takes state, width, background color, and maxHeight.
-// IMPORTANT: Always returns exactly maxHeight lines.
+// RenderContextFooter renders the footer in exactly maxHeight rows (at least
+// ContextFooterHeight), each as wide as the terminal.
 func RenderContextFooter(state ContextFooterState, width int, bg color.Color, maxHeight int) string {
-	if maxHeight < ContextFooterHeight {
-		maxHeight = ContextFooterHeight
+	return fitRows(contextRows(state, width, bg), width, bg, max(maxHeight, ContextFooterHeight))
+}
+
+// RenderContextPanel renders the footer in exactly height rows, leaving the
+// first one blank unless the text needs it.
+func RenderContextPanel(state ContextFooterState, width int, bg color.Color, height int) string {
+	rows := contextRows(state, width, bg)
+	if len(rows) < height {
+		rows = append([]string{""}, rows...)
 	}
-	// Helper to pad output to exactly maxHeight lines
-	padToHeight := func(content string) string {
-		lines := strings.Split(content, "\n")
-		for len(lines) < maxHeight {
-			// Add empty lines with background color to prevent terminal bleed-through
-			lines = append(lines, StyledPadding(width, bg))
+	return fitRows(rows, width, bg, height)
+}
+
+// fitRows cuts or pads rows to height and width. Every cell gets the background,
+// so nothing of the terminal's own shows through.
+func fitRows(rows []string, width int, bg color.Color, height int) string {
+	out := make([]string, height)
+	for i := range out {
+		row := ""
+		if i < len(rows) {
+			row = ansi.Truncate(rows[i], width, "…")
 		}
-		// Truncate if somehow more than expected
-		if len(lines) > maxHeight {
-			lines = lines[:maxHeight]
-		}
-		// Ensure each line has background color by padding to full width
-		for i, line := range lines {
-			currentWidth := lipgloss.Width(line)
-			if currentWidth < width {
-				// Add styled padding to reach full width
-				lines[i] = line + StyledPadding(width-currentWidth, bg)
-			}
-		}
-		return strings.Join(lines, "\n")
+		out[i] = row + StyledPadding(width-lipgloss.Width(row), bg)
 	}
+	return strings.Join(out, "\n")
+}
 
-	// Empty footer for non-calc lines (unless there's an error, autocomplete,
-	// or function help showing). Text block lines with diagnostics (e.g.,
-	// reserved keyword used as variable name) should still display their error.
-	if !state.IsCalcLine && !state.HasError && !state.AutocompleteActive && !state.InFunctionCall {
-		return padToHeight("")
+// contextRows renders what there is to say, most important first.
+func contextRows(state ContextFooterState, width int, bg color.Color) []string {
+	switch {
+	case state.AutocompleteActive && state.AutocompleteName != "":
+		return completionRows(state, bg)
+	case state.InFunctionCall && state.ParamName != "":
+		return callRows(state, bg)
+	case state.HasError:
+		return errorRows(state, width, bg)
+	case state.IsCalcLine:
+		return referenceRows(state, width, bg)
 	}
+	return nil
+}
 
-	// Styled space/text helper: renders text with bg to prevent terminal bleed-through.
-	// ALL raw text between styled segments must use this.
-	bgText := func(s string) string {
-		return lipgloss.NewStyle().Background(bg).Render(s)
+func completionRows(state ContextFooterState, bg color.Color) []string {
+	title := state.AutocompleteSyntax // starts with the name, e.g. "capacity(demand, ...)"
+	if title == "" {
+		title = state.AutocompleteName
 	}
-
-	// Priority 0: Show autocomplete details when active
-	if state.AutocompleteActive && state.AutocompleteName != "" {
-		nameStyle := lipgloss.NewStyle().Foreground(theme.FooterFuncName).Bold(true).Background(bg)
-		descStyle := lipgloss.NewStyle().Foreground(theme.TextMuted).Italic(true).Background(bg)
-
-		var lines []string
-
-		// Line 1: Syntax already includes the function name (e.g. "capacity(demand, ...)"),
-		// so render it directly to avoid showing the name twice.
-		var line1 string
-		if state.AutocompleteSyntax != "" {
-			line1 = nameStyle.Render(state.AutocompleteSyntax)
-		} else {
-			line1 = nameStyle.Render(state.AutocompleteName)
-		}
-		lines = append(lines, line1)
-
-		// Line 2: Description
-		if state.AutocompleteDesc != "" {
-			line2 := bgText("  ") + descStyle.Render(state.AutocompleteDesc)
-			lines = append(lines, line2)
-		} else {
-			lines = append(lines, StyledPadding(width, bg))
-		}
-
-		// Ensure width constraints
-		for i, line := range lines {
-			if lipgloss.Width(line) > width {
-				lines[i] = TruncateWithEllipsis(line, width)
-			}
-		}
-
-		return padToHeight(strings.Join(lines, "\n"))
+	rows := []string{panelTitle(bg).Render(" " + title)}
+	if state.AutocompleteDesc != "" {
+		rows = append(rows, panelText(bg).Render(" "+state.AutocompleteDesc))
 	}
+	return rows
+}
 
-	// Priority 0.5: Show function argument help when inside function call
-	if state.InFunctionCall && state.ParamName != "" {
-		funcStyle := lipgloss.NewStyle().Foreground(theme.FooterFuncName).Bold(true).Background(bg)
-		paramStyle := lipgloss.NewStyle().Foreground(theme.FooterParamHighlight).Bold(true).Background(bg)
-		exampleStyle := lipgloss.NewStyle().Foreground(theme.Text).Background(bg)
+// callRows shows the call's signature with the argument being typed picked out,
+// and examples for it.
+func callRows(state ContextFooterState, bg color.Color) []string {
+	name, text := panelTitle(bg), panelText(bg)
+	current := lipgloss.NewStyle().Foreground(theme.FooterParamHighlight).Background(bg).Bold(true)
 
-		var lines []string
-
-		// Line 1: function(arg1, arg2, ►current_arg◄, ...)
-		line1 := funcStyle.Render(state.FunctionName) + bgText("(") + paramStyle.Render("►"+state.ParamName+"◄") + bgText(")")
-		lines = append(lines, line1)
-
-		// Line 2: Examples for this argument type
-		if state.ParamExamples != "" {
-			line2 := bgText("  ") + exampleStyle.Render(state.ParamExamples)
-			lines = append(lines, line2)
-		} else {
-			lines = append(lines, StyledPadding(width, bg))
-		}
-
-		// Ensure width constraints
-		for i, line := range lines {
-			if lipgloss.Width(line) > width {
-				lines[i] = TruncateWithEllipsis(line, width)
-			}
-		}
-
-		return padToHeight(strings.Join(lines, "\n"))
+	names := state.ParamNames
+	if len(names) == 0 {
+		names = []string{state.ParamName}
 	}
-
-	// Priority 1: Show errors with helpful formatting
-	if state.HasError {
-		// Style based on severity - include background to prevent terminal bleed
-		iconStyle := lipgloss.NewStyle().Foreground(theme.ErrorIcon).Bold(true).Background(bg)
-		msgStyle := lipgloss.NewStyle().Foreground(theme.TextBright).Bold(true).Background(bg)
-		hintStyle := lipgloss.NewStyle().Foreground(theme.Hint).Italic(true).Background(bg)
-
-		// Build error display from structured diagnostic if available
-		var shortMsg, hint string
-
-		if state.Diagnostic != nil {
-			// Use structured diagnostic data
-			shortMsg = state.Diagnostic.Message
-			hint = GetHintForDiagnostic(state.Diagnostic)
-		} else if state.ErrorMessage != "" {
-			// Use pre-parsed error info
-			shortMsg = state.ErrorMessage
-			hint = state.ErrorHint
-		} else {
-			return padToHeight("")
+	args := make([]string, len(names))
+	for i, n := range names {
+		style := text
+		if n == state.ParamName {
+			style = current
 		}
+		args[i] = style.Render(n)
+	}
+	rows := []string{name.Render(" "+state.FunctionName) + text.Render("(") + strings.Join(args, text.Render(", ")) + text.Render(")")}
+	if state.ParamExamples != "" {
+		rows = append(rows, text.Render(" "+state.ParamExamples))
+	}
+	return rows
+}
 
-		// Build error display
-		var lines []string
+func panelTitle(bg color.Color) lipgloss.Style {
+	return lipgloss.NewStyle().Foreground(theme.FooterFuncName).Background(bg).Bold(true)
+}
 
-		// Line 1: Icon + short message
-		line1 := iconStyle.Render("⚠ ") + msgStyle.Render(shortMsg)
-		lines = append(lines, line1)
+func panelText(bg color.Color) lipgloss.Style {
+	return lipgloss.NewStyle().Foreground(theme.TextMuted).Background(bg)
+}
 
-		// Lines 2+: Hint/suggestion, word-wrapped to fill available height.
-		if hint != "" {
-			hintPrefix := "  "
-			availWidth := max(width-lipgloss.Width(hintPrefix)-1, 10)
-			// Word-wrap the hint across available lines (maxHeight - 1 for the error line)
-			wrappedHint := wordWrapText(hint, availWidth)
-			maxHintLines := maxHeight - 1
-			for i, hLine := range wrappedHint {
-				if i >= maxHintLines {
-					break
-				}
-				lines = append(lines, bgText(hintPrefix)+hintStyle.Render(hLine))
-			}
-		}
+// ErrorRows is the text of an error, wrapped to the panel at that width.
+func ErrorRows(state ContextFooterState, width int) []string {
+	return errorRows(state, width, nil)
+}
 
-		// Ensure width constraints - lines already have background from styles above
-		for i, line := range lines {
-			if lipgloss.Width(line) > width {
-				lines[i] = TruncateWithEllipsis(line, width)
-			}
-		}
-
-		return padToHeight(strings.Join(lines, "\n"))
+// errorRows shows the whole message, then how to fix it, beside a bar in the
+// error's color.
+func errorRows(state ContextFooterState, width int, bg color.Color) []string {
+	message, hint := state.ErrorMessage, state.ErrorHint
+	if state.Diagnostic != nil {
+		message, hint = state.Diagnostic.Message, GetHintForDiagnostic(state.Diagnostic)
+	}
+	if message == "" {
+		return nil
 	}
 
-	// Priority 2: variable references on the first line, then the
-	// result's informational note (if any) on the next. Both fit in the
-	// default footer height, so no height change is needed.
-	var lines []string
+	accent := theme.CalcErrorFg
+	if state.IsBlocked {
+		accent = theme.CalcBlockedFg
+	}
+	const barWidth = 3 // margin, bar and gap
+	room := max(width-barWidth-1, 10)
+	title := lipgloss.NewStyle().Foreground(theme.TextBright).Background(bg).Bold(true).Width(room)
+	text := title.Render(message)
+	if hint != "" && hint != message {
+		text += "\n" + panelText(bg).Width(room).Render(hint)
+	}
+	return strings.Split(lipgloss.NewStyle().
+		Border(lipgloss.ThickBorder(), false, false, false, true).
+		BorderForeground(accent).BorderBackground(bg).
+		Background(bg).PaddingLeft(1).
+		MarginLeft(1).MarginBackground(bg).
+		Render(text), "\n")
+}
+
+// referenceRows shows the variables a calculation reads, then the note on its
+// result, if any.
+func referenceRows(state ContextFooterState, width int, bg color.Color) []string {
+	var rows []string
 	if len(state.References) > 0 {
-		// Format as: "var1 = value │ var2 = value │ ..."
-		var parts []string
-		for _, ref := range state.References {
-			parts = append(parts, fmt.Sprintf("%s = %s", ref.Name, ref.Value))
+		parts := make([]string, len(state.References))
+		for i, ref := range state.References {
+			parts[i] = fmt.Sprintf("%s = %s", ref.Name, ref.Value)
 		}
-		lines = append(lines, lipgloss.NewStyle().
-			Foreground(theme.FooterVarRef).
-			Background(bg).
-			Width(width).
-			MaxWidth(width).
-			Render(strings.Join(parts, " │ ")))
+		names := lipgloss.NewStyle().Foreground(theme.FooterVarRef).Background(bg)
+		rows = append(rows, names.Render(TruncateWithEllipsis(" "+strings.Join(parts, " │ "), width)))
 	}
 	if state.Note != "" {
-		lines = append(lines, lipgloss.NewStyle().
-			Foreground(theme.ResultMuted).
-			Background(bg).
-			Width(width).
-			MaxWidth(width).
-			Render(TruncateWithEllipsis("ⓘ "+state.Note, width)))
+		note := lipgloss.NewStyle().Foreground(theme.ResultMuted).Background(bg).
+			PaddingLeft(1).Width(width).Render("ⓘ " + state.Note)
+		rows = append(rows, strings.Split(note, "\n")...)
 	}
-	if len(lines) == 0 {
-		return padToHeight("")
-	}
-	return padToHeight(strings.Join(lines, "\n"))
-}
-
-// wordWrapText breaks text into lines at word boundaries to fit within maxWidth.
-// Returns at least one line even for empty input.
-func wordWrapText(text string, maxWidth int) []string {
-	if maxWidth <= 0 {
-		return []string{text}
-	}
-	words := strings.Fields(text)
-	if len(words) == 0 {
-		return []string{""}
-	}
-
-	var lines []string
-	currentLine := words[0]
-	for _, word := range words[1:] {
-		if len(currentLine)+1+len(word) <= maxWidth {
-			currentLine += " " + word
-		} else {
-			lines = append(lines, currentLine)
-			currentLine = word
-		}
-	}
-	lines = append(lines, currentLine)
-	return lines
+	return rows
 }

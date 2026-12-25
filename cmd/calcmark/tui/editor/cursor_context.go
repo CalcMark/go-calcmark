@@ -156,27 +156,14 @@ func countArgumentPosition(argsText string) int {
 	return count
 }
 
-// FormatParamHelp formats the parameter help for display.
-// Returns something like: "rate: 10 MB/s, 100 req/s, 5 GB/day"
-func FormatParamHelp(param *types.ParamSpec) string {
-	if param == nil {
+// formatParamExamples lists example values for a parameter: "e.g. 10 MB/s, 5 GB/day".
+func formatParamExamples(param *types.ParamSpec) string {
+	examples := param.Examples
+	if len(examples) == 0 {
+		examples = types.GetExamplesForType(param.Type)
+	}
+	if len(examples) == 0 {
 		return ""
 	}
-
-	var sb strings.Builder
-	sb.WriteString(param.Name)
-
-	if len(param.Examples) > 0 {
-		sb.WriteString(": ")
-		sb.WriteString(strings.Join(param.Examples, ", "))
-	} else {
-		// Fall back to type examples
-		typeExamples := types.GetExamplesForType(param.Type)
-		if len(typeExamples) > 0 {
-			sb.WriteString(": ")
-			sb.WriteString(strings.Join(typeExamples, ", "))
-		}
-	}
-
-	return sb.String()
+	return "e.g. " + strings.Join(examples, ", ")
 }

@@ -23,6 +23,9 @@ type LineResult struct {
 	BlockID        string
 	WasChanged     bool
 	IsBlocked      bool     // True if this error is caused by an undefined variable from a prior error
+	BlockedBy      string   // The variable a blocked line waits for
+	CauseLine      int      // For a blocked line, the 1-based line with the error to fix (0 if unknown)
+	Held           bool     // True while the error is kept quiet because its line is still being typed
 	IsScaled       bool     // True if this result was multiplied by the document's scale factor
 	IsConverted    bool     // True if convert_to changed this result's unit
 	Note           string   // Informational note or hint on a successful result (e.g. "3 days = 72 hours (rate is per hour)")
@@ -75,7 +78,7 @@ func (m *Model) GetLineResults() []LineResult {
 
 	// Track variables that failed to evaluate (for cascading error detection)
 	// Per CONTEXT.md: "Cascading errors: show root cause only, dependents show 'blocked'"
-	blockedVars := make(map[string]bool)
+	blockedVars := make(map[string]int) // variable -> 1-based line that failed to define it
 
 	for _, node := range m.doc.GetBlocks() {
 		switch b := node.Block.(type) {
@@ -147,7 +150,7 @@ func (m *Model) GetLineResults() []LineResult {
 						lr.IsBlocked = true
 					} else if isUndefinedVarError(lr.Error) {
 						varName := extractVarFromUndefinedError(lr.Error)
-						if varName != "" && blockedVars[varName] {
+						if varName != "" && blockedVars[varName] > 0 {
 							lr.IsBlocked = true
 						}
 					}
@@ -157,7 +160,7 @@ func (m *Model) GetLineResults() []LineResult {
 					// don't report VarName)
 					if stmtIdx < len(statements) {
 						if varName := getAssignmentVarName(statements[stmtIdx]); varName != "" {
-							blockedVars[varName] = true
+							blockedVars[varName] = lineNum + 1
 						}
 					}
 
@@ -186,7 +189,7 @@ func (m *Model) GetLineResults() []LineResult {
 							lr.IsBlocked = true
 						} else if isUndefinedVarError(lr.Error) {
 							varName := extractVarFromUndefinedError(lr.Error)
-							if varName != "" && blockedVars[varName] {
+							if varName != "" && blockedVars[varName] > 0 {
 								lr.IsBlocked = true
 							}
 						}
@@ -196,7 +199,7 @@ func (m *Model) GetLineResults() []LineResult {
 						// don't report VarName)
 						if stmtIdx < len(statements) {
 							if varName := getAssignmentVarName(statements[stmtIdx]); varName != "" {
-								blockedVars[varName] = true
+								blockedVars[varName] = lineNum + 1
 							}
 						}
 
@@ -281,6 +284,7 @@ func (m *Model) GetLineResults() []LineResult {
 		}
 	}
 
+	m.linkErrors(results, blockedVars)
 	return results
 }
 

@@ -33,6 +33,7 @@ type StatusBarState struct {
 	Column         int    // Current column number (1-indexed)
 	TotalLines     int    // Total lines in document
 	CalcCount      int    // Number of calc blocks
+	ErrorCount     int    // Number of errors to fix
 	Modified       bool   // Whether the document has unsaved changes
 	Hints          string // Context-sensitive hints
 	Mode           string // Current mode name (e.g., "NORMAL", "EDITING")
@@ -129,17 +130,6 @@ func RenderStatusBar(state StatusBarState, width int, style StatusBarStyle) stri
 		return line1 + "\n" + line2
 	}
 
-	// Build left section: filename + modified indicator
-	var left strings.Builder
-	if state.Filename != "" {
-		left.WriteString(style.Filename.Render(state.Filename))
-	} else {
-		left.WriteString(style.Filename.Render("[New]"))
-	}
-	if state.Modified {
-		left.WriteString(style.Modified.Render(" [+]"))
-	}
-
 	// Build center section: position info with column, selection count, and optional EVAL indicator
 	var centerText string
 	if state.EvalInProgress {
@@ -150,15 +140,39 @@ func RenderStatusBar(state StatusBarState, width int, style StatusBarStyle) stri
 		centerText = fmt.Sprintf("L%d:%d | %d calcs", state.Line, state.Column, state.CalcCount)
 	}
 	center := style.Position.Render(centerText)
-
-	// Build right section: hints only (mode is internal implementation detail)
-	var right strings.Builder
-	if state.Hints != "" {
-		right.WriteString(style.Hints.Render(state.Hints))
+	if state.ErrorCount > 0 && !state.EvalInProgress && state.SelectionCount == 0 {
+		count := fmt.Sprintf("%d errors (F8)", state.ErrorCount)
+		if state.ErrorCount == 1 {
+			count = "1 error (F8)"
+		}
+		center = style.Position.Render(fmt.Sprintf("L%d:%d | ", state.Line, state.Column)) + style.StatusErr.Render(count)
 	}
 
-	leftStr := left.String()
-	rightStr := right.String()
+	// Build left section: filename + modified indicator. A long path loses its
+	// start when it would push the rest off the bar.
+	name := state.Filename
+	if name == "" {
+		name = "[New]"
+	}
+	modified := ""
+	if state.Modified {
+		modified = " [+]"
+	}
+	nameRoom := max(width-style.Bar.GetHorizontalPadding()-lipgloss.Width(center)-len(modified)-1, 1)
+	if over := lipgloss.Width(name) - nameRoom; over > 0 {
+		name = ansi.TruncateLeft(name, over+1, "…")
+	}
+	leftStr := style.Filename.Render(name)
+	if modified != "" {
+		leftStr += style.Modified.Render(modified)
+	}
+
+	// Build right section: the hints that fit beside the rest
+	room := width - style.Bar.GetHorizontalPadding() - lipgloss.Width(leftStr) - lipgloss.Width(center) - 2
+	rightStr := ""
+	if hints := hintsThatFit(state.Hints, room); hints != "" {
+		rightStr = style.Hints.Render(hints)
+	}
 
 	// Calculate spacing
 	leftWidth := lipgloss.Width(leftStr)
@@ -189,4 +203,17 @@ func RenderStatusBar(state StatusBarState, width int, style StatusBarStyle) stri
 	line2 := StyledPadding(width, barBg)
 
 	return line1 + "\n" + line2
+}
+
+// hintsThatFit drops hints from the end until the rest fits in width.
+func hintsThatFit(hints string, width int) string {
+	const separator = " | "
+	for lipgloss.Width(hints) > width {
+		cut := strings.LastIndex(hints, separator)
+		if cut < 0 {
+			return ""
+		}
+		hints = hints[:cut]
+	}
+	return hints
 }

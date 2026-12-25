@@ -214,6 +214,9 @@ func (m Model) renderSourcePaneAligned(width, height int, aligned alignedPanes) 
 			// Normal source line — pass raw text + tint colors to selection renderer.
 			fg, bg := blockTintColors(sl.sourceLineIdx, fmCount, sl.kind(fences), srcBg)
 			lineWithSelection := m.renderLineWithSelection(sl.lineNum-1, sl.content, fg, bg)
+			if sl.errEnd > 0 && !m.HasSelection() {
+				lineWithSelection = markErrorSpan(sl.content, sl.errStart, sl.errEnd, fg, bg)
+			}
 			content = padToWidth(lineWithSelection, contentWidth, srcBg)
 		}
 
@@ -328,11 +331,8 @@ func (m Model) renderPreviewPaneAligned(width, height int, aligned alignedPanes)
 					errStyle := lipgloss.NewStyle().
 						Foreground(theme.CalcErrorFg).
 						Background(pvBg)
-					errorText := components.CleanErrorMessage(m.frontmatterErr.Error())
-					maxLen := width - 4
-					if maxLen > 0 && lipgloss.Width(errorText) > maxLen {
-						errorText = components.TruncateWithEllipsis(errorText, maxLen)
-					}
+					errorText := components.TruncateWithEllipsis(
+						components.ShortErrorMessage(m.frontmatterErr.Error()), max(width-3, 1))
 					completeLine = ensureFullWidth(errStyle.Render("⚠ "+errorText), width, pvBg)
 				} else {
 					// Render YAML text with frontmatter styling
@@ -605,6 +605,9 @@ func (m Model) getMarkdownRenderer(width int) *MarkdownRenderer {
 // renderCalcLines renders a calculation's preview, wrapped to width. Callers must
 // not modify the returned slice: later frames share it.
 func (m Model) renderCalcLines(r LineResult, width int) []string {
+	if r.Held {
+		return []string{lipgloss.NewStyle().Foreground(theme.TextMuted).Background(m.previewPaneBg()).Render("…")}
+	}
 	render := func() []string { return wrapStyledLine(m.renderCalcLine(r, width), width) }
 
 	// A line with neither a value nor its own diagnostic is classified by the
@@ -615,7 +618,7 @@ func (m Model) renderCalcLines(r LineResult, width int) []string {
 		return render()
 	}
 	return m.memo.calcLines.get(calcLineKey{
-		varName: r.VarName, value: r.Value, err: r.Error, note: r.Note,
+		varName: r.VarName, value: r.Value, err: r.Error, blockedBy: r.BlockedBy, note: r.Note,
 		changed: r.WasChanged, blocked: r.IsBlocked, scaled: r.IsScaled, converted: r.IsConverted,
 		width: width, mode: m.previewMode,
 	}, render)
@@ -666,31 +669,18 @@ func (m Model) renderCalcLine(r LineResult, width int) string {
 	return ""
 }
 
+// renderCalcError labels a line in the results: what is wrong in a few words, or
+// which variable a blocked line waits for. The panel has the whole message.
 func (m Model) renderCalcError(r LineResult, width int, pvBg color.Color) string {
-	// Show full error message - per CONTEXT.md decision
-	// "Show full error message in preview (not abbreviated)"
-	errStyle := lipgloss.NewStyle().
-		Foreground(theme.CalcErrorFg).
-		Background(pvBg)
-
-	// Check if this is a blocked (cascading) error
+	fg, label := theme.CalcErrorFg, "⚠ "+components.ShortErrorMessage(r.Error)
 	if r.IsBlocked {
-		// Blocked errors show brief indicator - root cause shown elsewhere
-		blockedStyle := lipgloss.NewStyle().
-			Foreground(theme.CalcBlockedFg).
-			Background(pvBg)
-		return blockedStyle.Render("⊘ blocked")
+		fg, label = theme.CalcBlockedFg, "⊘ blocked"
+		if r.BlockedBy != "" {
+			label = "⊘ needs " + r.BlockedBy
+		}
 	}
-
-	// Root cause error - show cleaned message without error code prefix
-	// CleanErrorMessage removes prefixes like "undefined_variable: "
-	errorText := components.CleanErrorMessage(r.Error)
-	maxLen := width - 4 // room for "⚠ " prefix
-	if maxLen > 0 && lipgloss.Width(errorText) > maxLen {
-		// Truncate very long messages - full details in context footer
-		errorText = components.TruncateWithEllipsis(errorText, maxLen)
-	}
-	return errStyle.Render("⚠ " + errorText)
+	return lipgloss.NewStyle().Foreground(fg).Background(pvBg).
+		Render(components.TruncateWithEllipsis(label, max(width-1, 1)))
 }
 
 func (m Model) renderCalcValue(r LineResult, width int, pvBg color.Color) string {

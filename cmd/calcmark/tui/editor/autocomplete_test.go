@@ -694,8 +694,8 @@ func TestAutocompleteSuppressesFunctionsInsideFunctionCall(t *testing.T) {
 	if m.mode == StateAutocomplete {
 		// Check that no function suggestions leaked through
 		for _, s := range m.autocompleteState.Suggestions {
-			tag := suggestionTag(s.Category)
-			if tag == "fn" || tag == "nl" {
+			kind := suggestionKind(s.Category)
+			if kind == kindFunction || kind == kindPhrase {
 				t.Errorf("function suggestion %q should be suppressed inside function call", s.InsertText)
 			}
 		}
@@ -732,8 +732,8 @@ total = avg(pr`
 
 	// Verify only non-function suggestions are present
 	for _, s := range m.autocompleteState.Suggestions {
-		tag := suggestionTag(s.Category)
-		if tag == "fn" || tag == "nl" {
+		kind := suggestionKind(s.Category)
+		if kind == kindFunction || kind == kindPhrase {
 			t.Errorf("function suggestion %q should be suppressed inside function call", s.InsertText)
 		}
 	}
@@ -778,7 +778,7 @@ func TestAutocompleteNotSuppressedOutsideFunctionCall(t *testing.T) {
 	// Should include function suggestions
 	foundFn := false
 	for _, s := range m.autocompleteState.Suggestions {
-		if suggestionTag(s.Category) == "fn" {
+		if suggestionKind(s.Category) == kindFunction {
 			foundFn = true
 			break
 		}

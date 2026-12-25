@@ -7,6 +7,7 @@ import (
 	"charm.land/lipgloss/v2"
 
 	"github.com/CalcMark/go-calcmark/v2/spec/document"
+	"github.com/charmbracelet/x/ansi"
 )
 
 func TestRenderStatusBar(t *testing.T) {
@@ -65,7 +66,7 @@ func TestRenderStatusBar(t *testing.T) {
 				StatusIsErr: true,
 			},
 			width:    40,
-			wantSubs: []string{"Open failed", "..."},
+			wantSubs: []string{"Open failed", "…"},
 		},
 		{
 			name: "short status message not truncated",
@@ -244,5 +245,14 @@ func TestRenderContextFooter_ShowsNoteUnderReferences(t *testing.T) {
 	alone := RenderContextFooter(ContextFooterState{IsCalcLine: true, Note: "1 year = 52.14 weeks (rate is per week)"}, 80, lipgloss.Color("#000000"), 2)
 	if !strings.Contains(alone, "52.14 weeks") {
 		t.Errorf("note without references should still render, got %q", alone)
+	}
+}
+
+// A long path gives way first, so the position and the error count stay whole.
+func TestStatusBarShortensALongPath(t *testing.T) {
+	state := StatusBarState{Filename: "projects/2026/spring/trip/budget.cm", Modified: true, Line: 11, Column: 21, ErrorCount: 3, Hints: "Ctrl+Q quit"}
+	bar := ansi.Strip(strings.Split(RenderStatusBar(state, 45, DefaultStatusBarStyle()), "\n")[0])
+	if lipgloss.Width(bar) > 45 || !strings.Contains(bar, "budget.cm [+]") || !strings.Contains(bar, "L11:21 | 3 errors (F8)") {
+		t.Errorf("status bar: %q", bar)
 	}
 }

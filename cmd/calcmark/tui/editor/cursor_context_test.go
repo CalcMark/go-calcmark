@@ -123,22 +123,17 @@ func TestGetCursorContext(t *testing.T) {
 	}
 }
 
-func TestFormatParamHelp(t *testing.T) {
+func TestFormatParamExamples(t *testing.T) {
 	spec := types.GetFunctionSpec("accumulate")
 	if spec == nil {
 		t.Fatal("accumulate spec not found")
 	}
 
 	param := spec.GetParamAtIndex(0) // rate
-	help := FormatParamHelp(param)
+	help := formatParamExamples(param)
 
 	if help == "" {
-		t.Error("FormatParamHelp returned empty string")
-	}
-
-	// Should contain parameter name
-	if !contains(help, "rate") {
-		t.Errorf("Help should contain param name 'rate': %s", help)
+		t.Error("formatParamExamples returned empty string")
 	}
 
 	// Should contain examples

@@ -63,10 +63,10 @@ type frameMemo struct {
 
 // calcLineKey is everything the look of an evaluated calculation depends on.
 type calcLineKey struct {
-	varName, value, err, note           string
-	changed, blocked, scaled, converted bool
-	width                               int
-	mode                                PreviewMode
+	varName, value, err, blockedBy, note string
+	changed, blocked, scaled, converted  bool
+	width                                int
+	mode                                 PreviewMode
 }
 
 func newFrameMemo() *frameMemo {

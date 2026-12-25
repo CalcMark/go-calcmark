@@ -4,9 +4,9 @@ import (
 	"fmt"
 	"strings"
 
-	"charm.land/lipgloss/v2"
 	"github.com/CalcMark/go-calcmark/v2/spec/document"
 	"github.com/CalcMark/go-calcmark/v2/spec/semantic"
+	"github.com/charmbracelet/x/ansi"
 )
 
 // ErrorDisplayInfo contains parsed error information for display.
@@ -116,20 +116,24 @@ func CleanErrorMessage(errMsg string) string {
 	return errMsg
 }
 
-// TruncateWithEllipsis truncates a string to fit within maxWidth, adding "..." if truncated.
-func TruncateWithEllipsis(s string, maxWidth int) string {
-	if lipgloss.Width(s) <= maxWidth {
-		return s
-	}
-
-	// Scan backwards for the right truncation point
-	// (accounting for variable-width characters)
-	for i := len(s) - 1; i > 0; i-- {
-		truncated := s[:i] + "..."
-		if lipgloss.Width(truncated) <= maxWidth {
-			return truncated
+// ShortErrorMessage is the part of a message that says what is wrong, without the
+// explanation or suggestion after it: `undefined variable "night"` out of
+// `undefined variable "night" — did you mean "nights"?`.
+func ShortErrorMessage(errMsg string) string {
+	msg := CleanErrorMessage(errMsg)
+	short := msg
+	for _, sep := range []string{" — ", ": ", "; "} {
+		if head, _, found := strings.Cut(short, sep); found && len(head) >= minShortMessage {
+			short = head
 		}
 	}
+	return short
+}
 
-	return "..."
+// minShortMessage keeps a prefix such as "line 2: " from passing for a message.
+const minShortMessage = 12
+
+// TruncateWithEllipsis cuts s, which may be styled, to maxWidth cells.
+func TruncateWithEllipsis(s string, maxWidth int) string {
+	return ansi.Truncate(s, maxWidth, "…")
 }

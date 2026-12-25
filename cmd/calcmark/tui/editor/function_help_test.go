@@ -278,7 +278,7 @@ func TestFunctionHelp_ContextFooterState(t *testing.T) {
 			state.InFunctionCall = true
 			state.FunctionName = cursorCtx.FunctionName
 			state.ParamName = cursorCtx.ParamSpec.Name
-			state.ParamExamples = FormatParamHelp(cursorCtx.ParamSpec)
+			state.ParamExamples = formatParamExamples(cursorCtx.ParamSpec)
 			state.ArgIndex = cursorCtx.ArgIndex
 			t.Logf("  SET: InFunctionCall=true, FunctionName=%q, ParamName=%q",
 				state.FunctionName, state.ParamName)
