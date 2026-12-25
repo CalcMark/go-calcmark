@@ -30,6 +30,7 @@ func (m *Model) prepareNavigation(extendSelection bool) {
 	} else {
 		m.ClearSelection()
 	}
+	m.typedLine = noTypedLine
 	m.undoManager.ForceBoundary()
 	m.loadCurrentLineIntoEditBuffer()
 }

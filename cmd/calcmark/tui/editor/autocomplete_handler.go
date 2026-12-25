@@ -5,6 +5,8 @@ package editor
 import (
 	"strings"
 
+	"charm.land/lipgloss/v2"
+
 	tea "charm.land/bubbletea/v2"
 	"github.com/CalcMark/go-calcmark/v2/cmd/calcmark/tui/components"
 	"github.com/CalcMark/go-calcmark/v2/spec/features"
@@ -199,8 +201,8 @@ func (m *Model) updateAutocompleteState() {
 
 // isFunctionSuggestion returns true for function and NL example suggestions.
 func isFunctionSuggestion(s components.Suggestion) bool {
-	tag := suggestionTag(s.Category)
-	return tag == "fn" || tag == "nl"
+	kind := suggestionKind(s.Category)
+	return kind == kindFunction || kind == kindPhrase
 }
 
 // filterNonFunctionSuggestions removes function and NL example suggestions,
@@ -215,32 +217,21 @@ func filterNonFunctionSuggestions(suggestions []components.Suggestion) []compone
 	return filtered
 }
 
-// calculatePopupDimensions determines the popup size based on suggestions.
+// calculatePopupDimensions determines the popup size based on suggestions. The
+// popup stays inside the source pane where that is wide enough to read it.
 func (m *Model) calculatePopupDimensions(suggestions []components.Suggestion) (width, height int) {
-	width = 30 // minimum width for readability
+	const (
+		minWidth = 40 // fits the key hints
+		gutter   = 5
+		spacing  = 6 // two borders, margins, and a gap before the kind
+	)
+	width = minWidth
 	for _, s := range suggestions {
-		tag := suggestionTag(s.Category)
-		w := len(tag) + 1
-		if s.Syntax != "" {
-			w += len(s.Syntax)
-			if idx := strings.Index(s.Name, " ("); idx >= 0 {
-				w += 1 + len(s.Name[idx+1:])
-			}
-		} else {
-			w += len(s.Name)
-		}
-		if w+6 > width {
-			width = w + 6
-		}
+		width = max(width, lipgloss.Width(suggestionLabel(s))+lipgloss.Width(suggestionKind(s.Category))+spacing)
 	}
-
-	maxWidth := max(m.width*7/10, 40)
-	if width > maxWidth {
-		width = maxWidth
-	}
-
-	height = min(len(suggestions), 8)
-	return width, height
+	paneWidth, _ := m.GetPaneWidths(m.width)
+	width = min(width, max(paneWidth-gutter, minWidth), max(m.width-gutter, minWidth/2))
+	return width, min(len(suggestions), 8)
 }
 
 // acceptAutocomplete inserts the selected suggestion at the cursor.
@@ -292,5 +283,7 @@ func (m Model) acceptAutocomplete() (tea.Model, tea.Cmd) {
 	m.modified = true
 	m.exitAutocomplete()
 	m.transitionToEditing()
-	return m.debounceUpdate()
+	pause := m.typingPauseCmd()
+	next, evaluate := m.debounceUpdate()
+	return next, tea.Batch(evaluate, pause)
 }

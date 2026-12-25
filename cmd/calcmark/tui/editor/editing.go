@@ -417,8 +417,14 @@ func (m Model) debounceUpdate() (tea.Model, tea.Cmd) {
 // Returns a tea.Cmd for the grouping timer.
 func (m *Model) recordEdit(op EditOperation) tea.Cmd {
 	m.undoManager.AddOperation(op)
-	m.undoGroupID = m.undoManager.GetGroupID()
+	return m.typingPauseCmd()
+}
 
+// typingPauseCmd starts the timer that ends a burst of typing: it closes the
+// undo step and lets errors on the line show.
+func (m *Model) typingPauseCmd() tea.Cmd {
+	m.typedLine, m.typingPaused = m.cursorLine, false
+	m.undoGroupID = m.undoManager.GetGroupID()
 	return tea.Tick(undoGroupingDelay, func(t time.Time) tea.Msg {
 		return undoGroupMsg{batchID: m.undoGroupID}
 	})
@@ -741,10 +747,8 @@ func (m *Model) fullReEvaluate() {
 	m.eval = implDoc.NewEvaluator()
 	m.eval.SetDisplayFormatter(m.formatter)
 	defer m.memo.evaluated()
-	if err := m.eval.Evaluate(m.doc); err != nil {
-		m.statusMsg = "Document has errors — see preview pane"
-		m.statusIsErr = true
-	}
+	// Errors are kept on the blocks they belong to and shown per line.
+	_ = m.eval.Evaluate(m.doc)
 }
 
 // reEvaluate re-evaluates affected blocks after an edit.

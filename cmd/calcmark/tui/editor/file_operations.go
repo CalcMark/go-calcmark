@@ -195,13 +195,8 @@ func (m *Model) openFile(filename string) {
 	// Evaluate
 	eval := implDoc.NewEvaluator()
 	eval.SetDisplayFormatter(m.formatter)
-	if err := eval.Evaluate(doc); err != nil {
-		// Non-fatal - document loaded but has evaluation errors
-		m.statusMsg = fmt.Sprintf("Opened with errors: %v", err)
-		m.statusIsErr = true
-	} else {
-		m.statusMsg = fmt.Sprintf("Opened: %s", filepath.Base(absPath))
-	}
+	_ = eval.Evaluate(doc) // the document opens anyway; its errors show per line
+	m.statusMsg = fmt.Sprintf("Opened: %s", filepath.Base(absPath))
 
 	// Reset all mutable editor state for the new document.
 	m.resetForNewDocument(doc, eval, absPath, string(content))
@@ -249,12 +244,8 @@ func (m *Model) loadDocumentFromString(content, suggestedFilename string) {
 	// Evaluate
 	eval := implDoc.NewEvaluator()
 	eval.SetDisplayFormatter(m.formatter)
-	if err := eval.Evaluate(doc); err != nil {
-		m.statusMsg = fmt.Sprintf("Opened with errors: %v", err)
-		m.statusIsErr = true
-	} else {
-		m.statusMsg = fmt.Sprintf("Opened from Gist: %s", suggestedFilename)
-	}
+	_ = eval.Evaluate(doc) // the document opens anyway; its errors show per line
+	m.statusMsg = fmt.Sprintf("Opened from Gist: %s", suggestedFilename)
 
 	// Reset all mutable editor state for the new document.
 	// Empty filepath signals this is an untitled document (not yet saved locally).

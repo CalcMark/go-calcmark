@@ -79,13 +79,8 @@ func (m *Model) transitionToReady() {
 	if m.eval == nil {
 		m.eval = implDoc.NewEvaluator()
 		m.eval.SetDisplayFormatter(m.formatter)
-		if err := m.eval.Evaluate(m.doc); err != nil {
-			// Show a brief notice that the document has errors.
-			// The preview pane displays detailed error diagnostics —
-			// the status bar just flags there's a problem.
-			m.statusMsg = "Document has errors — see preview pane"
-			m.statusIsErr = true
-		}
+		// Errors are kept on the blocks they belong to and shown per line.
+		_ = m.eval.Evaluate(m.doc)
 	}
 
 	// INVARIANT: Cursor at valid position

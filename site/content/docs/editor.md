@@ -84,6 +84,7 @@ Typing ```` ```cm ```` (or ```` ```calcmark ````) on a line and pressing **Enter
 | **PgUp** / **PgDn** | Page up/down |
 | **⌘↑** / **Opt+↑** | Document start |
 | **⌘↓** / **Opt+↓** | Document end |
+| **F8** / **Shift+F8** | Next / previous error |
 
 ### View
 
@@ -95,15 +96,35 @@ Typing ```` ```cm ```` (or ```` ```calcmark ````) on a line and pressing **Enter
 
 ## Autocomplete
 
-Start typing a function name, unit, or variable, including one you defined a moment ago. After two characters, a popup appears with matching suggestions. Each suggestion shows a category tag:
+Start typing a function name, unit, or variable, including one you defined a moment ago. After two characters, a popup appears with matching suggestions. Each suggestion says what it is:
 
-- **fn** — Built-in functions (`compound`, `throughput`, `read`, etc.)
-- **nl** — Natural language syntax examples
-- **var** — Variables defined earlier in your document
+- **function**: a built-in function (`compound`, `throughput`, `read`, etc.)
+- **phrase**: a calculation written in words, such as `average of 1, 2, 3`
+- **variable**: a variable defined earlier in your document
+- **directive**: a frontmatter value you can use, such as `@scale`
+- **unit**: a unit of measure
 
-Use **Tab** or **↓** to select a suggestion, **Enter** to insert it, **Esc** to dismiss.
+Use **↑** and **↓** to choose a suggestion, **Tab** or **Enter** to insert it, and **Esc** to close the popup.
 
-The context footer (below the editor) shows parameter help when your cursor is inside a function call. It displays the expected parameter name and example values for the argument you're currently typing.
+Inside a function call, the context footer (below the editor) shows the whole signature with the argument you're typing highlighted, and example values for it.
+
+## Errors
+
+Take this document, where line 3 misspells `nights`:
+
+```text
+flights = $640
+nights = 4
+food = $60 * night
+total = flights + food
+```
+
+- The Results pane says what is wrong in a few words: `⚠ undefined variable "night"`. The part of the line it is about is underlined in the source.
+- A line that only fails because of another one names the variable it waits for: `⊘ needs food`.
+- With the cursor on line 3, the context footer shows the whole message and how to fix it. On line 4 it points at the cause: `Fix line 3 first`.
+- The status bar counts the errors to fix, leaving out waiting lines: `1 error (F8)`. **F8** goes to the next error and **Shift+F8** to the previous one.
+
+A line you're still typing shows `…` instead of an error. The error appears once you stop for a second, press **Esc**, or move to another line.
 
 ## File Picker
 
@@ -126,8 +147,8 @@ Pick a destination directory and filename, then press **Enter** to export.
 The bottom of the editor shows context-sensitive information:
 
 - **Variable references** — When your cursor is on a calculation line, the footer shows the current values of variables referenced in that expression.
-- **Error diagnostics** — When a line has a parse or evaluation error, the footer shows the error message and a hint for fixing it.
-- **Function parameter help** — When typing inside a function call, the footer shows the parameter name and example values.
+- **Error diagnostics** — When a line has a parse or evaluation error, the footer shows the whole message and how to fix it. See [Errors](#errors).
+- **Function parameter help** — When typing inside a function call, the footer shows the signature, with the current parameter highlighted, and example values.
 - **Autocomplete details** — When the autocomplete popup is open, the footer shows the full description of the selected suggestion.
 
 ## Status Bar
@@ -136,7 +157,7 @@ The status bar at the bottom shows:
 
 - Current filename (or `[New]` for unsaved documents)
 - `[+]` indicator when the document has unsaved changes
-- Cursor position (`L5:12`) and calc block count
+- Cursor position (`L5:12`) and calc block count, or the number of errors when there are any
 - Selection character count when text is selected
 - `EVAL...` indicator during evaluation
 - Save confirmation and error messages

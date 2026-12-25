@@ -304,6 +304,10 @@ type Model struct {
 	selectionAnchorLine int // Line of selection anchor, -1 if no selection
 	selectionAnchorCol  int // Column of selection anchor
 
+	// The line being typed, whose errors wait until typing pauses (noTypedLine if none)
+	typedLine    int
+	typingPaused bool
+
 	// Status message
 	statusMsg   string
 	statusIsErr bool
@@ -362,6 +366,7 @@ func New(doc *document.Document) Model {
 		readingNav:          &readingNavState{},
 		styles:              config.GetStyles(),
 		selectionAnchorLine: -1, // No selection initially
+		typedLine:           noTypedLine,
 		selectionAnchorCol:  -1,
 	}
 
@@ -577,6 +582,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		// (Stale timers have mismatched batchIDs and are ignored)
 		if msg.batchID == m.undoGroupID {
 			m.undoManager.CommitCurrentBatch()
+			m.typingPaused = true
 		}
 
 	case shareResultMsg:

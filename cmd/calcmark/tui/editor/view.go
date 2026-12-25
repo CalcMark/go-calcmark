@@ -165,18 +165,8 @@ func (m Model) View() tea.View {
 
 	// NOTE: Autocomplete popup is rendered as an overlay after all lines are built
 
-	// Empty line with background (use context footer background for transition)
-	emptyLine := components.StyledPadding(totalWidth, contextFooterBg)
-	allUILines = append(allUILines, emptyLine)
-
-	// Context footer (variables referenced in current line)
-	contextFooter := m.renderContextFooter(totalWidth, results, footerHeight)
-	// The context footer is already multiple lines, so we need to handle each line
-	contextFooterLines := strings.Split(contextFooter, "\n")
-	for i, line := range contextFooterLines {
-		contextFooterLines[i] = ensureFullWidth(line, totalWidth, contextFooterBg)
-	}
-	allUILines = append(allUILines, contextFooterLines...)
+	// The panel under the panes: about the cursor line, the completion or the call
+	allUILines = append(allUILines, strings.Split(m.renderContextPanel(totalWidth, results, footerHeight), "\n")...)
 
 	// Separator - use context footer background for consistency
 	separatorStyle := lipgloss.NewStyle().
@@ -188,6 +178,7 @@ func (m Model) View() tea.View {
 
 	// Status bar
 	statusBarState := m.GetStatusBarState()
+	statusBarState.ErrorCount = countRootErrors(results)
 	statusBarStyle := components.DefaultStatusBarStyle()
 	// Use themed status bar background - apply to ALL sub-components to prevent terminal bleed
 	statusBarBg := m.styles.StatusBar.GetBackground()
@@ -265,6 +256,9 @@ func (m Model) computeAlignedPanes(sourceWidth, previewWidth int, results []Line
 			sourceLineIdx: al.SourceLineIdx,
 			isCalc:        al.IsCalc,
 		}
+		if sl := &sourceLines[i]; !sl.isPadding && !sl.isWrapped && sl.sourceLineIdx < len(results) {
+			sl.errStart, sl.errEnd = errorSpan(results[sl.sourceLineIdx])
+		}
 	}
 
 	previewLines := make([]previewLine, len(aligned.PreviewLines))
@@ -286,44 +280,23 @@ func (m Model) computeAlignedPanes(sourceWidth, previewWidth int, results []Line
 	}
 }
 
-// contextFooterHeight determines the height of the context footer based on
-// whether the cursor line has an error. Returns ContextFooterHeight (2) by
-// default, expanding up to 4 when the cursor is on an error line with a hint.
-// Autocomplete and function-help override errors (lower priority number wins),
-// so the footer stays at default height when those are active.
+// contextFooterHeight is the panel's height without the blank row above it.
+// An error's text may use that row too, so the panel only grows, and the panes
+// only shrink, for one that needs more than three rows.
 func (m Model) contextFooterHeight(results []LineResult) int {
-	// Autocomplete active → keep 2-line footer to maximize popup space.
-	// Function help (P0.5) also renders 2 lines of content; if the footer
-	// happens to be taller (error on same line), padToHeight fills the extra
-	// rows with background — no visual artifacts. Checking function context
-	// here would require editBuf to be loaded, adding coupling for marginal gain.
-	if m.mode == StateAutocomplete && m.autocompleteState.Visible {
+	if m.autocompleteState.Visible {
 		return components.ContextFooterHeight
 	}
-
-	// Check if cursor line has an error (including frontmatter block errors)
-	if r := m.effectiveErrorForLine(results); r != nil {
-		// Blocked errors stay compact — the user should fix the root cause.
-		if r.IsBlocked {
-			return components.ContextFooterHeight
-		}
-		// Compute how many lines the hint needs
-		hint := ""
-		if r.Diagnostic != nil {
-			hint = components.GetHintForDiagnostic(r.Diagnostic)
-		} else {
-			errInfo := components.ParseErrorForDisplay(r.Error)
-			hint = errInfo.Hint
-		}
-		if hint != "" {
-			// Line 1: error message, Lines 2+: hint (word-wrapped).
-			// Cap at 4 lines total.
-			return min(4, 2+countWrappedLines(hint, m.width-4))
-		}
-		// Error with no hint: stay at 2
+	r := m.effectiveErrorForLine(results)
+	if r == nil {
+		return components.ContextFooterHeight
 	}
-	return components.ContextFooterHeight
+	rows := len(components.ErrorRows(errorFooterState(*r, results), m.width))
+	return min(max(rows-1, components.ContextFooterHeight), maxContextFooterHeight)
 }
+
+// maxContextFooterHeight caps the panel so a long message can't hide the document.
+const maxContextFooterHeight = 4
 
 // effectiveErrorForLine returns the LineResult carrying the error that applies
 // to the cursor line. For most lines this is the line itself. For frontmatter
@@ -335,6 +308,9 @@ func (m Model) effectiveErrorForLine(results []LineResult) *LineResult {
 		return nil
 	}
 	r := results[m.cursorLine]
+	if r.Held {
+		return nil
+	}
 	if r.Error != "" {
 		return &r
 	}
@@ -348,28 +324,6 @@ func (m Model) effectiveErrorForLine(results []LineResult) *LineResult {
 		}
 	}
 	return nil
-}
-
-// countWrappedLines returns how many visual lines a string takes at the given width.
-func countWrappedLines(s string, width int) int {
-	if width <= 0 || s == "" {
-		return 1
-	}
-	lines := 1
-	col := 0
-	for _, r := range s {
-		if r == '\n' {
-			lines++
-			col = 0
-			continue
-		}
-		col++
-		if col >= width {
-			lines++
-			col = 0
-		}
-	}
-	return lines
 }
 
 // computeAlignedModelFresh computes a fresh AlignedModel without caching.
@@ -466,6 +420,8 @@ type sourceLine struct {
 	isCursorLine  bool   // True if this is the cursor line
 	sourceLineIdx int    // Original source line index (for cursor tracking on wrapped lines)
 	isCalc        bool   // True if this line belongs to a CalcBlock
+	errStart      int    // First rune an error is about
+	errEnd        int    // Rune after the last one the error is about (0 = no error to mark)
 }
 
 // previewLine represents a line in the preview pane with its source mapping.

@@ -88,6 +88,7 @@ func helpCategories() []HelpCategory {
 				{Name: "Page Down", Accelerator: "PgDn", Kind: HelpAdvisory},
 				{Name: "Doc Start", Accelerator: "⌘↑ / Opt+↑", Kind: HelpAdvisory},
 				{Name: "Doc End", Accelerator: "⌘↓ / Opt+↓", Kind: HelpAdvisory},
+				{Name: "Next / Previous Error", Accelerator: "F8 / Shift+F8", Kind: HelpAdvisory},
 			},
 		},
 		{

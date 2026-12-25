@@ -4,6 +4,10 @@ import (
 	"image/color"
 	"strings"
 
+	"charm.land/bubbles/v2/help"
+	"charm.land/bubbles/v2/key"
+	"github.com/charmbracelet/x/ansi"
+
 	"charm.land/lipgloss/v2"
 	"github.com/CalcMark/go-calcmark/v2/cmd/calcmark/config/theme"
 )
@@ -90,4 +94,23 @@ func (o OverlayStyle) HintRow(hint string) string {
 // SepRow renders a separator line wrapped in borders.
 func (o OverlayStyle) SepRow() string {
 	return o.WrapRow(o.SepLine)
+}
+
+// PadStyled fills an already styled line up to the inner width.
+func (o OverlayStyle) PadStyled(line string, bg color.Color) string {
+	line = ansi.Truncate(line, o.InnerWidth, "…")
+	pad := lipgloss.NewStyle().Background(bg)
+	return line + pad.Render(strings.Repeat(" ", o.InnerWidth-lipgloss.Width(line)))
+}
+
+// keyHints lists keys and what they do on one line, after a margin.
+func (o OverlayStyle) keyHints(keys []key.Binding) string {
+	muted := lipgloss.NewStyle().Foreground(theme.Hint).Background(o.ItemBg)
+	h := help.New()
+	h.SetWidth(o.InnerWidth - 1)
+	h.Styles.ShortKey = muted.Foreground(theme.Text)
+	h.Styles.ShortDesc = muted
+	h.Styles.ShortSeparator = muted
+	h.Styles.Ellipsis = muted
+	return maintainBackground(" "+h.ShortHelpView(keys), o.ItemBg)
 }

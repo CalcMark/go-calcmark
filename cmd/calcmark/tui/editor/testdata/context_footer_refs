@@ -38,7 +38,7 @@ mode=StateDefault cursorLine=2 cursorCol=0 cursorVisual=2 cursorHighlight=2 scro
 run observe=footer
 ----
 -- footer:
-rent = 1,500 │ utils = 200
+ rent = 1,500 │ utils = 200
 
 # Step 7: Navigate down to "savings = total * 0.10" (line 3)
 run observe=debug
@@ -51,4 +51,4 @@ mode=StateDefault cursorLine=3 cursorCol=0 cursorVisual=3 cursorHighlight=3 scro
 run observe=footer
 ----
 -- footer:
-total = 1,700
+ total = 1,700

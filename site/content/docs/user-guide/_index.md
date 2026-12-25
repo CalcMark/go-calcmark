@@ -68,6 +68,7 @@ The CalcMark editor provides keyboard shortcuts for common actions. Press **Ctrl
 | Opt+Right / Opt+F | Move to next word |
 | ⌘Left / Ctrl+A / Home | Jump to line start |
 | ⌘Right / Ctrl+E / End | Jump to line end |
+| F8 / Shift+F8 | Next / previous error |
 | ⌘Up / Opt+Up / Ctrl+Home | Jump to document start |
 | ⌘Down / Opt+Down / Ctrl+End | Jump to document end |
 | Ctrl+Left / Ctrl+Right | Move word left/right |

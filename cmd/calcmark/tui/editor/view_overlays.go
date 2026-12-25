@@ -4,8 +4,12 @@ import (
 	"fmt"
 	"strings"
 
+	"charm.land/bubbles/v2/key"
+	"github.com/charmbracelet/x/ansi"
+
 	"charm.land/lipgloss/v2"
 	"github.com/CalcMark/go-calcmark/v2/cmd/calcmark/config/theme"
+	"github.com/CalcMark/go-calcmark/v2/cmd/calcmark/tui/components"
 )
 
 // renderAutocompletePopup renders the autocomplete popup box using manual borders
@@ -37,38 +41,8 @@ func (m Model) renderAutocompletePopup() string {
 	var lines []string
 	lines = append(lines, o.TopBorder)
 
-	// Render visible suggestion items
-	for i := scrollTop; i < scrollTop+maxVisible && i < len(state.Suggestions); i++ {
-		s := state.Suggestions[i]
-
-		// Category tag prefix: fn/nl/var or abbreviated category name
-		tag := suggestionTag(s.Category)
-
-		// Format: prefer syntax (function signature) over description.
-		// Syntax already includes the function name (e.g. "capacity(demand, ...)"),
-		// so we use it directly to avoid showing the name twice.
-		// Synonym info in Name (e.g. "avg (average)") is appended separately.
-		var content string
-		if s.Syntax != "" {
-			content = " " + tag + " " + s.Syntax
-			// Preserve synonym hint from Name if present, e.g. " (average)"
-			if idx := strings.Index(s.Name, " ("); idx >= 0 {
-				content += " " + s.Name[idx+1:]
-			}
-		} else if s.Description != "" {
-			content = " " + tag + " " + s.Name + " " + s.Description
-		} else {
-			content = " " + tag + " " + s.Name
-		}
-		if len(content) > innerWidth {
-			content = content[:innerWidth-1] + "…"
-		}
-
-		if i == state.Selected {
-			lines = append(lines, o.WrapRow(o.PadLine(content, theme.PopupSelectedFg, o.SelectedBg, true)))
-		} else {
-			lines = append(lines, o.WrapRow(o.PadLine(content, theme.Text, o.ItemBg, false)))
-		}
+	for i := scrollTop; i < min(scrollTop+maxVisible, len(state.Suggestions)); i++ {
+		lines = append(lines, o.WrapRow(o.suggestionRow(state.Suggestions[i], i == state.Selected)))
 	}
 
 	// Scroll indicator if needed
@@ -78,7 +52,7 @@ func (m Model) renderAutocompletePopup() string {
 	}
 
 	// Keyboard hints
-	lines = append(lines, o.HintRow(" Tab ↑↓ Esc"))
+	lines = append(lines, o.WrapRow(o.PadStyled(o.keyHints(completionKeys), o.ItemBg)))
 
 	lines = append(lines, o.BottomBorder)
 	return strings.Join(lines, "\n")
@@ -134,24 +108,74 @@ func (m Model) calculatePopupScreenPosition(contentHeight int, aligned alignedPa
 	return row, col
 }
 
-// suggestionTag returns a short tag for display in the popup (e.g., "fn", "nl", "var").
-func suggestionTag(category string) string {
+// completionKeys are the keys that work while the completion box is open.
+var completionKeys = []key.Binding{
+	key.NewBinding(key.WithKeys("tab"), key.WithHelp("tab", "accept")),
+	key.NewBinding(key.WithKeys("up", "down"), key.WithHelp("↑/↓", "choose")),
+	key.NewBinding(key.WithKeys("esc"), key.WithHelp("esc", "close")),
+}
+
+// The kinds of suggestion, as the completion box names them.
+const (
+	kindFunction  = "function"
+	kindPhrase    = "phrase" // a calculation in words, like "average of 1, 2, 3"
+	kindVariable  = "variable"
+	kindDirective = "directive"
+	kindUnit      = "unit"
+)
+
+// suggestionKind says what a suggestion of that category is.
+func suggestionKind(category string) string {
 	switch category {
 	case "example":
-		return "nl"
+		return kindPhrase
 	case "variable":
-		return "var"
+		return kindVariable
 	case "directive":
-		return "@"
+		return kindDirective
 	case "Math", "Conversion", "Network", "Storage", "Capacity", "Growth":
-		return "fn"
+		return kindFunction
 	default:
-		// Unit categories and others: show abbreviated category
-		if len(category) > 3 {
-			return strings.ToLower(category[:3])
-		}
-		return strings.ToLower(category)
+		return kindUnit // units have the quantity they measure as category
 	}
+}
+
+// suggestionLabel is what the completion box shows for a suggestion: a
+// function's signature with its other name, or a name with its description.
+func suggestionLabel(s components.Suggestion) string {
+	switch {
+	case s.Syntax != "":
+		if _, synonym, ok := strings.Cut(s.Name, " ("); ok {
+			return s.Syntax + " (" + synonym
+		}
+		return s.Syntax // starts with the name
+	case s.Description != "":
+		return s.Name + "  " + s.Description
+	default:
+		return s.Name
+	}
+}
+
+// suggestionRow puts the suggestion on the left and its kind on the right.
+func (o OverlayStyle) suggestionRow(s components.Suggestion, selected bool) string {
+	name := lipgloss.NewStyle().Foreground(theme.Text).Background(o.ItemBg)
+	if selected {
+		name = name.Foreground(theme.PopupSelectedFg).Background(o.SelectedBg).Bold(true)
+	}
+	kind := name.Bold(false)
+	if !selected {
+		kind = kind.Foreground(theme.TextMuted)
+	}
+
+	right := " " + suggestionKind(s.Category) + " "
+	room := max(o.InnerWidth-lipgloss.Width(right), 1)
+	label := " " + suggestionLabel(s)
+	if s.Syntax != "" && lipgloss.Width(label) > room {
+		label = " " + s.Syntax // the other name goes first
+	}
+	left := ansi.Truncate(label, room, "…")
+	left += strings.Repeat(" ", room-lipgloss.Width(left))
+	return name.Render(left) + kind.Render(right)
 }
 
 // renderCommandMenuPopup renders the command menu as a popup overlay.
