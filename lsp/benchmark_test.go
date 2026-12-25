@@ -1,6 +1,7 @@
 package lsp
 
 import (
+	"context"
 	"fmt"
 	"strings"
 	"testing"
@@ -24,10 +25,10 @@ func BenchmarkDocumentRefresh(b *testing.B) {
 		b.Run(fmt.Sprintf("evaluate/%dlines", n*8), func(b *testing.B) {
 			b.ReportAllocs()
 			for b.Loop() {
-				s.evaluateAs(src, 5, "")
+				s.evaluateAs(context.Background(), src, 5, "")
 			}
 		})
-		snap := s.evaluateAs(src, 5, "")
+		snap := s.evaluateAs(context.Background(), src, 5, "")
 		b.Run(fmt.Sprintf("html/%dlines", n*8), func(b *testing.B) {
 			b.ReportAllocs()
 			for b.Loop() {

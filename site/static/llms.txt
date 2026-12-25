@@ -12,7 +12,7 @@ Rules an agent must follow, because breaking them gives a missing or wrong resul
 - Read numbers from `numeric_value` and `unit`. The display `value` is rounded and may rescale units (`1234567.891` shows `1.235M`; add `as precise` for the full value).
 - Data sizes are decimal (`1 GB in MB` is `1,000 MB`); `GiB`/`MiB` are binary, and `Mb`/`Gb` are bits. A cup is 240 mL. A rate times a number stays a rate (`$389/month * 12` is `$4,668.00/month`; use `$389/month over 1 year` for a total).
 - Growth functions take a period count, not a duration: `compound $1000 by 5% over 10`.
-- Limits, each an error past the end: exponents of `^` from -1000 to 1000, `compound` periods from 0 to 10,000 (never negative; discount with `$1000 / (1 + 5%) ^ 10`), number literals up to 100 characters (`_` not counted), names up to 256.
+- Limits, each an error past the end: exponents of `^` from -1000 to 1000, `compound` periods from 0 to 10,000 (never negative; discount with `$1000 / (1 + 5%) ^ 10`), number literals up to 100 characters (`_` not counted), names up to 256, and results up to 10,000 digits before the decimal point (digits after it are rounded at the 10,000th).
 - To hand a document to a person, give them `https://calcmark.app/new#text=<encodeURIComponent(text)>&title=<encodeURIComponent(title)>` (or run `cm open --print file.cm`). Nothing is saved until they click Create.
 - Adding two different currencies is an error unless the line says which one you want: `$100 + €50 in USD` converts each amount with the `exchange` rates in frontmatter, then adds.
 - One `exchange` rate converts both ways: `GBP_USD: 1.25` is enough for `32 GBP in USD` and `32 USD in GBP`. If both directions are set, each is used as written. Rates are not chained through a third currency.

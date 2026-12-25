@@ -187,7 +187,9 @@ func (e *Evaluator) EvaluateContext(ctx context.Context, doc *document.Document)
 	}
 
 	// Apply scale/convert_to transforms to all block results
-	applyTransforms(doc, nil)
+	if !applyTransforms(doc, nil, pass.lineOffsets) {
+		hasErrors = true
+	}
 
 	// Resolve {{var}} tags in TextBlocks against the final environment
 	interpolateTextBlocksWithOffsets(doc, e.env.GetAllVariables(), e.getDisplayFormatter(), pass.lineOffsets)
@@ -530,7 +532,9 @@ func (e *Evaluator) EvaluateBlock(doc *document.Document, blockID string) error 
 	e.env = reactiveEnv
 
 	// Apply scale/convert_to transforms to all block results
-	applyTransforms(doc, nil)
+	if !applyTransforms(doc, nil, pass.lineOffsets) {
+		hasErrors = true
+	}
 
 	// Resolve {{var}} tags in TextBlocks against the final environment
 	interpolateTextBlocksWithOffsets(doc, e.env.GetAllVariables(), e.getDisplayFormatter(), pass.lineOffsets)
@@ -582,7 +586,9 @@ func (e *Evaluator) EvaluateAffectedBlocks(doc *document.Document, blockIDs []st
 
 	// Only transform affected blocks — other blocks already hold
 	// transformed results from the previous full evaluation.
-	applyTransforms(doc, blockIDs)
+	if !applyTransforms(doc, blockIDs, pass.lineOffsets) {
+		hasErrors = true
+	}
 
 	// Re-run interpolation on all TextBlocks — variable values may have changed.
 	interpolateTextBlocksWithOffsets(doc, e.env.GetAllVariables(), e.getDisplayFormatter(), pass.lineOffsets)
@@ -1322,10 +1328,11 @@ func (e *Evaluator) EvalExpression(doc *document.Document, expr string) (types.T
 // If onlyIDs is non-nil, only those blocks are transformed (used by
 // EvaluateAffectedBlocks to avoid double-transforming unaffected blocks).
 // The interpreter environment is NOT affected — variable values stay raw.
-func applyTransforms(doc *document.Document, onlyIDs []string) {
+// It reports false when a transform made a result too long to keep.
+func applyTransforms(doc *document.Document, onlyIDs []string, lineOffsets map[string]int) bool {
 	fm := doc.GetFrontmatter()
 	if fm == nil || (fm.Scale == nil && fm.ConvertTo == nil) {
-		return
+		return true
 	}
 
 	var idSet map[string]bool
@@ -1336,29 +1343,35 @@ func applyTransforms(doc *document.Document, onlyIDs []string) {
 		}
 	}
 
+	ok := true
 	for _, node := range doc.GetBlocks() {
 		if idSet != nil && !idSet[node.ID] {
 			continue
 		}
-		applyBlockTransform(node, fm)
+		if !applyBlockTransform(node, fm, lineOffsets[node.ID]) {
+			ok = false
+		}
 	}
+	return ok
 }
 
 // applyBlockTransform applies scale/convert_to to a single block's results.
 // Statements that explicitly reference @scale are exempt from scaling
 // to prevent double-scaling (e.g., "per_loaf = cost / @scale").
-func applyBlockTransform(node *document.BlockNode, fm *document.Frontmatter) {
+// It reports false when a result came out with too many digits, which is an
+// error on that statement's line.
+func applyBlockTransform(node *document.BlockNode, fm *document.Frontmatter, lineOff int) bool {
 	// Blocks with errors still transform: their clean statements carry
 	// values that must match the rest of the document (an errored line
 	// is a nil result, which transform.Apply passes through).
 	cb, ok := node.Block.(*document.CalcBlock)
 	if !ok {
-		return
+		return true
 	}
 
 	results := cb.Results()
 	if len(results) == 0 {
-		return
+		return true
 	}
 
 	statements := cb.Statements()
@@ -1379,15 +1392,27 @@ func applyBlockTransform(node *document.BlockNode, fm *document.Frontmatter) {
 	}
 
 	// Apply transforms per-result, skipping @scale-referencing statements.
+	fits := true
 	transformed := make([]types.Type, len(results))
 	for i, r := range results {
+		scale := fm.Scale
 		if exempt[i] {
 			// Statement uses @scale explicitly — exempt from scale transform.
 			// Still apply convert_to (unit conversion is independent of scaling).
-			transformed[i] = transform.Apply(r, nil, fm.ConvertTo)
-		} else {
-			transformed[i] = transform.Apply(r, fm.Scale, fm.ConvertTo)
+			scale = nil
 		}
+		result, err := interpreter.LimitDigits(transform.Apply(r, scale, fm.ConvertTo))
+		if err != nil {
+			fits = false
+			cb.SetError(err)
+			diag := document.Diagnostic{Severity: "error", Code: "eval_error", Message: err.Error()}
+			if i < len(statements) {
+				applyStatementRange(&diag, statements[i], lineOff)
+			}
+			cb.AddDiagnostic(diag)
+			continue
+		}
+		transformed[i] = result
 	}
 
 	// Detect which results had their unit changed by convert_to.
@@ -1408,6 +1433,7 @@ func applyBlockTransform(node *document.BlockNode, fm *document.Frontmatter) {
 			break
 		}
 	}
+	return fits
 }
 
 // unitOf returns the unit string for a result, or "" for non-unit types.

@@ -139,7 +139,11 @@ func calculate(ctx context.Context, in CalculateInput) (CalculateOutput, error) 
 		out.Results[i] = result(r)
 	}
 	// Notes and style hints are for check. Here they would bury the answer.
-	for _, p := range docrun.Check(src) {
+	problems, err := docrun.Check(ctx, src)
+	if err != nil {
+		return out, err
+	}
+	for _, p := range problems {
 		if p.Severity == "error" || p.Severity == "warning" {
 			out.Problems = append(out.Problems, p)
 		}
@@ -153,12 +157,15 @@ type CheckOutput struct {
 	Problems []docrun.Problem `json:"problems"`
 }
 
-func check(_ context.Context, in Document) (CheckOutput, error) {
+func check(ctx context.Context, in Document) (CheckOutput, error) {
 	src, err := in.source()
 	if err != nil {
 		return CheckOutput{}, err
 	}
-	problems := docrun.Check(src)
+	problems, err := docrun.Check(ctx, src)
+	if err != nil {
+		return CheckOutput{}, err
+	}
 	errs, _ := docrun.Count(problems)
 	return CheckOutput{OK: errs == 0, Problems: problems}, nil
 }
@@ -169,13 +176,16 @@ type FormatOutput struct {
 	Changed  bool   `json:"changed"`
 }
 
-func tidy(_ context.Context, in Document) (FormatOutput, error) {
+func tidy(ctx context.Context, in Document) (FormatOutput, error) {
 	src, err := in.source()
 	if err != nil {
 		return FormatOutput{}, err
 	}
-	text, err := docrun.Format(src)
-	return FormatOutput{Document: text, Changed: text != src.Text}, err
+	text, err := docrun.Format(ctx, src)
+	if err != nil {
+		return FormatOutput{}, err
+	}
+	return FormatOutput{Document: text, Changed: text != src.Text}, nil
 }
 
 // ReferenceInput is the input of reference.

@@ -84,7 +84,10 @@ func capacityAtWithBuffer(demand, capacity types.Type, unit string, bufferPercen
 			// These are effectively rates (megabits per second) expressed as quantities
 			if isRateUnit(c.Unit) {
 				// Convert demand rate to the same throughput unit
-				demandValue, capacityValue = normalizeRateToThroughput(d, c)
+				var err error
+				if demandValue, capacityValue, err = normalizeRateToThroughput(d, c); err != nil {
+					return nil, err
+				}
 			} else {
 				// Try to convert demand amount to capacity's unit
 				converted, err := convertQuantity(d.Amount, c.Unit)
@@ -130,7 +133,10 @@ func capacityAtWithBuffer(demand, capacity types.Type, unit string, bufferPercen
 
 	// Apply ceiling
 	f, _ := rawResult.Float64()
-	result := decimal.NewFromFloat(math.Ceil(f))
+	result, err := fromFloat(math.Ceil(f))
+	if err != nil {
+		return nil, err
+	}
 
 	// Return a Quantity with the user-specified unit
 	return types.NewQuantity(result, unit), nil
@@ -212,7 +218,7 @@ func isRateUnit(unit string) bool {
 //   - Per second: 85,899,345,920 bps
 //   - 100 Mbps = 100 × 10^6 bits/s = 100,000,000 bps
 //   - Result: 85,899,345,920 / 100,000,000 ≈ 859
-func normalizeRateToThroughput(rate *types.Rate, throughput *types.Quantity) (demandValue, capacityValue decimal.Decimal) {
+func normalizeRateToThroughput(rate *types.Rate, throughput *types.Quantity) (demandValue, capacityValue decimal.Decimal, err error) {
 	// Convert rate's amount to bits (base unit) using the registry
 	var amountInBits float64
 	if rate.Amount.Unit != "" {
@@ -249,8 +255,9 @@ func normalizeRateToThroughput(rate *types.Rate, throughput *types.Quantity) (de
 	}
 
 	// Return normalized values (both in bits per second)
-	demandValue = decimal.NewFromFloat(bitsPerSecond)
-	capacityValue = decimal.NewFromFloat(throughputBitsPerSecond)
-
-	return demandValue, capacityValue
+	if demandValue, err = fromFloat(bitsPerSecond); err != nil {
+		return decZero, decZero, err
+	}
+	capacityValue, err = fromFloat(throughputBitsPerSecond)
+	return demandValue, capacityValue, err
 }

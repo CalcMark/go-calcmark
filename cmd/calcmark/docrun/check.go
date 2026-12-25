@@ -2,6 +2,8 @@ package docrun
 
 import (
 	"cmp"
+	"context"
+	"fmt"
 	"slices"
 	"strings"
 
@@ -19,9 +21,13 @@ type Problem struct {
 	Fix string `json:"fix,omitempty"`
 }
 
-// Check returns the problems in s, in document order.
-func Check(s Source) []Problem {
-	diagnostics := lsp.Diagnose(s.Text, s.Mode)
+// Check returns the problems in s, in document order. It stops with an error
+// when ctx ends.
+func Check(ctx context.Context, s Source) ([]Problem, error) {
+	diagnostics := lsp.DiagnoseContext(ctx, s.Text, s.Mode)
+	if err := ctx.Err(); err != nil {
+		return nil, fmt.Errorf("check stopped: %w", err)
+	}
 	problems := make([]Problem, 0, len(diagnostics))
 	for _, d := range diagnostics {
 		fix, _ := lsp.SuggestedFix(d)
@@ -35,7 +41,7 @@ func Check(s Source) []Problem {
 		})
 	}
 	sortProblems(problems)
-	return problems
+	return problems, nil
 }
 
 // Count returns how many problems are errors and how many are warnings.

@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"os"
@@ -85,8 +86,10 @@ func checkFiles(names []string) checkReport {
 		var problems []docrun.Problem
 		if src, err := readSource(name); err != nil {
 			problems = []docrun.Problem{{Line: 1, Severity: "error", Code: "unreadable", Message: err.Error()}}
+		} else if found, err := docrun.Check(context.Background(), src); err != nil {
+			problems = []docrun.Problem{{Line: 1, Severity: "error", Code: "timeout", Message: err.Error()}}
 		} else {
-			problems = docrun.Check(src)
+			problems = found
 		}
 		errs, warnings := docrun.Count(problems)
 		report.Errors += errs

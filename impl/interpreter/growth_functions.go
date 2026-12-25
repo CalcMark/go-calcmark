@@ -265,7 +265,7 @@ func evalCompoundFunc(interp *Interpreter, f *ast.FunctionCall) (types.Type, err
 	//                 (`monthly`, `quarterly`, …) and the runtime
 	//                 multiplies them together for the financial-
 	//                 compounding formula.
-	periodsVal, err := interp.evalNode(f.Arguments[2])
+	periodsVal, err := interp.evalUnlimited(f.Arguments[2])
 	if err != nil {
 		return nil, err
 	}

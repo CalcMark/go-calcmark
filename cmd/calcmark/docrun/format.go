@@ -2,6 +2,7 @@ package docrun
 
 import (
 	"context"
+	"fmt"
 	"slices"
 	"strings"
 
@@ -12,8 +13,8 @@ import (
 // Format returns s with the spacing of its calculations made even: one space
 // around operators, none inside parentheses, one after a comma. Prose,
 // frontmatter and code in other languages stay as they are, and so does any
-// line whose meaning would change.
-func Format(s Source) (string, error) {
+// line whose meaning would change. It stops with an error when ctx ends.
+func Format(ctx context.Context, s Source) (string, error) {
 	doc, err := s.parse()
 	if err != nil {
 		return "", &ParseError{err}
@@ -31,16 +32,19 @@ func Format(s Source) (string, error) {
 		return s.Text, nil
 	}
 
-	before := meaning(s)
+	before := meaning(ctx, s)
 	// apply rewrites the lines in batch, or, when that changes what the
 	// document means, the halves of batch that don't.
 	var apply func(batch []int)
 	apply = func(batch []int) {
+		if ctx.Err() != nil {
+			return
+		}
 		next := slices.Clone(lines)
 		for _, i := range batch {
 			next[i] = tidied[i]
 		}
-		if slices.Equal(meaning(Source{Text: strings.Join(next, "\n"), Mode: s.Mode}), before) {
+		if slices.Equal(meaning(ctx, Source{Text: strings.Join(next, "\n"), Mode: s.Mode}), before) {
 			lines = next
 			return
 		}
@@ -51,12 +55,15 @@ func Format(s Source) (string, error) {
 		apply(batch[len(batch)/2:])
 	}
 	apply(changed)
+	if err := ctx.Err(); err != nil {
+		return "", fmt.Errorf("format stopped: %w", err)
+	}
 	return strings.Join(lines, "\n"), nil
 }
 
 // meaning lists what each calculated line of s defines and gives.
-func meaning(s Source) []string {
-	run, err := Evaluate(context.Background(), s, nil, display.DefaultFormatter())
+func meaning(ctx context.Context, s Source) []string {
+	run, err := Evaluate(ctx, s, nil, display.DefaultFormatter())
 	if err != nil {
 		return []string{err.Error()}
 	}

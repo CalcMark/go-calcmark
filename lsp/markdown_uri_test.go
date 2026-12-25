@@ -1,6 +1,9 @@
 package lsp
 
-import "testing"
+import (
+	"context"
+	"testing"
+)
 
 // A .md file is always embedded (spec: embedded and freeform modes), with
 // or without calcmark.mode, so an editor opening README.md gets fences-only
@@ -22,7 +25,7 @@ func TestModeForURI(t *testing.T) {
 }
 
 func TestMarkdownURI_BareCalcLineIsProse(t *testing.T) {
-	snap := NewServer().evaluateAs(markdownNoKeySource, -1, modeForURI("file:///b.md"))
+	snap := NewServer().evaluateAs(context.Background(), markdownNoKeySource, -1, modeForURI("file:///b.md"))
 	prose := lineIsProse(snap)
 	for line, want := range map[int]bool{2: true, 5: false} {
 		if got, ok := prose[line]; !ok || got != want {
@@ -32,7 +35,7 @@ func TestMarkdownURI_BareCalcLineIsProse(t *testing.T) {
 }
 
 func TestCmURI_WithoutKeyStaysFreeform(t *testing.T) {
-	prose := lineIsProse(NewServer().evaluateAs(markdownNoKeySource, -1, modeForURI("file:///b.cm")))
+	prose := lineIsProse(NewServer().evaluateAs(context.Background(), markdownNoKeySource, -1, modeForURI("file:///b.cm")))
 	if got, ok := prose[2]; !ok || got {
 		t.Errorf("line 2 in a .cm should be calc, prose = %v (known %v)", got, ok)
 	}

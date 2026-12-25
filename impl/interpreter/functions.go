@@ -711,9 +711,15 @@ func evalSqrt(args []types.Type) (types.Type, error) {
 		return nil, fmt.Errorf("sqrt() argument must be non-negative")
 	}
 
-	// Precision note: converts through float64 — sufficient for typical use cases
-	// but may lose precision for numbers exceeding float64 range.
+	// Converts through float64, which is precise enough in its range.
 	f, _ := num.Value.Float64()
+	if math.IsInf(f, 0) {
+		root, err := boundedPow(num.Value, decimal.New(5, -1))
+		if err != nil {
+			return nil, err
+		}
+		return types.NewNumber(root), nil
+	}
 	result := decimal.NewFromFloat(math.Sqrt(f))
 
 	return types.NewNumber(result), nil

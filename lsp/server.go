@@ -279,7 +279,7 @@ func (s *Server) evaluate(source string) *DocumentSnapshot {
 // document line, -1 for none): an unfinished assignment on that line
 // stays in its calc block (specDoc.NewDocumentEditing).
 func (s *Server) evaluateEditing(source string, editingLine int) *DocumentSnapshot {
-	return s.evaluateAs(source, editingLine, "")
+	return s.evaluateAs(context.Background(), source, editingLine, "")
 }
 
 // modeForURI is the mode a document's file type forces: a markdown file
@@ -294,7 +294,7 @@ func modeForURI(uri string) specDoc.Mode {
 }
 
 // evaluateAs is evaluateEditing in mode ("" reads calcmark.mode).
-func (s *Server) evaluateAs(source string, editingLine int, mode specDoc.Mode) *DocumentSnapshot {
+func (s *Server) evaluateAs(ctx context.Context, source string, editingLine int, mode specDoc.Mode) *DocumentSnapshot {
 	snap := &DocumentSnapshot{Source: source}
 
 	defer func() {
@@ -310,7 +310,7 @@ func (s *Server) evaluateAs(source string, editingLine int, mode specDoc.Mode) *
 		}
 	}()
 
-	ctx, cancel := context.WithTimeout(context.Background(), evalTimeout)
+	ctx, cancel := context.WithTimeout(ctx, evalTimeout)
 	defer cancel()
 
 	doc, err := embedded.ParseDocumentInMode(source, editingLine, mode)

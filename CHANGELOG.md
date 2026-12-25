@@ -132,6 +132,16 @@ track every release going forward.
   `100 MB/s / 0 MB/s` stopped `cm` with a stack trace. The line now says
   "division by zero", and the other lines keep their results (#278).
 
+- **Every result has the size limit that powers have.** A value with more than
+  10,000 digits before the decimal point is an error on its line, and digits
+  after the point are rounded at the 10,000th. Results past that took a very
+  long time to print, and a number too large to store stopped `cm` with a
+  stack trace. `sqrt` and `as napkin` now answer numbers past 1.8e308, and
+  `capacity`, `read` and `transfer_time` refuse them with an error (#282).
+
+- `cm fmt`, and the `check` and `format` tools of `cm mcp`, stop at a time
+  limit.
+
 - In the editor, selecting part of a line that wraps highlights the text that
   is selected, and typing after Shift+arrow there and back no longer replaces
   the characters just typed.

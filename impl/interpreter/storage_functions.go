@@ -59,10 +59,11 @@ func calculateRead(size *types.Quantity, storageType string) (*types.Duration, e
 	readSeconds := sizeInMB / throughputMBPS
 
 	// Create duration
-	duration, err := types.NewDuration(
-		decimal.NewFromFloat(readSeconds),
-		"second",
-	)
+	seconds, err := fromFloat(readSeconds)
+	if err != nil {
+		return nil, err
+	}
+	duration, err := types.NewDuration(seconds, "second")
 	if err != nil {
 		return nil, err
 	}

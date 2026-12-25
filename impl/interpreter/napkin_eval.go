@@ -85,9 +85,16 @@ func (interp *Interpreter) evalNapkinConversion(n *ast.NapkinConversion) (types.
 	}
 }
 
+// maxNapkinFloatDigits is the longest whole number that napkin rounding takes
+// through float64 and int, which larger ones overflow.
+const maxNapkinFloatDigits = 30
+
 // roundToNapkinPrecision rounds a decimal value to 2 significant figures.
 // This is the core napkin math rounding logic.
 func roundToNapkinPrecision(numValue decimal.Decimal) decimal.Decimal {
+	if digitsBeforePoint(numValue) > maxNapkinFloatDigits {
+		return roundSignificant(numValue, 2)
+	}
 	floatVal, _ := numValue.Abs().Float64()
 
 	// Handle zero
