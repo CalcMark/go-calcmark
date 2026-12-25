@@ -76,8 +76,8 @@ func meaning(s Source) []string {
 // line unchanged when the tokens would not read back the same.
 func tidyLine(line string) string {
 	carriage := ""
-	if strings.HasSuffix(line, "\r") {
-		line, carriage = strings.TrimSuffix(line, "\r"), "\r"
+	if text, ok := strings.CutSuffix(line, "\r"); ok {
+		line, carriage = text, "\r"
 	}
 	before, ok := split(line)
 	if !ok || len(before) == 0 {

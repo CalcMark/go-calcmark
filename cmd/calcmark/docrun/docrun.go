@@ -114,8 +114,8 @@ func assign(s Source, doc *document.Document, set []Assignment) (*document.Docum
 	if err != nil {
 		return nil, &ParseError{err}
 	}
-	for name, value := range globals {
-		doc.GetFrontmatter().Globals[name] = value
+	if len(globals) > 0 {
+		maps.Copy(doc.GetFrontmatter().Globals, globals)
 	}
 	return doc, nil
 }
