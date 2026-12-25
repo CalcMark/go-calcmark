@@ -23,6 +23,7 @@ func (m *Model) exitOverlay() {
 	m.shareVisibility = 0
 	m.shareField = 0
 	m.openFromInput = ""
+	m.filePrompt = nil
 }
 
 // enterShareTo opens the Share To Gist overlay.
@@ -86,6 +87,7 @@ func (m *Model) resetForNewDocument(doc *document.Document, eval *implDoc.Evalua
 	m.doc = doc
 	m.eval = eval
 	m.filepath = absPath
+	m.disk = diskState{}
 	m.modified = false
 	m.savedContent = content
 

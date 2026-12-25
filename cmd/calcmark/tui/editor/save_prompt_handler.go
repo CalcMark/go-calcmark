@@ -30,9 +30,8 @@ func (m Model) handleSavePromptKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 			cmd := m.enterFilePicker(PickerForSave, FocusFilename)
 			return m, cmd
 		}
-		m.saveFile("")
-		if m.statusIsErr {
-			// Save failed — stay in prompt mode
+		if !m.saveFile("") {
+			// Save failed, or asks something first
 			return m, nil
 		}
 		return m.completePendingSaveAction()
@@ -59,8 +58,8 @@ func (m Model) completePendingSaveAction() (tea.Model, tea.Cmd) {
 	switch action {
 	case PendingQuit:
 		m.exitOverlay()
-		m.quitting = true
-		return m, tea.Quit
+		cmd := m.quit()
+		return m, cmd
 	case PendingOpen:
 		m.exitOverlay()
 		cmd := m.enterFilePicker(PickerForOpen, FocusFileBrowser)

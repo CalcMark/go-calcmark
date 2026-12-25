@@ -12,6 +12,10 @@ track every release going forward.
 
 ### Added
 
+- **The editor never loses a version of your file.** It shows changes that
+  another program makes, asks before a save would overwrite one, replaces
+  the file in one step, and offers to restore unsaved text after a crash.
+
 - **Colors in Obsidian.** The plugin tints a name where it is defined and
   colors names, functions and keywords in cm fences, in Reading view and
   while you edit. Settings → CalcMark picks a color for each, turns it off,

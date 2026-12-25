@@ -7,14 +7,16 @@ import (
 	"os"
 	"path/filepath"
 
+	"github.com/CalcMark/go-calcmark/v2/cmd/calcmark/docfile"
 	"github.com/CalcMark/go-calcmark/v2/cmd/calcmark/filecheck"
 	"github.com/CalcMark/go-calcmark/v2/format"
 	implDoc "github.com/CalcMark/go-calcmark/v2/impl/document"
 	"github.com/CalcMark/go-calcmark/v2/spec/document"
 )
 
-// saveFile saves the document to a file.
-func (m *Model) saveFile(filename string) {
+// saveFile saves the document to a file and reports whether it did. When that
+// would lose another version of the file, it asks first.
+func (m *Model) saveFile(filename string) bool {
 	m.flushTyping()
 
 	// Use provided filename or current filepath
@@ -24,7 +26,7 @@ func (m *Model) saveFile(filename string) {
 	if filename == "" {
 		m.statusMsg = "No filename. Use Ctrl+S or Save from command menu"
 		m.statusIsErr = true
-		return
+		return false
 	}
 
 	// Expand tilde to home directory
@@ -40,18 +42,26 @@ func (m *Model) saveFile(filename string) {
 	if err != nil {
 		m.statusMsg = fmt.Sprintf("Invalid path: %v", err)
 		m.statusIsErr = true
-		return
+		return false
 	}
 
 	// Get document content
 	content := m.getDocumentContent()
 
-	// Write file
-	err = os.WriteFile(absPath, []byte(content), 0644)
-	if err != nil {
+	if conflict := m.saveConflict(absPath, content); conflict != nil {
+		m.enterFilePrompt(conflict)
+		return false
+	}
+	return m.writeFile(absPath, content)
+}
+
+// writeFile writes content, the document's text, to absPath and makes that the
+// document's file. It reports whether it could.
+func (m *Model) writeFile(absPath, content string) bool {
+	if err := docfile.Write(absPath, []byte(content)); err != nil {
 		m.statusMsg = fmt.Sprintf("Save failed: %v", err)
 		m.statusIsErr = true
-		return
+		return false
 	}
 
 	// Update state - record the saved content for change detection
@@ -59,6 +69,10 @@ func (m *Model) saveFile(filename string) {
 	m.filepath = absPath
 	m.savedContent = content
 	m.modified = false
+	m.noteDisk(content)
+	if m.recovery != nil {
+		m.recovery.Clear()
+	}
 
 	// Save As: filepath changed — make it clear the active file has changed
 	if previousPath != "" && previousPath != absPath {
@@ -67,6 +81,7 @@ func (m *Model) saveFile(filename string) {
 		m.statusMsg = fmt.Sprintf("Saved: %s", filepath.Base(absPath))
 	}
 	m.statusIsErr = false
+	return true
 }
 
 // exportFile exports the document to a file in the specified format.
@@ -200,6 +215,7 @@ func (m *Model) openFile(filename string) {
 
 	// Reset all mutable editor state for the new document.
 	m.resetForNewDocument(doc, eval, absPath, string(content))
+	m.noteDisk(string(content))
 }
 
 // newFile resets the editor to a blank, untitled document.

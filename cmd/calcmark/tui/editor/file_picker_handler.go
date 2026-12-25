@@ -32,9 +32,9 @@ func (m Model) handleFilePickerKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 				if m.newFileName != "" {
 					filename := addExtensionIfMissing(m.newFileName)
 					path := filepath.Join(m.filePicker.CurrentDirectory, filename)
-					m.saveFile(path)
+					saved := m.saveFile(path)
 					m.newFileName = ""
-					if !m.statusIsErr {
+					if saved {
 						// Save succeeded — complete whatever action triggered the save
 						return m.completePendingSaveAction()
 					}

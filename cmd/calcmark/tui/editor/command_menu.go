@@ -143,8 +143,8 @@ func (m Model) executeCommandByName(name string) (tea.Model, tea.Cmd) {
 		if m.promptSaveIfNeeded(PendingQuit, "Unsaved changes! Save before quit? (y/n/c)") {
 			return m, nil
 		}
-		m.quitting = true
-		return m, tea.Quit
+		cmd := m.quit()
+		return m, cmd
 
 	case "Undo":
 		return m.handleUndo()

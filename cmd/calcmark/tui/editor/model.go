@@ -29,6 +29,7 @@ import (
 	"charm.land/bubbles/v2/filepicker"
 	tea "charm.land/bubbletea/v2"
 	"github.com/CalcMark/go-calcmark/v2/cmd/calcmark/config"
+	"github.com/CalcMark/go-calcmark/v2/cmd/calcmark/docfile"
 	"github.com/CalcMark/go-calcmark/v2/cmd/calcmark/tui/components"
 	"github.com/CalcMark/go-calcmark/v2/format/display"
 	implDoc "github.com/CalcMark/go-calcmark/v2/impl/document"
@@ -163,6 +164,7 @@ const (
 	StateShareTo                        // Share To Gist overlay (visibility + description)
 	StateOpenFrom                       // Open From Gist overlay (URL/ID input)
 	StateSavePrompt                     // Save confirmation dialog active, normal UI paused
+	StateFilePrompt                     // Choice between two versions of a document
 )
 
 // String returns the string name of the InputState for debugging.
@@ -186,6 +188,8 @@ func (s InputState) String() string {
 		return "StateOpenFrom"
 	case StateSavePrompt:
 		return "StateSavePrompt"
+	case StateFilePrompt:
+		return "StateFilePrompt"
 	default:
 		return fmt.Sprintf("InputState(%d)", s)
 	}
@@ -254,6 +258,12 @@ type Model struct {
 
 	// Save state tracking
 	savedContent string // Content as it was at last save (for detecting changes)
+
+	// The document's file and the copy of its unsaved text (see disk.go)
+	disk           diskState
+	recovery       *docfile.Recovery // nil when no copy is kept
+	recoveryFailed bool              // True once the user was told that no copy can be kept
+	filePrompt     *filePrompt       // The question asked in StateFilePrompt
 
 	// Cursor and navigation
 	cursorLine   int // Current line (0-indexed)
@@ -386,6 +396,14 @@ func New(doc *document.Document) Model {
 func NewWithFile(filepath string, doc *document.Document) Model {
 	m := New(doc)
 	m.filepath = filepath
+	return m
+}
+
+// NewFromFile creates an editor showing doc, read from the file at filepath
+// when it held content. The editor then notices other programs changing it.
+func NewFromFile(filepath string, doc *document.Document, content string) Model {
+	m := NewWithFile(filepath, doc)
+	m.noteDisk(content)
 	return m
 }
 
@@ -534,6 +552,8 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		case tea.WindowSizeMsg:
 			m.width = msg.Width
 			m.height = msg.Height
+		case diskTickMsg, diskReportMsg:
+			// Handled below, as in every other mode
 		default:
 			// Pass other messages to filepicker (e.g., directory read results)
 			var cmd tea.Cmd
@@ -568,6 +588,13 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.WindowSizeMsg:
 		m.width = msg.Width
 		m.height = msg.Height
+
+	case diskTickMsg:
+		return m, m.lookAtDisk()
+
+	case diskReportMsg:
+		m.handleDiskReport(msg)
+		return m, nextDiskTick()
 
 	case evalDebounceMsg:
 		// Only evaluate if editBuf hasn't changed since the timer was started

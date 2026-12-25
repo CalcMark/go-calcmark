@@ -8,3 +8,8 @@ Set Theme "Catppuccin Mocha"
 Set TypingSpeed 40ms
 Set Framerate 12
 Set WaitTimeout 10s
+# Each check starts without recovery copies: one from an earlier run would be offered.
+Hide
+Type "export XDG_STATE_HOME=$(mktemp -d) && clear"
+Enter
+Show

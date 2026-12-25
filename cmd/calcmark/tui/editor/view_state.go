@@ -55,6 +55,7 @@ func (m *Model) GetStatusBarState() components.StatusBarState {
 		TotalLines:     m.TotalLines(),
 		CalcCount:      m.CalcBlockCount(),
 		Modified:       m.modified,
+		DiskChanged:    m.disk.pending != "",
 		Mode:           "", // Mode is internal - not shown to users
 		Hints:          hints,
 		StatusMsg:      m.statusMsg,

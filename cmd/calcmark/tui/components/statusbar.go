@@ -35,6 +35,7 @@ type StatusBarState struct {
 	CalcCount      int    // Number of calc blocks
 	ErrorCount     int    // Number of errors to fix
 	Modified       bool   // Whether the document has unsaved changes
+	DiskChanged    bool   // Whether another program changed the file since
 	Hints          string // Context-sensitive hints
 	Mode           string // Current mode name (e.g., "NORMAL", "EDITING")
 	StatusMsg      string // Status message (e.g., "Saved: file.cm")
@@ -157,6 +158,9 @@ func RenderStatusBar(state StatusBarState, width int, style StatusBarStyle) stri
 	modified := ""
 	if state.Modified {
 		modified = " [+]"
+	}
+	if state.DiskChanged {
+		modified += " changed on disk"
 	}
 	nameRoom := max(width-style.Bar.GetHorizontalPadding()-lipgloss.Width(center)-len(modified)-1, 1)
 	if over := lipgloss.Width(name) - nameRoom; over > 0 {

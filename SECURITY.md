@@ -190,6 +190,10 @@ CalcMark does NOT:
 - Access the file system (except when explicitly loading .cm files)
 - Log sensitive information
 
+### Recovery Copies
+
+While a document in the editor has unsaved text, a copy is kept in `$XDG_STATE_HOME/calcmark/recovery` (default `~/.local/state/calcmark/recovery`). Only the user can read it (directory `0700`, files `0600`), it never leaves the computer, and it is removed on save or quit.
+
 ### Third-Party Dependencies
 
 CalcMark has minimal dependencies:
