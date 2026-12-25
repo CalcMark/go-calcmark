@@ -1,0 +1,8 @@
+# One Unit Mismatch
+
+Line `s` adds a mass and a length. The other lines keep their results, and `t` says that it depends on `s`.
+
+a = 2
+s = 10 kg + 5 meters
+b = a * 3
+t = s * 2
