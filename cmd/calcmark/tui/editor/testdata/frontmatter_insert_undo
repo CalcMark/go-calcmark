@@ -1,5 +1,5 @@
-# Test: Undo frontmatter insertion via Ctrl+F then Ctrl+Z
-# Bug: Inserting frontmatter with Ctrl+F was not recorded in the undo history,
+# Test: Undo frontmatter insertion via Ctrl+B then Ctrl+Z
+# Bug: Inserting frontmatter with Ctrl+B was not recorded in the undo history,
 # so Ctrl+Z showed "Nothing to undo" instead of removing the frontmatter block.
 
 # Initial state - no frontmatter, 3 calc lines
@@ -11,9 +11,9 @@ frontmatterLineCount=0
 totalLines=3
 statusMsg=""
 
-# Press Ctrl+F to insert frontmatter
+# Press Ctrl+B to insert frontmatter
 run observe=frontmatter
-key ctrl+f
+key ctrl+b
 ----
 -- frontmatter:
 hasFrontmatter=true

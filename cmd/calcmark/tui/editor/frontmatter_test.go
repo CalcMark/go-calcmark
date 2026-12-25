@@ -218,7 +218,7 @@ func TestDefaultFrontmatterIsValid(t *testing.T) {
 	}
 }
 
-// TestInsertFrontmatter verifies the Ctrl+F insert frontmatter command.
+// TestInsertFrontmatter verifies the Ctrl+B insert frontmatter command.
 func TestInsertFrontmatter(t *testing.T) {
 	// Start with no frontmatter
 	content := `x = 10
@@ -291,7 +291,7 @@ y = 20
 	}
 }
 
-// TestInsertFrontmatterAlreadyExists verifies Ctrl+F is a no-op when frontmatter exists.
+// TestInsertFrontmatterAlreadyExists verifies Ctrl+B is a no-op when frontmatter exists.
 func TestInsertFrontmatterAlreadyExists(t *testing.T) {
 	content := `---
 globals:
@@ -486,7 +486,7 @@ x = my_var + 1
 	}
 }
 
-// TestEditorCatwalkFrontmatterInsert tests the Ctrl+F insert frontmatter flow via catwalk.
+// TestEditorCatwalkFrontmatterInsert tests the Ctrl+B insert frontmatter flow via catwalk.
 func TestEditorCatwalkFrontmatterInsert(t *testing.T) {
 	// Document without frontmatter
 	content := `x = 10
@@ -546,8 +546,8 @@ z = x + y`
 	})
 }
 
-// TestEditorCatwalkFrontmatterInsertUndo tests Ctrl+F then Ctrl+Z via catwalk.
-// Bug: Ctrl+F was not recorded in undo history so Ctrl+Z did nothing.
+// TestEditorCatwalkFrontmatterInsertUndo tests Ctrl+B then Ctrl+Z via catwalk.
+// Bug: Ctrl+B was not recorded in undo history so Ctrl+Z did nothing.
 func TestEditorCatwalkFrontmatterInsertUndo(t *testing.T) {
 	content := `x = 10
 y = 20
@@ -649,7 +649,7 @@ func TestFrontmatterEditSurvivesNavigation(t *testing.T) {
 	m.width = 80
 	m.height = 24
 
-	// 1. Insert frontmatter via Ctrl+F
+	// 1. Insert frontmatter via Ctrl+B
 	result, _ := m.insertFrontmatter()
 	m = result.(Model)
 

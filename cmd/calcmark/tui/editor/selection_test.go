@@ -1,6 +1,7 @@
 package editor
 
 import (
+	tea "charm.land/bubbletea/v2"
 	"testing"
 
 	"github.com/CalcMark/go-calcmark/v2/spec/document"
@@ -400,5 +401,17 @@ func TestSelectAll_SingleLine(t *testing.T) {
 	want := "single line content"
 	if got != want {
 		t.Errorf("GetSelectedText() = %q, want %q", got, want)
+	}
+}
+
+// A selection opened and closed again leaves nothing selected, so typing after
+// it only inserts.
+func TestTypingAfterAnEmptySelection(t *testing.T) {
+	s := openTerminal(t, "price\n", 80, 24)
+	s.send(tea.KeyPressMsg{Code: tea.KeyRight, Mod: tea.ModShift}, tea.KeyPressMsg{Code: tea.KeyLeft, Mod: tea.ModShift})
+	s.input("abc")
+	s.send(evalDebounceMsg{editBufSnapshot: s.m.(Model).editBuf})
+	if got := s.line(0); got != "abcprice" {
+		t.Errorf("typed abc before price and got %q", got)
 	}
 }
