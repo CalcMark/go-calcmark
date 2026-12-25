@@ -501,6 +501,9 @@ func evalBinaryOperation(left, right types.Type, operator string) (types.Type, e
 		// Rate / Rate → Number (if same per-units, dimensionless ratio)
 		if rightRate, ok := right.(*types.Rate); ok {
 			if operator == "/" && leftRate.PerUnit == rightRate.PerUnit {
+				if rightRate.Amount.Value.IsZero() {
+					return nil, fmt.Errorf("division by zero")
+				}
 				result := leftRate.Amount.Value.Div(rightRate.Amount.Value)
 				return types.NewNumber(result), nil
 			}
@@ -590,6 +593,9 @@ func evalBinaryOperation(left, right types.Type, operator string) (types.Type, e
 			case "*":
 				return &types.Quantity{Value: leftQty.Value.Mul(rightNum.Value), Unit: leftQty.Unit}, nil
 			case "/":
+				if rightNum.Value.IsZero() {
+					return nil, fmt.Errorf("division by zero")
+				}
 				return &types.Quantity{Value: leftQty.Value.Div(rightNum.Value), Unit: leftQty.Unit}, nil
 			case "+":
 				return &types.Quantity{Value: leftQty.Value.Add(rightNum.Value), Unit: leftQty.Unit}, nil

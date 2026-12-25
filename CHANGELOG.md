@@ -128,6 +128,10 @@ track every release going forward.
 
 ### Fixed
 
+- **A quantity divided by zero is an error, not a crash.** `5 kg / 0` and
+  `100 MB/s / 0 MB/s` stopped `cm` with a stack trace. The line now says
+  "division by zero", and the other lines keep their results (#278).
+
 - In the editor, selecting part of a line that wraps highlights the text that
   is selected, and typing after Shift+arrow there and back no longer replaces
   the characters just typed.

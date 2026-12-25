@@ -832,6 +832,14 @@ area = PI * radius ^ 2
 
 `×` and a lone `x` between two values also multiply (`$35 x 18`, `3 × 4`), and `÷` divides (`12 ÷ 4`). An `x` that is not between two values stays a name or a unit. If you also have a variable called `x`, `3 x 4` still multiplies and a note on the line points out that `*` is clearer.
 
+Dividing by zero is an error on that line, whatever is being divided. The lines that don't use it keep their results:
+
+```calcmark {expect="error"}
+flour = 5 kg
+each = flour / 0
+double = flour * 2
+```
+
 Exponents run from `-1000` to `1000`:
 
 ```calcmark
