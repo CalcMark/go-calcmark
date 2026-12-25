@@ -272,7 +272,7 @@ func (c *Checker) checkBinaryOp(b *ast.BinaryOp) {
 
 	// USER REQUIREMENT: Check unit compatibility for addition/subtraction
 	if b.Operator == "+" || b.Operator == "-" {
-		c.checkUnitCompatibility(b.Left, b.Right)
+		c.checkUnitCompatibility(b)
 	}
 
 	// Division by zero check (if right operand is a literal zero)

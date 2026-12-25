@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/CalcMark/go-calcmark/v2/spec/ast"
+	"github.com/CalcMark/go-calcmark/v2/spec/parser"
 	"github.com/CalcMark/go-calcmark/v2/spec/semantic"
 )
 
@@ -384,4 +385,38 @@ func findSubstring(s, substr string) bool {
 		}
 	}
 	return false
+}
+
+// A unit mismatch names both units and covers the whole sum, so it can be shown
+// on its own line.
+func TestUnitCompatibility_SaysWhatAndWhere(t *testing.T) {
+	tests := []struct {
+		source, message string
+		line, col, end  int // end is the column after the last character
+	}{
+		{"a = 2\ns = 10 kg + 5 meters\n", "can't add kg and meters: they measure different things", 2, 5, 21},
+		{"s = 10 kg - 5 meters\n", "can't subtract kg and meters: they measure different things", 1, 5, 21},
+		{"s = 1 + (10 kg + 5 meters)\n", "can't add kg and meters: they measure different things", 1, 10, 26},
+	}
+	for _, tt := range tests {
+		nodes, err := parser.Parse(tt.source)
+		if err != nil {
+			t.Fatal(err)
+		}
+		diagnostics := semantic.NewChecker().Check(nodes)
+		if len(diagnostics) != 1 || diagnostics[0].Code != semantic.DiagIncompatibleUnits {
+			t.Fatalf("%q: diagnostics %+v, want one %s", tt.source, diagnostics, semantic.DiagIncompatibleUnits)
+		}
+		d := diagnostics[0]
+		if d.Message != tt.message {
+			t.Errorf("%q: message %q, want %q", tt.source, d.Message, tt.message)
+		}
+		if d.Range == nil {
+			t.Errorf("%q: no range", tt.source)
+			continue
+		}
+		if d.Range.Start.Line != tt.line || d.Range.Start.Column != tt.col || d.Range.End.Line != tt.line || d.Range.End.Column != tt.end {
+			t.Errorf("%q: range %v to %v, want line %d, columns %d to %d", tt.source, d.Range.Start, d.Range.End, tt.line, tt.col, tt.end)
+		}
+	}
 }

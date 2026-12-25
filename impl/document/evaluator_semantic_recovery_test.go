@@ -149,3 +149,32 @@ func TestSemanticRecovery_DownstreamBlockSeesValue(t *testing.T) {
 		t.Errorf("`c = b + 1` = %v, want 4", r)
 	}
 }
+
+// A unit mismatch fails its own line and the lines that use it, nothing else
+// (go-calcmark#272).
+func TestSemanticRecovery_UnitMismatchStaysOnItsLine(t *testing.T) {
+	cb := evaluateSingleBlock(t, "a = 2\ns = 10 kg + 5 meters\nb = a * 3\nt = s * 2\n")
+
+	want := []string{"2", "", "6", ""}
+	results := cb.Results()
+	if len(results) != len(want) {
+		t.Fatalf("len(Results()) = %d, want %d", len(results), len(want))
+	}
+	for i, w := range want {
+		got := ""
+		if results[i] != nil {
+			got = results[i].String()
+		}
+		if got != w {
+			t.Errorf("line %d = %q, want %q", i+1, got, w)
+		}
+	}
+
+	codeOfLine := map[int]string{}
+	for _, d := range cb.Diagnostics() {
+		codeOfLine[d.Line] = d.Code
+	}
+	if len(codeOfLine) != 2 || codeOfLine[2] != "incompatible_units" || codeOfLine[4] != "cascading_error" {
+		t.Errorf("diagnostics by line = %v, want incompatible_units on 2 and cascading_error on 4", codeOfLine)
+	}
+}
