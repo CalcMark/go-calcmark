@@ -108,23 +108,29 @@ func AreUnitsCompatible(unit1, unit2 string) bool {
 	return type1 == type2 || type1 == QuantityUnknown || type2 == QuantityUnknown
 }
 
-// checkUnitCompatibility validates unit compatibility in binary operations
+// checkUnitCompatibility validates the units of a sum or difference.
 // USER REQUIREMENT: "10 meters + 5 kg" must produce error
-func (c *Checker) checkUnitCompatibility(left, right ast.Node) {
-	leftUnit := getNodeUnit(left)
-	rightUnit := getNodeUnit(right)
+func (c *Checker) checkUnitCompatibility(b *ast.BinaryOp) {
+	leftUnit := getNodeUnit(b.Left)
+	rightUnit := getNodeUnit(b.Right)
 
 	if !AreUnitsCompatible(leftUnit, rightUnit) {
-		leftType := GetQuantityType(leftUnit)
-		rightType := GetQuantityType(rightUnit)
+		leftType, rightType := GetQuantityType(leftUnit), GetQuantityType(rightUnit)
+		verb := "add"
+		detailed := fmt.Sprintf("Cannot add %s (%s) to %s (%s) - incompatible unit types",
+			leftUnit, leftType, rightUnit, rightType)
+		if b.Operator == "-" {
+			verb = "subtract"
+			detailed = fmt.Sprintf("Cannot subtract %s (%s) from %s (%s) - incompatible unit types",
+				rightUnit, rightType, leftUnit, leftType)
+		}
 
 		c.addDiagnostic(Diagnostic{
 			Severity: Error,
 			Code:     DiagIncompatibleUnits,
-			Message:  "incompatible units",
-			Detailed: fmt.Sprintf(
-				"Cannot add %s (%s) to %s (%s) - incompatible unit types",
-				leftUnit, leftType, rightUnit, rightType),
+			Message:  fmt.Sprintf("can't %s %s and %s: they measure different things", verb, leftUnit, rightUnit),
+			Detailed: detailed,
+			Range:    b.Range,
 		})
 	}
 

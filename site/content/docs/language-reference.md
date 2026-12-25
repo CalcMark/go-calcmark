@@ -1299,6 +1299,15 @@ a = 22       -> 22
 f = a * 2    -> 44
 ```
 
+The same goes for a line that parses but can't be calculated, such as a sum of unlike units. Here `a` and `b` keep their results, `s` says "can't add kg and meters: they measure different things", and `t` says that it depends on `s`:
+
+```calcmark {expect="error"}
+a = 2
+s = 10 kg + 5 meters
+b = a * 3
+t = s * 2
+```
+
 A line that does not parse is Markdown, even when it looks like an assignment: `cm` and the interpreter classify `time = number(distance / speed` as text and add a `LIKELY_CALCULATION` warning on that line. Editors can ask for one exception while you type. The language server accepts a `calcmark/activeLine` notification with the caret's line, and while the caret is on a half-typed assignment that is still incomplete at the end of the line, that line stays in its calc block with a `parse_error`, so it does not flip between calculation and Markdown on every keystroke. Once the caret leaves, a line that still does not parse is Markdown again. Assignment-shaped prose such as `x = the thing we want` breaks the grammar in the middle of the line and stays Markdown either way.
 
 Fenced code blocks in other languages are never checked. A line such as `x = 5 thanks for this` inside a ` ```go ` block, or a block with no language, gets no warning. A `cm` block that isn't closed yet still gets them, because it is CalcMark being typed.
@@ -1314,7 +1323,7 @@ An incomplete line that does not look like a calculation at all, such as `x *`, 
 | `division_by_zero` | Error | Division or modulus by zero |
 | `invalid_currency_code` | Error | Unsupported currency symbol |
 | `incompatible_currencies` | Error | Mixed currency codes without exchange rate |
-| `incompatible_units` | Error | Unit mismatch in operation |
+| `incompatible_units` | Error | A sum or difference of units that measure different things, such as `10 kg + 5 meters`; only that line loses its value |
 | `unsupported_unit` | Error | Unit not recognized for conversion |
 | `invalid_date` | Error | Invalid date literal |
 | `invalid_month` | Error | Month name or number out of range |
