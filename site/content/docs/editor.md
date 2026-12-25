@@ -62,7 +62,10 @@ Press **Ctrl+H** or **F1** to open the command menu. Highlight a command and pre
 | **Ctrl+Y** / **⌘⇧Z** | Redo |
 | **Ctrl+K** | Delete line |
 | **Ctrl+G** | Wrap the line or selection in a `cm` fence |
-| **Ctrl+F** | Insert frontmatter template |
+| **Ctrl+R** | Take the fix suggested for the line. See [Errors](#errors) |
+| **Ctrl+U** | Adjust a number. See [Try Other Numbers](#adjust) |
+| **Ctrl+↑** / **Ctrl+↓** | Change the number at the cursor by one step |
+| **Ctrl+B** | Insert frontmatter template |
 | **Ctrl+C** / **⌘C** | Copy selection |
 | **Ctrl+X** / **⌘X** | Cut selection |
 | **Ctrl+V** / **⌘V** | Paste |
@@ -85,6 +88,21 @@ Typing ```` ```cm ```` (or ```` ```calcmark ````) on a line and pressing **Enter
 | **⌘↑** / **Opt+↑** | Document start |
 | **⌘↓** / **Opt+↓** | Document end |
 | **F8** / **Shift+F8** | Next / previous error |
+| **Ctrl+F** | Find text |
+| **Ctrl+L** | Go to a line number |
+| **F12** / **Ctrl+]** | Go to where the name at the cursor is defined. The same key goes back |
+
+### Mouse
+
+| Action | Result |
+|--------|--------|
+| Click | Place the cursor. On a result, go to its line |
+| Drag, or **Shift**+click | Select |
+| Double click | Select a word |
+| **Ctrl**+click | Go to where a name is defined |
+| Wheel | Scroll |
+
+Some terminals keep Shift+click or Ctrl+click for themselves.
 
 ### View
 
@@ -93,6 +111,30 @@ Typing ```` ```cm ```` (or ```` ```calcmark ````) on a line and pressing **Enter
 | **Ctrl+P** | Cycle preview mode (Results → Side-by-Side → Reading Mode) |
 | **Ctrl+H** / **F1** | Toggle command menu |
 | **Esc** | Close any overlay or popup |
+
+## Try Other Numbers {#adjust}
+
+Put the cursor on a line with a number and press **Ctrl+U**. The number is highlighted, and the results follow as you change it:
+
+```calcmark
+nights = 4
+food = $60 * nights
+```
+
+- **↑** and **↓** change the number by one step. The footer shows the step.
+- **←** makes the step ten times bigger, **→** ten times smaller.
+- **Enter** keeps the new number. **Ctrl+Z** then takes the whole change back.
+- **Esc** puts the old number back.
+
+Any other key keeps the number and does what it always does. The number keeps the way it is written: `$9,900` becomes `$10,000`, `1.5M` becomes `1.6M`. It never goes below 0, and dates aren't changed.
+
+On a line with several numbers, the one at the cursor is used, or else the next one. It also works in the frontmatter, for a value in `globals` or `exchange`.
+
+## Find {#find}
+
+**Ctrl+F** opens the find bar below the document. It goes to the first match as you type, whatever its case, and marks the others on screen. **Enter** or **↓** goes to the next match and **↑** to the previous one. **Esc** closes the bar and leaves the cursor at the match.
+
+If text is selected, the bar opens with it. Press **Enter** in an empty bar to look for the last text again.
 
 ## Autocomplete
 
@@ -122,6 +164,7 @@ total = flights + food
 - The Results pane says what is wrong in a few words: `⚠ undefined variable "night"`. The part of the line it is about is underlined in the source.
 - A line that only fails because of another one names the variable it waits for: `⊘ needs food`.
 - With the cursor on line 3, the context footer shows the whole message and how to fix it. On line 4 it points at the cause: `Fix line 3 first`.
+- When there is one likely fix, the footer offers it: `Ctrl+R changes it to nights`. Press **Ctrl+R** on the line to take it.
 - The status bar counts the errors to fix, leaving out waiting lines: `1 error (F8)`. **F8** goes to the next error and **Shift+F8** to the previous one.
 
 A line you're still typing shows `…` instead of an error. The error appears once you stop for a second, press **Esc**, or move to another line.

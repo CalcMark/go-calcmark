@@ -79,8 +79,7 @@ func (m *Model) transitionToReady() {
 	if m.eval == nil {
 		m.eval = implDoc.NewEvaluator()
 		m.eval.SetDisplayFormatter(m.formatter)
-		// Errors are kept on the blocks they belong to and shown per line.
-		_ = m.eval.Evaluate(m.doc)
+		m.showCrash(evaluate(func() error { return m.eval.Evaluate(m.doc) }))
 	}
 
 	// INVARIANT: Cursor at valid position
@@ -101,8 +100,8 @@ func (m *Model) transitionToReady() {
 // transitionToEditing moves the editor to StateEditing.
 // Called when user starts typing or editing a line.
 func (m *Model) transitionToEditing() {
-	// Only transition if not already editing
 	if m.state == StateEditing {
+		m.userIsTyping = true // Moving to another line had ended the typing.
 		return
 	}
 

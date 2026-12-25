@@ -33,6 +33,14 @@ func (m *Model) ensureSelectionAnchor() {
 	}
 }
 
+// dropEmptySelection forgets an anchor that sits at the cursor. Left in place,
+// it would select whatever is typed next.
+func (m *Model) dropEmptySelection() {
+	if !m.HasSelection() {
+		m.ClearSelection()
+	}
+}
+
 // ClearSelection clears the current selection by resetting the anchor.
 func (m *Model) ClearSelection() {
 	m.selectionAnchorLine = -1
@@ -43,7 +51,7 @@ func (m *Model) ClearSelection() {
 // given position. Used by unmodified arrow keys to collapse selection to a
 // boundary without mutating document content.
 func (m *Model) collapseSelectionTo(line, col int) {
-	m.undoManager.ForceBoundary()
+	m.undoBoundary()
 
 	if line != m.cursorLine {
 		// Cross-line: flush a dirty buffer before moving
@@ -186,7 +194,7 @@ func (m *Model) DeleteSelection() (deletedText string, cmd tea.Cmd) {
 
 	// Force boundary for multi-line or significant deletions
 	if startLine != endLine {
-		m.undoManager.ForceBoundary()
+		m.undoBoundary()
 	}
 
 	lines := m.GetLines()
@@ -216,20 +224,7 @@ func (m *Model) DeleteSelection() (deletedText string, cmd tea.Cmd) {
 		newLines = append(newLines, lines[endLine+1:]...)
 
 		content := strings.Join(newLines, "\n") + "\n"
-		newDoc, err := m.parse(content)
-		if err != nil {
-			// YAML became invalid — preserve edits via SetRawSource
-			m.frontmatterErr = err
-			if fm := m.doc.GetFrontmatter(); fm != nil {
-				newFmCount := min(fmCount-(endLine-startLine), len(newLines))
-				newRaw := strings.Join(newLines[:newFmCount], "\n") + "\n"
-				fm.SetRawSource(newRaw)
-			}
-		} else {
-			m.frontmatterErr = nil
-			m.doc = newDoc
-			m.fullReEvaluate()
-		}
+		m.setContent(content)
 
 		m.cursorLine = startLine
 		m.cursorCol = startCol

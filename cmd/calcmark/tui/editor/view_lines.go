@@ -20,7 +20,8 @@ func selectionStyle() lipgloss.Style {
 // IMPORTANT: rawText must be plain text WITHOUT ANSI codes. Column positions
 // are document-column (rune) indices that only work on un-styled text.
 // Non-selected text is rendered with tintFg/tintBg; selected text uses theme.Selection.
-func (m Model) renderLineWithSelection(lineNum int, rawText string, tintFg, tintBg color.Color) string {
+// startOfText is the rune of the line that rawText starts at, for a line that wraps.
+func (m Model) renderLineWithSelection(lineNum, startOfText int, rawText string, tintFg, tintBg color.Color) string {
 	tintStyle := lipgloss.NewStyle().Foreground(tintFg).Background(tintBg)
 
 	if !m.HasSelection() {
@@ -28,6 +29,8 @@ func (m Model) renderLineWithSelection(lineNum int, rawText string, tintFg, tint
 	}
 
 	startLine, startCol, endLine, endCol := m.GetSelectionRange()
+	startCol -= startOfText
+	endCol -= startOfText
 
 	// Line is outside selection range
 	if lineNum < startLine || lineNum > endLine {

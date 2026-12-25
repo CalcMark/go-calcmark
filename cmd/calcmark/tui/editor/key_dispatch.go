@@ -29,6 +29,15 @@ func (m Model) handleKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		m.statusIsErr = false
 	}
 
+	// A tool in the panel takes the keys it knows. Any other key closes it and
+	// does what it always does.
+	if m.barOpen() {
+		handled := false
+		if m, handled = m.handleBarKey(msg); handled {
+			return m, nil
+		}
+	}
+
 	// Global shortcuts that work in all modes.
 	// Only respond to actual Ctrl+key, not Cmd (Super) key on macOS.
 	// Terminals using the Kitty keyboard protocol send Super separately;
@@ -53,8 +62,6 @@ func (m Model) handleKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 			return m.executeCommandByName("Open")
 		case 't':
 			return m.executeCommandByName("Export")
-		case 'f':
-			return m.insertFrontmatter()
 		}
 	}
 
@@ -301,6 +308,22 @@ func (m Model) handleDefaultKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		return m.handleNextError(1)
 	case "shift+f8":
 		return m.handleNextError(-1)
+	case "ctrl+f":
+		return m.executeCommandByName("Find")
+	case "ctrl+l":
+		return m.executeCommandByName("Go to Line")
+	case "f12", "ctrl+]":
+		return m.executeCommandByName("Go to Definition")
+	case "ctrl+r":
+		return m.executeCommandByName("Fix Error")
+	case "ctrl+u":
+		return m.executeCommandByName("Adjust Number")
+	case "ctrl+up":
+		return m.stepNumber(1)
+	case "ctrl+down":
+		return m.stepNumber(-1)
+	case "ctrl+b":
+		return m.insertFrontmatter()
 	case "ctrl+p":
 		return m.handleCtrlP()
 	case "ctrl+backspace", "alt+backspace", "ctrl+w":

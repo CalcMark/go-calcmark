@@ -173,7 +173,7 @@ func (m *Model) takeFromDisk(content string) bool {
 		CursorCol:    m.cursorCol,
 		ScrollOffset: m.scrollOffset,
 	}
-	m.undoManager.ForceBoundary()
+	m.undoBoundary()
 	m.ClearSelection()
 	m.typedLine = noTypedLine
 	m.doc = doc
@@ -185,7 +185,7 @@ func (m *Model) takeFromDisk(content string) bool {
 
 	before.NewText = m.getDocumentContent()
 	_ = m.recordEdit(before) // ForceBoundary closes the batch, so its timer isn't needed
-	m.undoManager.ForceBoundary()
+	m.undoBoundary()
 
 	m.loadCurrentLineIntoEditBuffer()
 	m.cursorCol = min(m.cursorCol, runeLen(m.editBuf))

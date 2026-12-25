@@ -208,13 +208,13 @@ func (m Model) renderSourcePaneAligned(width, height int, aligned alignedPanes) 
 			// Wrapped continuation line — pass raw text + tint colors to selection renderer.
 			// Selection must operate on un-styled text so rune column positions are correct.
 			fg, bg := blockTintColors(sl.sourceLineIdx, fmCount, sl.kind(fences), srcBg)
-			lineWithSelection := m.renderLineWithSelection(sl.sourceLineIdx, sl.content, fg, bg)
+			lineWithSelection := m.renderSourceText(sl, fg, bg)
 			content = padToWidth(lineWithSelection, contentWidth, srcBg)
 		} else {
 			// Normal source line — pass raw text + tint colors to selection renderer.
 			fg, bg := blockTintColors(sl.sourceLineIdx, fmCount, sl.kind(fences), srcBg)
-			lineWithSelection := m.renderLineWithSelection(sl.lineNum-1, sl.content, fg, bg)
-			if sl.errEnd > 0 && !m.HasSelection() {
+			lineWithSelection := m.renderSourceText(sl, fg, bg)
+			if sl.errEnd > 0 && !m.HasSelection() && !m.barOpen() {
 				lineWithSelection = markErrorSpan(sl.content, sl.errStart, sl.errEnd, fg, bg)
 			}
 			content = padToWidth(lineWithSelection, contentWidth, srcBg)

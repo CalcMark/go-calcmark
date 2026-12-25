@@ -110,7 +110,7 @@ func wrapInFence(lines []string, start, end int) []string {
 // whole change is one undo step.
 func (m Model) handleWrapInFence() (tea.Model, tea.Cmd) {
 	m.transitionToProcessing()
-	m.undoManager.ForceBoundary()
+	m.undoBoundary()
 
 	start, end := m.cursorLine, m.cursorLine
 	if m.HasSelection() {
@@ -154,7 +154,7 @@ func (m Model) handleWrapInFence() (tea.Model, tea.Cmd) {
 		CursorCol:    beforeCol,
 		ScrollOffset: beforeScroll,
 	})
-	m.undoManager.ForceBoundary()
+	m.undoBoundary()
 	m.statusMsg = "Wrapped in a cm fence"
 	return m, cmd
 }
@@ -192,7 +192,7 @@ func fenceNeedsCloser(lines []string, at int) bool {
 // the end of an unclosed ```cm line adds an empty line and the closing
 // ```, with the cursor on the empty line. One undo step removes both.
 func (m Model) handleEnterAfterOpener() (tea.Model, tea.Cmd) {
-	m.undoManager.ForceBoundary()
+	m.undoBoundary()
 	oldContent := m.getDocumentContent()
 	beforeLine, beforeCol, beforeScroll := m.cursorLine, m.cursorCol, m.scrollOffset
 	lines := strings.Split(strings.TrimSuffix(oldContent, "\n"), "\n")
@@ -225,6 +225,6 @@ func (m Model) handleEnterAfterOpener() (tea.Model, tea.Cmd) {
 		CursorCol:    beforeCol,
 		ScrollOffset: beforeScroll,
 	})
-	m.undoManager.ForceBoundary()
+	m.undoBoundary()
 	return m, cmd
 }

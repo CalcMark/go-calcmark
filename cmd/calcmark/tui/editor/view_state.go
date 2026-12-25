@@ -40,6 +40,8 @@ func (m *Model) GetStatusBarState() components.StatusBarState {
 		hints = "Tab switch | Enter export | Esc cancel"
 	case StateSavePrompt:
 		hints = "y/n/c"
+	case StateFind, StateGoToLine, StateAdjust:
+		hints = "" // The panel says what the keys do
 	}
 
 	// Count selected characters for status bar display

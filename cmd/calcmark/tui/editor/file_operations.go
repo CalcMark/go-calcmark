@@ -210,7 +210,7 @@ func (m *Model) openFile(filename string) {
 	// Evaluate
 	eval := implDoc.NewEvaluator()
 	eval.SetDisplayFormatter(m.formatter)
-	_ = eval.Evaluate(doc) // the document opens anyway; its errors show per line
+	_ = evaluate(func() error { return eval.Evaluate(doc) }) // the document opens anyway; its errors show per line
 	m.statusMsg = fmt.Sprintf("Opened: %s", filepath.Base(absPath))
 
 	// Reset all mutable editor state for the new document.
@@ -260,7 +260,7 @@ func (m *Model) loadDocumentFromString(content, suggestedFilename string) {
 	// Evaluate
 	eval := implDoc.NewEvaluator()
 	eval.SetDisplayFormatter(m.formatter)
-	_ = eval.Evaluate(doc) // the document opens anyway; its errors show per line
+	_ = evaluate(func() error { return eval.Evaluate(doc) }) // the document opens anyway; its errors show per line
 	m.statusMsg = fmt.Sprintf("Opened from Gist: %s", suggestedFilename)
 
 	// Reset all mutable editor state for the new document.
