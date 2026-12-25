@@ -3,6 +3,7 @@ package mcpserver
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"strings"
 	"testing"
 
@@ -148,5 +149,21 @@ func TestReference(t *testing.T) {
 	}
 	if _, msg := call[ReferenceOutput](t, client, "reference", map[string]any{"topic": "functions", "search": "zzzz"}); !strings.Contains(msg, "nothing matches") {
 		t.Errorf("no match: %q", msg)
+	}
+}
+
+// check and format end with the call's time limit, as calculate does.
+func TestEveryToolThatCalculatesStopsWithTheCall(t *testing.T) {
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	doc := Document{Document: "a=1+2\nb=a*3\n"}
+	if _, err := calculate(ctx, CalculateInput{Document: doc.Document}); !errors.Is(err, context.Canceled) {
+		t.Errorf("calculate: %v, want context.Canceled", err)
+	}
+	if _, err := check(ctx, doc); !errors.Is(err, context.Canceled) {
+		t.Errorf("check: %v, want context.Canceled", err)
+	}
+	if _, err := tidy(ctx, doc); !errors.Is(err, context.Canceled) {
+		t.Errorf("format: %v, want context.Canceled", err)
 	}
 }
