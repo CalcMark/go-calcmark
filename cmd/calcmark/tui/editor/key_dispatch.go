@@ -86,6 +86,8 @@ func (m Model) handleKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		return m.handleOpenFromOverlayKey(msg)
 	case StateSavePrompt:
 		return m.handleSavePromptKey(msg)
+	case StateFilePrompt:
+		return m.handleFilePromptKey(msg)
 	default:
 		// StateDefault - user is always editing
 		return m.handleDefaultKey(msg)

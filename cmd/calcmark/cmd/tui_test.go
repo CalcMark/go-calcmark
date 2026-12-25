@@ -16,7 +16,7 @@ func TestLoadDocumentWithEvalErrors(t *testing.T) {
 	t.Run("undefined variable", func(t *testing.T) {
 		path := writeTempCM(t, "result = undefined_var + 1\n")
 
-		doc, err := loadDocument(path)
+		doc, _, err := loadDocument(path)
 		if err != nil {
 			t.Fatalf("loadDocument should succeed for files with eval errors, got: %v", err)
 		}
@@ -31,7 +31,7 @@ func TestLoadDocumentWithEvalErrors(t *testing.T) {
 	t.Run("valid file loads normally", func(t *testing.T) {
 		path := writeTempCM(t, "x = 10\ny = x * 2\n")
 
-		doc, err := loadDocument(path)
+		doc, _, err := loadDocument(path)
 		if err != nil {
 			t.Fatalf("loadDocument failed: %v", err)
 		}
@@ -41,7 +41,7 @@ func TestLoadDocumentWithEvalErrors(t *testing.T) {
 	})
 
 	t.Run("nonexistent file returns error", func(t *testing.T) {
-		_, err := loadDocument("does_not_exist.cm")
+		_, _, err := loadDocument("does_not_exist.cm")
 		if err == nil {
 			t.Fatal("expected error for nonexistent file")
 		}
@@ -56,7 +56,7 @@ func TestLoadDocumentWithEvalErrors(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		doc, err := loadDocument(path)
+		doc, _, err := loadDocument(path)
 		if err != nil {
 			t.Fatalf("loadDocument should accept files outside cwd, got: %v", err)
 		}
@@ -70,7 +70,7 @@ func TestLoadDocumentWithEvalErrors(t *testing.T) {
 		// but we verify the function at least runs
 		path := writeTempCM(t, "")
 
-		doc, err := loadDocument(path)
+		doc, _, err := loadDocument(path)
 		if err != nil {
 			t.Fatalf("loadDocument failed on empty file: %v", err)
 		}
@@ -106,7 +106,7 @@ func TestLoadDocumentMarkdownIsEmbedded(t *testing.T) {
 	if err := os.WriteFile(path, []byte("# Notes\n\nrent = 40 * 25\n\n```cm\na = 2\n```\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	doc, err := loadDocument(path)
+	doc, _, err := loadDocument(path)
 	if err != nil {
 		t.Fatalf("loadDocument: %v", err)
 	}

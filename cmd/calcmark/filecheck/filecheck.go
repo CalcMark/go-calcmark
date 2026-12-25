@@ -10,6 +10,9 @@ import (
 	"unicode/utf8"
 )
 
+// MaxFileSize is the largest document that is read, in bytes (1 MB).
+const MaxFileSize = 1 << 20
+
 // IsCalcMarkExtension reports whether the file at path has a recognized
 // CalcMark extension (.cm or .calcmark, case-insensitive).
 func IsCalcMarkExtension(path string) bool {

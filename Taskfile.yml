@@ -255,7 +255,7 @@ tasks:
         msg: "nvim not found: install with brew install neovim"
     cmds:
       - mkdir -p dist/tui-checks
-      - for: [new-variable, function-help, page-keys, quick-save, undo, menus, preview-modes, lsp]
+      - for: [new-variable, function-help, page-keys, quick-save, undo, menus, preview-modes, errors, safe-files, lsp]
         cmd: vhs scripts/tui-checks/{{.ITEM}}.tape
       - echo '✓ Every check passed. Watch them in dist/tui-checks/*.gif'
 

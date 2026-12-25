@@ -126,6 +126,20 @@ total = flights + food
 
 A line you're still typing shows `…` instead of an error. The error appears once you stop for a second, press **Esc**, or move to another line.
 
+## Your Files Are Safe {#safe-files}
+
+You and another program, such as a coding agent or a second editor, can work on the same file:
+
+- **The file changes and you have no unsaved edits.** The editor shows the new version within a second or two and keeps your cursor where it was. **Ctrl+Z** brings back what was there before.
+- **The file changes and you do have unsaved edits.** Nothing on screen changes. The status bar says `changed on disk`, and saving asks which version to keep: yours or theirs. If you take theirs, **Ctrl+Z** brings yours back.
+- **Save As over a file that exists.** The editor asks before replacing it.
+
+A save replaces the file in one step, so a full disk or a power cut leaves you with the old version or the new one, never half of one.
+
+While a document has unsaved text, the editor keeps a recovery copy and updates it every second. If the editor is killed or the computer goes down, open the same file again and it offers to restore the text. For a document you never saved, run `cm` with no file. The copy is removed when you save or quit.
+
+Copies are readable only by you and stay on your computer, in `$XDG_STATE_HOME/calcmark/recovery` (by default `~/.local/state/calcmark/recovery`).
+
 ## File Picker
 
 **Ctrl+O** opens a file browser overlay. Navigate directories with arrow keys, press **←** to go up a directory, and **Enter** to open a `.cm` file. Press **Tab** to switch focus to the filename field where you can type a name directly.

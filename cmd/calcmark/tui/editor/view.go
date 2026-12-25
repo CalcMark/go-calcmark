@@ -230,6 +230,8 @@ func (m Model) renderModalOverlay() string {
 		return m.renderShareOverlay()
 	case StateOpenFrom:
 		return m.renderOpenFromOverlay()
+	case StateFilePrompt:
+		return m.renderFilePrompt()
 	}
 	return ""
 }

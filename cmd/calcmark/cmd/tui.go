@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 
+	"github.com/CalcMark/go-calcmark/v2/cmd/calcmark/docfile"
 	"github.com/CalcMark/go-calcmark/v2/cmd/calcmark/filecheck"
 	"github.com/CalcMark/go-calcmark/v2/spec/document"
 
@@ -14,10 +15,11 @@ import (
 // runEdit starts the editor mode, optionally with a file
 func runEdit(filepath string) {
 	var doc *document.Document
+	var content string
 	var err error
 
 	if filepath != "" {
-		doc, err = loadDocument(filepath)
+		doc, content, err = loadDocument(filepath)
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "Error loading file: %v\n", err)
 			os.Exit(1)
@@ -28,10 +30,18 @@ func runEdit(filepath string) {
 	}
 
 	// Always use Editor app for edit command
-	app := tui.NewEditorApp(doc, filepath)
+	app := tui.NewEditorApp(doc, filepath, content)
+	configureApp(app)
+	runTUIApp(app)
+}
+
+// configureApp applies the settings every editor starts with.
+func configureApp(app *tui.App) {
 	app.SetFormatter(tuiFormatter())
 	app.SetDebugKeys(debugKeysFlag)
-	runTUIApp(app)
+	if dir, err := docfile.RecoveryDir(); err == nil {
+		app.EnableRecovery(dir)
+	}
 }
 
 // runTUIApp starts the TUI with the given app model
@@ -60,29 +70,29 @@ func runTUIApp(app *tui.App) {
 	}
 }
 
-// loadDocument loads and parses a file into a document.
+// loadDocument loads and parses a file into a document, and returns the text too.
 // Uses read-only path validation (allows absolute paths outside cwd) since
 // opening a file for editing doesn't require it to be within the working directory.
 // Only file-system and parse errors are fatal — evaluation errors are
 // diagnostic and handled by the editor's preview pane.
-func loadDocument(path string) (*document.Document, error) {
+func loadDocument(path string) (*document.Document, string, error) {
 	markdown := filecheck.IsMarkdownExtension(path)
 	validate := validateReadFilePath
 	if markdown {
 		validate = validateReadFilePathEmbedded
 	}
 	if err := validate(path); err != nil {
-		return nil, err
+		return nil, "", err
 	}
 
 	content, err := os.ReadFile(path)
 	if err != nil {
-		return nil, fmt.Errorf("read file: %w", err)
+		return nil, "", fmt.Errorf("read file: %w", err)
 	}
 
 	// Security: Reject binary/non-text content before parsing
 	if err := validateFileContent(content); err != nil {
-		return nil, err
+		return nil, "", err
 	}
 
 	// A markdown file is always embedded: only its cm fences are calc.
@@ -92,8 +102,8 @@ func loadDocument(path string) (*document.Document, error) {
 	}
 	doc, err := document.NewDocumentInMode(string(content), mode)
 	if err != nil {
-		return nil, fmt.Errorf("parse document: %w", err)
+		return nil, "", fmt.Errorf("parse document: %w", err)
 	}
 
-	return doc, nil
+	return doc, string(content), nil
 }
