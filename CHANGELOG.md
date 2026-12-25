@@ -30,6 +30,16 @@ track every release going forward.
 
 - **JSON for `cm help` and `cm version`** with `--format json`.
 
+- **Try other numbers in the editor.** Ctrl+U highlights a number; the arrow
+  keys change it while every result follows, and Esc puts it back.
+
+- **Get around in the editor.** Ctrl+F finds text, Ctrl+L goes to a line, and
+  F12 or Ctrl+] goes to where a name is defined and back. A click places the
+  cursor, a drag selects, and a double click selects a word.
+
+- **One key fixes a slip in the editor.** Ctrl+R takes the fix suggested for
+  the line, such as `nights` for `night`.
+
 - **The editor never loses a version of your file.** It shows changes that
   another program makes, asks before a save would overwrite one, replaces
   the file in one step, and offers to restore unsaved text after a crash.
@@ -75,6 +85,9 @@ track every release going forward.
 
 ### Changed
 
+- **Ctrl+F in the editor finds text.** Insert Frontmatter, which had that key,
+  is now Ctrl+B.
+
 - **Limits on runaway calculations.** `^` takes exponents from -1000 to 1000,
   and a power with more than 10,000 digits before the decimal point is an
   error. `compound` rejects a negative period count, which used to skip the
@@ -115,6 +128,13 @@ track every release going forward.
 
 ### Fixed
 
+- In the editor, selecting part of a line that wraps highlights the text that
+  is selected, and typing after Shift+arrow there and back no longer replaces
+  the characters just typed.
+- In the editor, undo after pasting several lines or deleting the first line
+  brings back exactly what was there; it could mix up the lines. Deleting a
+  selection that runs out of the frontmatter, or pausing after typing
+  `10 kg / 0`, no longer closes the editor.
 - `cm evla budget.cm` says the command is unknown and suggests `cm eval
   budget.cm`. Opening the editor without a terminal points to `cm eval`
   instead of hanging. `cm help frontmatter` lists every key, including

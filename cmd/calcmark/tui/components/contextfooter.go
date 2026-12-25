@@ -57,6 +57,21 @@ type ContextFooterState struct {
 	ParamName      string   // Current parameter name
 	ParamExamples  string   // Example values for this parameter
 	ArgIndex       int      // Which argument position (0-based)
+
+	// Fix is what Ctrl+R puts in place of the error, "" when there is no one fix
+	Fix string
+
+	// Bar takes the panel over while a one-line tool, such as find, is open
+	Bar *Bar
+}
+
+// Bar is a one-line tool: what it asks for, what was typed and what the keys do.
+type Bar struct {
+	Title  string // "Find:"
+	Input  string // Text typed so far
+	Typing bool   // Shows a cursor after Input
+	Status string // "2 of 5"
+	Keys   string // What the keys do
 }
 
 // RenderContextFooter renders the footer in exactly maxHeight rows (at least
@@ -92,6 +107,8 @@ func fitRows(rows []string, width int, bg color.Color, height int) string {
 // contextRows renders what there is to say, most important first.
 func contextRows(state ContextFooterState, width int, bg color.Color) []string {
 	switch {
+	case state.Bar != nil:
+		return barRows(*state.Bar, width, bg)
 	case state.AutocompleteActive && state.AutocompleteName != "":
 		return completionRows(state, bg)
 	case state.InFunctionCall && state.ParamName != "":
@@ -102,6 +119,26 @@ func contextRows(state ContextFooterState, width int, bg color.Color) []string {
 		return referenceRows(state, width, bg)
 	}
 	return nil
+}
+
+func barRows(b Bar, width int, bg color.Color) []string {
+	text := lipgloss.NewStyle().Foreground(theme.TextBright).Background(bg)
+	title := panelTitle(bg).Render(" "+b.Title) + text.Render(" ")
+	status := panelText(bg).Render("  " + b.Status)
+	caret := ""
+	if b.Typing {
+		caret = text.Reverse(true).Render(" ")
+	}
+	// A long input shows its end, where the typing is.
+	room := max(width-lipgloss.Width(title)-lipgloss.Width(status)-lipgloss.Width(caret), 1)
+	input := b.Input
+	if over := ansi.StringWidth(input) - room; over > 0 {
+		input = ansi.TruncateLeft(input, over+1, "…")
+	}
+	return []string{
+		title + text.Render(input) + caret + status,
+		panelText(bg).Render(" " + b.Keys),
+	}
 }
 
 func completionRows(state ContextFooterState, bg color.Color) []string {
@@ -163,6 +200,9 @@ func errorRows(state ContextFooterState, width int, bg color.Color) []string {
 	}
 	if message == "" {
 		return nil
+	}
+	if state.Fix != "" {
+		hint = "Ctrl+R changes it to " + state.Fix
 	}
 
 	accent := theme.CalcErrorFg

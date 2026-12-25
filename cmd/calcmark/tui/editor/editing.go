@@ -3,6 +3,8 @@ package editor
 // editing.go — Text editing operations (insert, delete, line manipulation).
 
 import (
+	"errors"
+	"fmt"
 	"strings"
 	"time"
 
@@ -100,7 +102,7 @@ func (m Model) handleEnterKeySplit() (tea.Model, tea.Cmd) {
 	m.loadCurrentLineIntoEditBuffer()
 
 	// Enter always creates immediate boundary per CONTEXT.md
-	m.undoManager.ForceBoundary()
+	m.undoBoundary()
 
 	// Split line at cursor position (UTF-8 safe)
 	textBefore, textAfter := runeSlice(m.editBuf, m.cursorCol)
@@ -173,7 +175,7 @@ func (m Model) handleEnterKeySplit() (tea.Model, tea.Cmd) {
 
 	// Record the operation (commits immediately due to ForceBoundary)
 	m.undoManager.AddOperation(op)
-	m.undoManager.CommitCurrentBatch()
+	m.undoBoundary()
 
 	if len(cmds) > 0 {
 		return m, tea.Batch(cmds...)
@@ -225,7 +227,7 @@ func (m Model) handleBackspaceKey() (tea.Model, tea.Cmd) {
 	} else if m.cursorCol == 0 && m.cursorLine > 0 {
 		// At column 0 - join current line with previous line
 		// This is a line join - force boundary per CONTEXT.md
-		m.undoManager.ForceBoundary()
+		m.undoBoundary()
 
 		currentContent := m.editBuf
 		prevLine := m.cursorLine - 1
@@ -288,12 +290,12 @@ func (m Model) handleDeleteWordKey() (tea.Model, tea.Cmd) {
 		ScrollOffset: m.scrollOffset,
 	}
 
-	m.undoManager.ForceBoundary()
+	m.undoBoundary()
 	m.transitionToEditing()
 	m.editBuf, op.OldText = runeDelete(m.editBuf, start, m.cursorCol-start)
 	m.cursorCol = start
 	undoCmd := m.recordEdit(op)
-	m.undoManager.ForceBoundary()
+	m.undoBoundary()
 
 	next, debounceCmd := m.debounceUpdate()
 	return next, tea.Batch(debounceCmd, undoCmd)
@@ -346,7 +348,7 @@ func (m Model) handleDeleteKey() (tea.Model, tea.Cmd) {
 	} else if m.cursorLine < m.TotalLines()-1 {
 		// At end of line - join with next line
 		// This is a line join - force boundary per CONTEXT.md
-		m.undoManager.ForceBoundary()
+		m.undoBoundary()
 
 		nextLine := m.cursorLine + 1
 		lines := m.GetLines()
@@ -742,13 +744,36 @@ func (m *Model) insertLineIntoBlock(at int) {
 
 // fullReEvaluate creates a fresh evaluator and evaluates the entire document.
 // Called after document rebuilds (NewDocument) where the evaluator must be reset.
-// Errors are reported to the status bar rather than silently swallowed.
 func (m *Model) fullReEvaluate() {
 	m.eval = implDoc.NewEvaluator()
 	m.eval.SetDisplayFormatter(m.formatter)
 	defer m.memo.evaluated()
-	// Errors are kept on the blocks they belong to and shown per line.
-	_ = m.eval.Evaluate(m.doc)
+	m.showCrash(evaluate(func() error { return m.eval.Evaluate(m.doc) }))
+}
+
+// enginePanic is what a calculation panicked with.
+type enginePanic struct{ cause any }
+
+func (p enginePanic) Error() string { return fmt.Sprintf("can't calculate this document: %v", p.cause) }
+
+// evaluate runs a calculation and turns a panic in the engine into an error, so
+// that the editor and the text in it go on.
+func evaluate(run func() error) (err error) {
+	defer func() {
+		if cause := recover(); cause != nil {
+			err = enginePanic{cause}
+		}
+	}()
+	return run()
+}
+
+// showCrash reports that the engine crashed. Other errors are kept on the
+// blocks they belong to and shown per line.
+func (m *Model) showCrash(err error) {
+	if p, ok := errors.AsType[enginePanic](err); ok {
+		m.statusMsg = p.Error()
+		m.statusIsErr = true
+	}
 }
 
 // reEvaluate re-evaluates affected blocks after an edit.
@@ -761,7 +786,7 @@ func (m *Model) reEvaluate() {
 		}
 
 		orderedBlocks := m.doc.GetBlocksInDependencyOrder(affectedIDs)
-		m.eval.EvaluateAffectedBlocks(m.doc, orderedBlocks)
+		m.showCrash(evaluate(func() error { return m.eval.EvaluateAffectedBlocks(m.doc, orderedBlocks) }))
 		m.memo.evaluated()
 
 		// Update changedBlockIDs to include ALL affected blocks (including dependents)
@@ -781,11 +806,12 @@ func (m *Model) reEvaluate() {
 // Returns (model, cmd) for Bubble Tea compatibility.
 func (m Model) handleDeleteLine() (tea.Model, tea.Cmd) {
 	// Force undo boundary — line deletion is a discrete action
-	m.undoManager.ForceBoundary()
+	m.undoBoundary()
 
 	// Flush any pending edit buffer so the document matches what the user sees
 	m.saveCurrentLine(true)
 	m.editBufLoaded = false
+	m.ClearSelection()
 
 	lines := m.GetLines()
 	if m.cursorLine >= len(lines) {
@@ -799,9 +825,12 @@ func (m Model) handleDeleteLine() (tea.Model, tea.Cmd) {
 	deletedContent := lines[m.cursorLine]
 
 	m.deleteLine()
+	m.transitionToReady() // Deleting the only line leaves an empty one.
 
-	// Reset edit buffer so it loads from the new current line
+	// The cursor is on another line now, which may be shorter.
 	m.editBufLoaded = false
+	m.loadCurrentLineIntoEditBuffer()
+	m.cursorCol = min(m.cursorCol, runeLen(m.editBuf))
 
 	// Record the undo operation
 	op := EditOperation{
@@ -817,7 +846,7 @@ func (m Model) handleDeleteLine() (tea.Model, tea.Cmd) {
 	undoCmd := m.recordEdit(op)
 
 	// Force boundary after — next typing starts a new group
-	m.undoManager.ForceBoundary()
+	m.undoBoundary()
 
 	return m, undoCmd
 }
@@ -927,7 +956,7 @@ func (m Model) insertFrontmatter() (tea.Model, tea.Cmd) {
 
 	// Flush any pending edits and capture state BEFORE the operation
 	m.transitionToProcessing()
-	m.undoManager.ForceBoundary()
+	m.undoBoundary()
 	oldContent := m.getDocumentContent()
 	beforeLine := m.cursorLine
 	beforeCol := m.cursorCol
@@ -967,7 +996,7 @@ func (m Model) insertFrontmatter() (tea.Model, tea.Cmd) {
 		ScrollOffset: beforeScroll,
 	}
 	cmd := m.recordEdit(op)
-	m.undoManager.ForceBoundary()
+	m.undoBoundary()
 
 	m.statusMsg = "Frontmatter inserted"
 	return m, cmd

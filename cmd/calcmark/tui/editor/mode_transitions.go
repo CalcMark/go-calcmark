@@ -104,6 +104,10 @@ func (m *Model) resetForNewDocument(doc *document.Document, eval *implDoc.Evalua
 	m.selectionAnchorCol = -1
 	m.typedLine = noTypedLine
 
+	m.find = findState{last: m.find.last}
+	m.jump = jumpState{}
+	m.mouse = mouseState{}
+
 	m.autocompleteState = components.AutosuggestState{}
 	m.pendingSaveAction = PendingNone
 	m.newFileName = ""
@@ -115,4 +119,5 @@ func (m *Model) resetForNewDocument(doc *document.Document, eval *implDoc.Evalua
 	}
 
 	m.transitionToReady()
+	m.undoManager.text = m.getDocumentContent()
 }

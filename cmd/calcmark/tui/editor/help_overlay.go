@@ -59,7 +59,9 @@ func helpCategories() []HelpCategory {
 				{Name: "Undo", Accelerator: "Ctrl+Z / ⌘Z", Kind: HelpActionable, CommandName: "Undo"},
 				{Name: "Redo", Accelerator: "Ctrl+Y / ⌘⇧Z", Kind: HelpActionable, CommandName: "Redo"},
 				{Name: "Delete Line", Accelerator: "Ctrl+K", Kind: HelpActionable, CommandName: "Delete Line"},
-				{Name: "Insert Frontmatter", Accelerator: "Ctrl+F", Kind: HelpActionable, CommandName: "Insert Frontmatter"},
+				{Name: "Insert Frontmatter", Accelerator: "Ctrl+B", Kind: HelpActionable, CommandName: "Insert Frontmatter"},
+				{Name: "Fix Error", Accelerator: "Ctrl+R", Kind: HelpActionable, CommandName: "Fix Error"},
+				{Name: "Adjust Number", Accelerator: "Ctrl+U / Ctrl+↑↓", Kind: HelpActionable, CommandName: "Adjust Number"},
 				{Name: "New Line", Accelerator: "Enter", Kind: HelpAdvisory},
 				{Name: "Backspace", Accelerator: "Bksp", Kind: HelpAdvisory},
 				{Name: "Delete Word", Accelerator: "Ctrl+Bksp / Opt+Bksp", Kind: HelpAdvisory},
@@ -78,6 +80,9 @@ func helpCategories() []HelpCategory {
 		{
 			Name: "Navigation",
 			Items: []HelpItem{
+				{Name: "Find", Accelerator: "Ctrl+F", Kind: HelpActionable, CommandName: "Find"},
+				{Name: "Go to Line", Accelerator: "Ctrl+L", Kind: HelpActionable, CommandName: "Go to Line"},
+				{Name: "Go to Definition", Accelerator: "F12 / Ctrl+]", Kind: HelpActionable, CommandName: "Go to Definition"},
 				{Name: "Up / Down", Accelerator: "↑ ↓", Kind: HelpAdvisory},
 				{Name: "Left / Right", Accelerator: "← →", Kind: HelpAdvisory},
 				{Name: "Word Left", Accelerator: "Opt+← / Opt+B", Kind: HelpAdvisory},
@@ -89,6 +94,7 @@ func helpCategories() []HelpCategory {
 				{Name: "Doc Start", Accelerator: "⌘↑ / Opt+↑", Kind: HelpAdvisory},
 				{Name: "Doc End", Accelerator: "⌘↓ / Opt+↓", Kind: HelpAdvisory},
 				{Name: "Next / Previous Error", Accelerator: "F8 / Shift+F8", Kind: HelpAdvisory},
+				{Name: "Place Cursor / Select", Accelerator: "Click / Drag", Kind: HelpAdvisory},
 			},
 		},
 		{

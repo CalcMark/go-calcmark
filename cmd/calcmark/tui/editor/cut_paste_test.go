@@ -98,21 +98,10 @@ func selectRange(m *Model, anchorLine, anchorCol, cursorLine, cursorCol int) {
 }
 
 // simulatePaste simulates a paste of text at the current cursor position,
-// bypassing the system clipboard. Mirrors handlePaste logic then persists.
+// bypassing the system clipboard, then persists it.
 func simulatePaste(m *Model, text string) {
-	if m.HasSelection() {
-		m.DeleteSelection()
-		commitEditBuf(m)
-	}
-	m.undoManager.ForceBoundary()
-	lines := strings.Split(text, "\n")
-	if len(lines) == 1 {
-		m.insertTextAtCursor(lines[0])
-	} else {
-		m.insertMultiLineText(lines)
-	}
-	m.undoManager.ForceBoundary()
-	m.modified = true
+	next, _ := m.insertPastedText(text)
+	*m = next.(Model)
 	commitEditBuf(m)
 }
 

@@ -40,7 +40,6 @@ func (m Model) View() tea.View {
 
 	// Calculate layout
 	totalWidth := m.width
-	totalHeight := m.height
 
 	m.memo.nextFrame()
 	m.renderCache.nextFrame()
@@ -50,34 +49,11 @@ func (m Model) View() tea.View {
 	// whether the cursor line has an error.
 	results := m.GetLineResults()
 
-	// Determine context footer height: 2 lines normally, up to 4 on error lines.
-	// Must be computed before contentHeight since it affects the height budget.
-	footerHeight := m.contextFooterHeight(results)
-
-	// Reserve space: status bar + context footer + separator (1) + empty line (1)
-	contentHeight := max(totalHeight-components.StatusBarHeight-footerHeight-2, 5)
-
-	// Calculate pane widths based on preview mode using centralized configuration
-	leftWidth, rightWidth := m.GetPaneWidths(totalWidth)
-
-	// Account for divider between panes (1 character) — only when both panes are visible
-	const dividerWidth = 1
+	layout := m.layout(results)
+	footerHeight, contentHeight, paneContentHeight := layout.footerHeight, layout.contentHeight, layout.paneContentHeight
+	leftWidth, leftContentWidth, rightWidth := layout.leftWidth, layout.leftContentWidth, layout.rightWidth
 	showSource := m.ShowSource()
 	showPreview := m.previewMode != PreviewHidden
-	hasDivider := showSource && showPreview
-	leftContentWidth := leftWidth
-	if hasDivider {
-		leftContentWidth = leftWidth - dividerWidth // Content area width (excludes divider)
-	}
-
-	// In Reading mode, reserve a small left margin for visual breathing room.
-	// The margin is added as a gutter prefix during rendering in renderPreviewPaneAligned.
-	if m.previewMode == PreviewReading {
-		rightWidth -= readingMarginWidth
-	}
-
-	// Pane content height (minus header row)
-	paneContentHeight := max(contentHeight-1, 3)
 
 	// CRITICAL: Compute aligned line structure ONCE to avoid cycles.
 	// Both widths are fixed, and we compute wrapping/padding based on them.
@@ -214,6 +190,42 @@ func (m Model) View() tea.View {
 	return tea.NewView(strings.Join(allUILines, "\n"))
 }
 
+// paneLayout is where the panes are on screen. Drawing and the mouse share it.
+type paneLayout struct {
+	footerHeight      int
+	contentHeight     int // The panes with their header row
+	paneContentHeight int // The panes without it
+	leftWidth         int
+	leftContentWidth  int // The source pane without the divider
+	rightWidth        int
+}
+
+func (m Model) layout(results []LineResult) paneLayout {
+	var l paneLayout
+	// 2 lines normally, up to 4 on error lines.
+	l.footerHeight = m.contextFooterHeight(results)
+
+	// Reserve space: status bar + context footer + separator (1) + empty line (1)
+	l.contentHeight = max(m.height-components.StatusBarHeight-l.footerHeight-2, 5)
+	l.paneContentHeight = max(l.contentHeight-1, 3)
+
+	l.leftWidth, l.rightWidth = m.GetPaneWidths(m.width)
+
+	// The divider takes a column when both panes show.
+	const dividerWidth = 1
+	l.leftContentWidth = l.leftWidth
+	if m.ShowSource() && m.previewMode != PreviewHidden {
+		l.leftContentWidth -= dividerWidth
+	}
+
+	// In Reading mode, reserve a small left margin for visual breathing room.
+	// The margin is added as a gutter prefix during rendering in renderPreviewPaneAligned.
+	if m.previewMode == PreviewReading {
+		l.rightWidth -= readingMarginWidth
+	}
+	return l
+}
+
 // renderModalOverlay returns the overlay that covers the editor in the current
 // mode, or "" when the document itself is shown.
 func (m Model) renderModalOverlay() string {
@@ -258,6 +270,10 @@ func (m Model) computeAlignedPanes(sourceWidth, previewWidth int, results []Line
 			sourceLineIdx: al.SourceLineIdx,
 			isCalc:        al.IsCalc,
 		}
+		if i > 0 && sourceLines[i].isWrapped {
+			prev := sourceLines[i-1]
+			sourceLines[i].startCol = prev.startCol + runeLen(prev.content)
+		}
 		if sl := &sourceLines[i]; !sl.isPadding && !sl.isWrapped && sl.sourceLineIdx < len(results) {
 			sl.errStart, sl.errEnd = errorSpan(results[sl.sourceLineIdx])
 		}
@@ -286,7 +302,7 @@ func (m Model) computeAlignedPanes(sourceWidth, previewWidth int, results []Line
 // An error's text may use that row too, so the panel only grows, and the panes
 // only shrink, for one that needs more than three rows.
 func (m Model) contextFooterHeight(results []LineResult) int {
-	if m.autocompleteState.Visible {
+	if m.autocompleteState.Visible || m.barOpen() {
 		return components.ContextFooterHeight
 	}
 	r := m.effectiveErrorForLine(results)
@@ -421,6 +437,7 @@ type sourceLine struct {
 	isWrapped     bool   // True if this is a continuation of a wrapped line
 	isCursorLine  bool   // True if this is the cursor line
 	sourceLineIdx int    // Original source line index (for cursor tracking on wrapped lines)
+	startCol      int    // Rune of the source line that content starts at
 	isCalc        bool   // True if this line belongs to a CalcBlock
 	errStart      int    // First rune an error is about
 	errEnd        int    // Rune after the last one the error is about (0 = no error to mark)

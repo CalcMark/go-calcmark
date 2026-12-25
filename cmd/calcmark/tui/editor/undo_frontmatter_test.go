@@ -37,8 +37,8 @@ func sendKey(t *testing.T, m tea.Model, keyName string) tea.Model {
 		msg = tea.KeyPressMsg{Code: 'z', Mod: tea.ModCtrl}
 	case "ctrl+y":
 		msg = tea.KeyPressMsg{Code: 'y', Mod: tea.ModCtrl}
-	case "ctrl+f":
-		msg = tea.KeyPressMsg{Code: 'f', Mod: tea.ModCtrl}
+	case "ctrl+b":
+		msg = tea.KeyPressMsg{Code: 'b', Mod: tea.ModCtrl}
 	case "cmd+a":
 		msg = tea.KeyPressMsg{Code: 'a', Mod: tea.ModSuper}
 	case "shift+up":
@@ -103,7 +103,7 @@ func dumpLines(m Model) string {
 // TestUndoFrontmatterNoDuplication_InsertThenUndo tests that inserting frontmatter
 // and then undoing a previous edit does not produce duplicated lines.
 //
-// Scenario: User types on line 0, commits, inserts frontmatter (Ctrl+F),
+// Scenario: User types on line 0, commits, inserts frontmatter (Ctrl+B),
 // then presses Ctrl+Z. The undo operations reference pre-frontmatter line numbers,
 // which now point to frontmatter lines instead of body lines.
 func TestUndoFrontmatterNoDuplication_InsertThenUndo(t *testing.T) {
@@ -133,11 +133,11 @@ func TestUndoFrontmatterNoDuplication_InsertThenUndo(t *testing.T) {
 		t.Fatalf("Expected line 0 to be %q, got %q", "abcx = 10", lines[0])
 	}
 
-	// Step 3: Insert frontmatter (Ctrl+F)
-	model = sendKey(t, model, "ctrl+f")
+	// Step 3: Insert frontmatter (Ctrl+B)
+	model = sendKey(t, model, "ctrl+b")
 
 	ed = model.(Model)
-	t.Logf("After Ctrl+F: totalLines=%d fmCount=%d", ed.TotalLines(), ed.frontmatterLineCount())
+	t.Logf("After Ctrl+B: totalLines=%d fmCount=%d", ed.TotalLines(), ed.frontmatterLineCount())
 
 	// Verify frontmatter was inserted
 	if ed.doc.GetFrontmatter() == nil {
@@ -325,7 +325,7 @@ func TestUndoFrontmatterNoDuplication_EnterOnFMLineThenUndo(t *testing.T) {
 }
 
 // TestUndoFrontmatterNoDuplication_InsertFMEditFMThenUndo tests inserting frontmatter
-// via Ctrl+F, editing frontmatter lines, then undoing.
+// via Ctrl+B, editing frontmatter lines, then undoing.
 func TestUndoFrontmatterNoDuplication_InsertFMEditFMThenUndo(t *testing.T) {
 	content := "x = 10\ny = 20\nz = 30"
 	doc, err := document.NewDocument(content)
@@ -340,7 +340,7 @@ func TestUndoFrontmatterNoDuplication_InsertFMEditFMThenUndo(t *testing.T) {
 	var model tea.Model = m
 
 	// Insert frontmatter
-	model = sendKey(t, model, "ctrl+f")
+	model = sendKey(t, model, "ctrl+b")
 
 	// Now edit a frontmatter line (cursor is at line 2: "  USD_EUR: 0.92")
 	model = sendKey(t, model, "end")
@@ -371,10 +371,10 @@ func TestUndoFrontmatterNoDuplication_InsertFMEditFMThenUndo(t *testing.T) {
 // TestUndoFrontmatter_BackspaceDeleteFMLinesAndUndo tests that deleting
 // frontmatter line content via backspace and then undoing restores all lines.
 //
-// Bug: Ctrl+F → navigate to first line → backspace to delete "---" →
+// Bug: Ctrl+B → navigate to first line → backspace to delete "---" →
 // navigate down (commits + structural change) → join with previous →
 // navigate down (commits). Pressing Ctrl+Z twice should restore the
-// post-Ctrl+F state. Pressing Ctrl+Z a third time should remove frontmatter.
+// post-Ctrl+B state. Pressing Ctrl+Z a third time should remove frontmatter.
 //
 // Root cause: editBuf was loaded before redetectBlockTypes() in handleUndo,
 // so when the document rebuild changed line numbering (splitting embedded
@@ -393,14 +393,14 @@ func TestUndoFrontmatter_BackspaceDeleteFMLinesAndUndo(t *testing.T) {
 	var model tea.Model = m
 	originalLines := m.GetLines()
 
-	// Step 1: Insert frontmatter via Ctrl+F
-	model = sendKey(t, model, "ctrl+f")
+	// Step 1: Insert frontmatter via Ctrl+B
+	model = sendKey(t, model, "ctrl+b")
 	ed := model.(Model)
 	if ed.frontmatterLineCount() != 10 {
-		t.Fatalf("Expected 10 FM lines after Ctrl+F, got %d", ed.frontmatterLineCount())
+		t.Fatalf("Expected 10 FM lines after Ctrl+B, got %d", ed.frontmatterLineCount())
 	}
 	afterInsertLines := ed.GetLines()
-	t.Logf("After Ctrl+F: %q", afterInsertLines)
+	t.Logf("After Ctrl+B: %q", afterInsertLines)
 
 	// Step 2: Navigate to line 0 ("---"), end of line
 	model = sendKey(t, model, "up")  // line 1
@@ -433,14 +433,14 @@ func TestUndoFrontmatter_BackspaceDeleteFMLinesAndUndo(t *testing.T) {
 	// Undo stack (3 batches, from top):
 	//   1. [OpReplace(join)]  — the line join
 	//   2. [OpDelete×3]       — deleting "---"
-	//   3. [OpDocReplace]     — Ctrl+F insertion
+	//   3. [OpDocReplace]     — Ctrl+B insertion
 
 	// Undo 1: reverse the join
 	model = sendKey(t, model, "ctrl+z")
 	ed = model.(Model)
 	t.Logf("After undo 1 (join): lines=%q", ed.GetLines())
 
-	// Undo 2: restore "---" → should fully restore post-Ctrl+F state
+	// Undo 2: restore "---" → should fully restore post-Ctrl+B state
 	model = sendKey(t, model, "ctrl+z")
 	ed = model.(Model)
 	t.Logf("After undo 2 (---): lines=%q", ed.GetLines())
@@ -455,10 +455,10 @@ func TestUndoFrontmatter_BackspaceDeleteFMLinesAndUndo(t *testing.T) {
 		}
 	}
 
-	// Undo 3: reverse Ctrl+F → back to original (no frontmatter)
+	// Undo 3: reverse Ctrl+B → back to original (no frontmatter)
 	model = sendKey(t, model, "ctrl+z")
 	ed = model.(Model)
-	t.Logf("After undo 3 (Ctrl+F): lines=%q", ed.GetLines())
+	t.Logf("After undo 3 (Ctrl+B): lines=%q", ed.GetLines())
 
 	finalLines := ed.GetLines()
 	if len(finalLines) != len(originalLines) {
@@ -495,7 +495,7 @@ func TestUndoFrontmatter_BackspaceWithinFMLineAndUndo(t *testing.T) {
 	var model tea.Model = m
 
 	// Insert frontmatter
-	model = sendKey(t, model, "ctrl+f")
+	model = sendKey(t, model, "ctrl+b")
 
 	// Navigate to line 0 (---), go to end
 	model = sendKey(t, model, "up")
@@ -531,9 +531,9 @@ func TestUndoFrontmatter_BackspaceWithinFMLineAndUndo(t *testing.T) {
 }
 
 // TestUndoFrontmatter_CtrlFThenCtrlZRemovesFrontmatter tests that inserting
-// frontmatter via Ctrl+F is undoable via Ctrl+Z.
+// frontmatter via Ctrl+B is undoable via Ctrl+Z.
 //
-// Bug: Open empty editor → Ctrl+F to insert frontmatter → Ctrl+Z shows
+// Bug: Open empty editor → Ctrl+B to insert frontmatter → Ctrl+Z shows
 // "Nothing to undo" and the frontmatter remains. Expected: frontmatter is removed.
 func TestUndoFrontmatter_CtrlFThenCtrlZRemovesFrontmatter(t *testing.T) {
 	content := "x = 10\ny = 20\nz = 30"
@@ -554,18 +554,18 @@ func TestUndoFrontmatter_CtrlFThenCtrlZRemovesFrontmatter(t *testing.T) {
 		t.Fatal("Expected no frontmatter initially")
 	}
 	originalLines := ed.GetLines()
-	t.Logf("Before Ctrl+F: lines=%q", originalLines)
+	t.Logf("Before Ctrl+B: lines=%q", originalLines)
 
-	// Insert frontmatter via Ctrl+F
-	model = sendKey(t, model, "ctrl+f")
+	// Insert frontmatter via Ctrl+B
+	model = sendKey(t, model, "ctrl+b")
 	ed = model.(Model)
 	if ed.doc.GetFrontmatter() == nil {
-		t.Fatal("Expected frontmatter after Ctrl+F")
+		t.Fatal("Expected frontmatter after Ctrl+B")
 	}
 	if ed.statusMsg != "Frontmatter inserted" {
 		t.Fatalf("Expected status %q, got %q", "Frontmatter inserted", ed.statusMsg)
 	}
-	t.Logf("After Ctrl+F: totalLines=%d fmCount=%d", ed.TotalLines(), ed.frontmatterLineCount())
+	t.Logf("After Ctrl+B: totalLines=%d fmCount=%d", ed.TotalLines(), ed.frontmatterLineCount())
 
 	// Undo the frontmatter insertion via Ctrl+Z
 	model = sendKey(t, model, "ctrl+z")
@@ -574,7 +574,7 @@ func TestUndoFrontmatter_CtrlFThenCtrlZRemovesFrontmatter(t *testing.T) {
 
 	// The undo should NOT say "Nothing to undo"
 	if ed.statusMsg == "Nothing to undo" {
-		t.Error("Ctrl+Z after Ctrl+F said 'Nothing to undo' — frontmatter insertion was not recorded in undo history")
+		t.Error("Ctrl+Z after Ctrl+B said 'Nothing to undo' — frontmatter insertion was not recorded in undo history")
 	}
 
 	// After undo, frontmatter should be removed
@@ -615,7 +615,7 @@ func TestUndoFrontmatter_CtrlFThenCtrlZRestoresCursor(t *testing.T) {
 	initialLine, initialCol := ed.cursorLine, ed.cursorCol
 
 	// Insert frontmatter
-	model = sendKey(t, model, "ctrl+f")
+	model = sendKey(t, model, "ctrl+b")
 
 	// Undo
 	model = sendKey(t, model, "ctrl+z")
@@ -644,11 +644,11 @@ func TestUndoFrontmatter_CtrlFThenCtrlZThenCtrlYRedoes(t *testing.T) {
 	var model tea.Model = m
 
 	// Insert frontmatter
-	model = sendKey(t, model, "ctrl+f")
+	model = sendKey(t, model, "ctrl+b")
 	ed := model.(Model)
 	fmLineCount := ed.frontmatterLineCount()
 	if fmLineCount == 0 {
-		t.Fatal("Expected frontmatter after Ctrl+F")
+		t.Fatal("Expected frontmatter after Ctrl+B")
 	}
 
 	// Undo
@@ -696,7 +696,7 @@ func TestUndoFrontmatterNoDuplication_InsertFMAndMultipleUndo(t *testing.T) {
 	model = sendKey(t, model, "down") // commit
 
 	// Insert frontmatter
-	model = sendKey(t, model, "ctrl+f")
+	model = sendKey(t, model, "ctrl+b")
 
 	// Press Ctrl+Z multiple times
 	for i := range 5 {

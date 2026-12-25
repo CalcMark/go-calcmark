@@ -1,6 +1,6 @@
-# Test: Insert Frontmatter via Ctrl+F
-# Verifies: Ctrl+F inserts default frontmatter with exchange rates and globals,
-# second Ctrl+F is no-op with status message
+# Test: Insert Frontmatter via Ctrl+B
+# Verifies: Ctrl+B inserts default frontmatter with exchange rates and globals,
+# second Ctrl+B is no-op with status message
 
 # Initial state - no frontmatter, 3 calc lines
 run observe=frontmatter
@@ -11,9 +11,9 @@ frontmatterLineCount=0
 totalLines=3
 statusMsg=""
 
-# Press Ctrl+F to insert frontmatter
+# Press Ctrl+B to insert frontmatter
 run observe=frontmatter
-key ctrl+f
+key ctrl+b
 ----
 -- frontmatter:
 hasFrontmatter=true
@@ -66,9 +66,9 @@ Line 10 (x = 10): isCalc=true value=10 error=""
 Line 11 (y = 20): isCalc=true value=20 error=""
 Line 12 (z = x + y): isCalc=true value=30 error=""
 
-# Press Ctrl+F again - should show "already exists"
+# Press Ctrl+B again - should show "already exists"
 run observe=frontmatter
-key ctrl+f
+key ctrl+b
 ----
 -- frontmatter:
 hasFrontmatter=true

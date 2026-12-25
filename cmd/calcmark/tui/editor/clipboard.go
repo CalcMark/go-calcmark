@@ -116,7 +116,7 @@ func (m Model) insertPastedText(text string) (tea.Model, tea.Cmd) {
 	}
 
 	// Force undo boundary before paste (per RESEARCH.md)
-	m.undoManager.ForceBoundary()
+	m.undoBoundary()
 
 	// Insert the pasted text
 	// For multi-line paste, we need to handle line breaks
@@ -131,7 +131,7 @@ func (m Model) insertPastedText(text string) (tea.Model, tea.Cmd) {
 	}
 
 	// Force undo boundary after paste (per RESEARCH.md)
-	m.undoManager.ForceBoundary()
+	m.undoBoundary()
 
 	m.statusMsg = "Pasted from clipboard"
 	m.modified = true

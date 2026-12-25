@@ -260,7 +260,7 @@ func (m Model) acceptAutocomplete() (tea.Model, tea.Cmd) {
 	prefix := m.autocompleteState.Prefix
 	prefixStart := max(m.cursorCol-runeLen(prefix), 0)
 
-	m.undoManager.ForceBoundary()
+	m.undoBoundary()
 
 	beforePrefix, _ := runeSlice(m.editBuf, prefixStart)
 	_, afterCursor := runeSlice(m.editBuf, m.cursorCol)
@@ -278,7 +278,7 @@ func (m Model) acceptAutocomplete() (tea.Model, tea.Cmd) {
 		ScrollOffset: beforeScroll,
 	})
 
-	m.undoManager.ForceBoundary()
+	m.undoBoundary()
 
 	m.modified = true
 	m.exitAutocomplete()

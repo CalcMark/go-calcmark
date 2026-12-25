@@ -27,6 +27,11 @@ key down
 key down
 key down
 key down
+key down
+key down
+key down
+key down
+key down
 key enter
 ----
 -- debug:
@@ -42,6 +47,11 @@ mode=StateDefault cursorLine=0 cursorCol=0 cursorVisual=0 cursorHighlight=0 scro
 # Open again, type a gist URL, then Escape cancels
 run observe=debug
 key ctrl+h
+key down
+key down
+key down
+key down
+key down
 key down
 key down
 key down

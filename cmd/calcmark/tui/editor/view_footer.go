@@ -35,6 +35,10 @@ func (m Model) contextFooterState(results []LineResult) components.ContextFooter
 
 	// Build state for the pure render function
 	state := components.ContextFooterState{}
+	if m.barOpen() {
+		state.Bar = m.bar()
+		return state
+	}
 
 	// Check bounds
 	if m.cursorLine < len(results) {
@@ -47,6 +51,9 @@ func (m Model) contextFooterState(results []LineResult) components.ContextFooter
 		// content in sync (pure-functional-layout-calculations pattern).
 		if errResult := m.effectiveErrorForLine(results); errResult != nil {
 			state = errorFooterState(*errResult, results)
+			if fix, ok := fixFor(*errResult); ok {
+				state.Fix = fix.text
+			}
 			state.IsCalcLine = currentResult.IsCalc || currentResult.IsFrontmatter
 		}
 

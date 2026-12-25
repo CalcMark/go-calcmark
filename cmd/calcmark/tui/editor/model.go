@@ -165,6 +165,9 @@ const (
 	StateOpenFrom                       // Open From Gist overlay (URL/ID input)
 	StateSavePrompt                     // Save confirmation dialog active, normal UI paused
 	StateFilePrompt                     // Choice between two versions of a document
+	StateFind                           // Find bar in the panel, the document still showing
+	StateGoToLine                       // Line number being typed in the panel
+	StateAdjust                         // Arrow keys change a number while the results follow
 )
 
 // String returns the string name of the InputState for debugging.
@@ -190,6 +193,12 @@ func (s InputState) String() string {
 		return "StateSavePrompt"
 	case StateFilePrompt:
 		return "StateFilePrompt"
+	case StateFind:
+		return "StateFind"
+	case StateGoToLine:
+		return "StateGoToLine"
+	case StateAdjust:
+		return "StateAdjust"
 	default:
 		return fmt.Sprintf("InputState(%d)", s)
 	}
@@ -314,6 +323,13 @@ type Model struct {
 	selectionAnchorLine int // Line of selection anchor, -1 if no selection
 	selectionAnchorCol  int // Column of selection anchor
 
+	// Tools that work on the document while it shows
+	find     findState
+	goToLine string // Digits typed in StateGoToLine
+	adjust   adjustState
+	jump     jumpState
+	mouse    mouseState
+
 	// The line being typed, whose errors wait until typing pauses (noTypedLine if none)
 	typedLine    int
 	typingPaused bool
@@ -388,6 +404,7 @@ func New(doc *document.Document) Model {
 
 	// Initialize savedContent to current content (new documents start "saved")
 	m.savedContent = m.getDocumentContent()
+	m.undoManager.text = m.savedContent
 
 	return m
 }
@@ -564,9 +581,11 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	switch msg := msg.(type) {
 	case tea.KeyPressMsg:
+		m.dropEmptySelection()
 		return m.handleKey(msg)
 
 	case tea.PasteMsg:
+		m.dropEmptySelection()
 		// Route paste to overlay input fields when active.
 		// Without this, pasted text goes to the document body behind the overlay.
 		switch m.mode {
@@ -578,12 +597,23 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				m.shareDescription += msg.Content
 				return m, nil
 			}
+		case StateFind, StateGoToLine, StateAdjust:
+			return m.pasteIntoBar(msg.Content)
 		}
 		// Default: bracketed paste into document editor.
 		return m.handleBracketedPaste(msg.Content)
 
 	case tea.MouseWheelMsg:
 		return m.handleMouseWheel(msg)
+
+	case tea.MouseClickMsg:
+		return m.handleMouseClick(msg)
+
+	case tea.MouseMotionMsg:
+		return m.handleMouseMotion(msg)
+
+	case tea.MouseReleaseMsg:
+		m.mouse.dragging = false
 
 	case tea.WindowSizeMsg:
 		m.width = msg.Width
@@ -608,7 +638,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		// Timer fired for undo grouping - commit if batchID matches current groupID
 		// (Stale timers have mismatched batchIDs and are ignored)
 		if msg.batchID == m.undoGroupID {
-			m.undoManager.CommitCurrentBatch()
+			m.undoBoundary()
 			m.typingPaused = true
 		}
 

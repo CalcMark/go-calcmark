@@ -2,7 +2,9 @@
 package editor
 
 import (
+	"strings"
 	"time"
+	"unicode/utf8"
 )
 
 // undoGroupingDelay is the duration of typing pause that creates an undo boundary.
@@ -99,55 +101,6 @@ type EditOperation struct {
 	ScrollOffset int
 }
 
-// Reverse returns an EditOperation that undoes this operation.
-// Insert becomes Delete, Delete becomes Insert, Replace swaps Old/New.
-// InsertLine becomes DeleteLine, DeleteLine becomes InsertLine.
-// The cursor and scroll positions are preserved to restore the pre-edit state.
-func (op EditOperation) Reverse() EditOperation {
-	reversed := EditOperation{
-		Line:         op.Line,
-		Col:          op.Col,
-		CursorLine:   op.CursorLine,
-		CursorCol:    op.CursorCol,
-		ScrollOffset: op.ScrollOffset,
-	}
-
-	switch op.Type {
-	case OpInsert:
-		// Undoing insert means deleting the inserted text
-		reversed.Type = OpDelete
-		reversed.OldText = op.NewText
-		reversed.NewText = ""
-	case OpDelete:
-		// Undoing delete means inserting the deleted text
-		reversed.Type = OpInsert
-		reversed.OldText = ""
-		reversed.NewText = op.OldText
-	case OpReplace:
-		// Undoing replace means swapping old and new
-		reversed.Type = OpReplace
-		reversed.OldText = op.NewText
-		reversed.NewText = op.OldText
-	case OpInsertLine:
-		// Undoing line insert means deleting the created line
-		reversed.Type = OpDeleteLine
-		reversed.OldText = op.OldText
-		reversed.NewText = op.NewText
-	case OpDeleteLine:
-		// Undoing line delete means inserting the line back
-		reversed.Type = OpInsertLine
-		reversed.OldText = op.OldText
-		reversed.NewText = op.NewText
-	case OpDocReplace:
-		// Undoing doc replace means swapping old and new content
-		reversed.Type = OpDocReplace
-		reversed.OldText = op.NewText
-		reversed.NewText = op.OldText
-	}
-
-	return reversed
-}
-
 // UndoBatch groups multiple operations that should be undone together.
 // This enables natural undo boundaries (e.g., typing until pause becomes one undo).
 type UndoBatch struct {
@@ -166,18 +119,6 @@ func (b UndoBatch) textBytes() int {
 		n += len(op.OldText) + len(op.NewText)
 	}
 	return n
-}
-
-// Reverse returns a slice of reversed operations in reverse order.
-// This is used to undo the entire batch: operations must be reversed
-// in the opposite order they were originally applied.
-func (b UndoBatch) Reverse() []EditOperation {
-	reversed := make([]EditOperation, len(b.Operations))
-	for i, op := range b.Operations {
-		// Place reversed operations in reverse order
-		reversed[len(b.Operations)-1-i] = op.Reverse()
-	}
-	return reversed
 }
 
 // UndoManager manages the undo/redo history using a circular buffer.
@@ -213,6 +154,9 @@ type UndoManager struct {
 	// redoStack holds batches that were undone and can be redone.
 	// Cleared when new edits are made (standard undo/redo behavior).
 	redoStack []UndoBatch
+
+	// text is the document when the last batch was committed or undone.
+	text string
 
 	// current holds uncommitted operations for the current batch.
 	current []EditOperation
@@ -293,6 +237,92 @@ func (m *UndoManager) CommitBatch() {
 
 	// Reset current batch
 	m.current = make([]EditOperation, 0)
+}
+
+// CommitText commits what changed since the last batch, now that the document
+// reads now, as one operation. The current operations say where the cursor was
+// and where the editing began. Edits that cancel out leave no batch.
+func (m *UndoManager) CommitText(now string) {
+	if len(m.current) == 0 {
+		return
+	}
+	first := m.current[0]
+	line, col := first.Line, first.Col
+	for _, op := range m.current[1:] {
+		if op.Line < line || op.Line == line && op.Col < col {
+			line, col = op.Line, op.Col
+		}
+	}
+	change := changedText(m.text, now, textOffset(m.text, line, col))
+	change.CursorLine, change.CursorCol, change.ScrollOffset = first.CursorLine, first.CursorCol, first.ScrollOffset
+	m.text = now
+	m.current = m.current[:0]
+	if change.OldText != change.NewText {
+		m.current = append(m.current, change)
+	}
+	m.CommitBatch()
+}
+
+// changedText returns the smallest change that turns before into after. It
+// begins no later than the byte start, which tells apart two readings of the
+// same change, such as which of two equal letters was typed.
+func changedText(before, after string, start int) EditOperation {
+	head := 0
+	for head < min(len(before), len(after), start) && before[head] == after[head] {
+		head++
+	}
+	for head > 0 && !(utf8.RuneStart(at(before, head)) && utf8.RuneStart(at(after, head))) {
+		head--
+	}
+	tail := 0
+	for tail < min(len(before), len(after))-head && before[len(before)-1-tail] == after[len(after)-1-tail] {
+		tail++
+	}
+	for tail > 0 && !utf8.RuneStart(before[len(before)-tail]) {
+		tail--
+	}
+	line := strings.Count(before[:head], "\n")
+	return EditOperation{
+		Type:    OpReplace,
+		Line:    line,
+		Col:     utf8.RuneCountInString(before[strings.LastIndexByte(before[:head], '\n')+1 : head]),
+		OldText: strings.Clone(before[head : len(before)-tail]),
+		NewText: strings.Clone(after[head : len(after)-tail]),
+	}
+}
+
+// at is the byte of s at i, or a newline past its end.
+func at(s string, i int) byte {
+	if i < len(s) {
+		return s[i]
+	}
+	return '\n'
+}
+
+// textOffset is the byte of text at a 0-based line and rune column, or the
+// nearest one before it that exists.
+func textOffset(text string, line, col int) int {
+	offset := 0
+	for ; line > 0; line-- {
+		i := strings.IndexByte(text[offset:], '\n')
+		if i < 0 {
+			return len(text)
+		}
+		offset += i + 1
+	}
+	for ; col > 0 && offset < len(text) && text[offset] != '\n'; col-- {
+		_, size := utf8.DecodeRuneInString(text[offset:])
+		offset += size
+	}
+	return offset
+}
+
+// endOfText is where text ends when it starts at line and col.
+func endOfText(line, col int, text string) (endLine, endCol int) {
+	if i := strings.LastIndexByte(text, '\n'); i >= 0 {
+		return line + strings.Count(text, "\n"), utf8.RuneCountInString(text[i+1:])
+	}
+	return line, col + utf8.RuneCountInString(text)
 }
 
 // Undo pops the most recent batch from history for reversal.

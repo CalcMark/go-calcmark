@@ -35,12 +35,18 @@ var EditorCommands = []Command{
 	{Name: "Redo", Accelerator: "Ctrl+Y", Description: "Redo last change", Category: "edit"},
 	{Name: "Delete Line", Accelerator: "Ctrl+K", Description: "Delete current line", Category: "edit"},
 	{Name: "Wrap in Fence", Accelerator: "Ctrl+G", Description: "Put the line or selection in a cm fence", Category: "edit"},
-	{Name: "Insert Frontmatter", Accelerator: "Ctrl+F", Description: "Add exchange, globals, scale, and convert_to", Category: "edit"},
+	{Name: "Insert Frontmatter", Accelerator: "Ctrl+B", Description: "Add exchange, globals, scale, and convert_to", Category: "edit"},
+
+	{Name: "Fix Error", Accelerator: "Ctrl+R", Description: "Take the fix suggested for this line", Category: "edit"},
+	{Name: "Adjust Number", Accelerator: "Ctrl+U", Description: "Change a number with the arrow keys", Category: "edit"},
 
 	// View commands
 	{Name: "Toggle Preview", Accelerator: "Ctrl+P", Description: "Cycle preview mode", Category: "view"},
 
 	// Navigation commands
+	{Name: "Find", Accelerator: "Ctrl+F", Description: "Find text", Category: "navigation"},
+	{Name: "Go to Line", Accelerator: "Ctrl+L", Description: "Jump to a line number", Category: "navigation"},
+	{Name: "Go to Definition", Accelerator: "F12 / Ctrl+]", Description: "Jump to where a name is defined", Category: "navigation"},
 	{Name: "Word Left", Accelerator: "Opt+Left", Description: "Move to previous word (also Opt+B)", Category: "navigation"},
 	{Name: "Word Right", Accelerator: "Opt+Right", Description: "Move to next word (also Opt+F)", Category: "navigation"},
 	{Name: "Doc Start", Accelerator: "⌘↑ / Opt+↑", Description: "Jump to document start", Category: "navigation"},
@@ -160,6 +166,21 @@ func (m Model) executeCommandByName(name string) (tea.Model, tea.Cmd) {
 
 	case "Insert Frontmatter":
 		return m.insertFrontmatter()
+
+	case "Fix Error":
+		return m.handleQuickFix()
+
+	case "Adjust Number":
+		return m.enterAdjust()
+
+	case "Find":
+		return m.enterFind()
+
+	case "Go to Line":
+		return m.enterGoToLine()
+
+	case "Go to Definition":
+		return m.handleGoToDefinition()
 
 	case "Toggle Preview":
 		m.cyclePreviewMode()

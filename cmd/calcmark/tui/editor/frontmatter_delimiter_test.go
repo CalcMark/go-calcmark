@@ -41,7 +41,7 @@ func assertLinesContain(t *testing.T, lines []string, expected []string, context
 // TestFrontmatterDelimiterEdit_BackspaceOnClosingDelimiter tests that deleting
 // a single '-' from the closing '---' delimiter does NOT remove the frontmatter block.
 //
-// Scenario: Open empty editor -> Ctrl+F to insert frontmatter -> navigate to
+// Scenario: Open empty editor -> Ctrl+B to insert frontmatter -> navigate to
 // closing '---' line -> End key -> Backspace -> debounce.
 // Expectation: Text is modified (--- -> --) but frontmatter block is preserved.
 func TestFrontmatterDelimiterEdit_BackspaceOnClosingDelimiter(t *testing.T) {
@@ -56,18 +56,18 @@ func TestFrontmatterDelimiterEdit_BackspaceOnClosingDelimiter(t *testing.T) {
 
 	var model tea.Model = m
 
-	// Step 1: Insert frontmatter (Ctrl+F)
-	model = sendKey(t, model, "ctrl+f")
+	// Step 1: Insert frontmatter (Ctrl+B)
+	model = sendKey(t, model, "ctrl+b")
 
 	ed := model.(Model)
 	initialFmCount := ed.frontmatterLineCount()
 	initialTotal := ed.TotalLines()
-	t.Logf("After Ctrl+F: totalLines=%d fmCount=%d cursorLine=%d cursorCol=%d",
+	t.Logf("After Ctrl+B: totalLines=%d fmCount=%d cursorLine=%d cursorCol=%d",
 		initialTotal, initialFmCount, ed.cursorLine, ed.cursorCol)
 	t.Logf("Lines: %v", ed.GetLines())
 
 	if ed.doc.GetFrontmatter() == nil {
-		t.Fatal("Expected frontmatter to be present after Ctrl+F")
+		t.Fatal("Expected frontmatter to be present after Ctrl+B")
 	}
 	if initialFmCount != 10 {
 		t.Fatalf("Expected 10 frontmatter lines, got %d", initialFmCount)
@@ -146,14 +146,14 @@ func TestFrontmatterDelimiterEdit_BodyBlockRemovedThenDebounce(t *testing.T) {
 	var model tea.Model = m
 
 	// Insert frontmatter
-	model = sendKey(t, model, "ctrl+f")
+	model = sendKey(t, model, "ctrl+b")
 
 	ed := model.(Model)
-	t.Logf("After Ctrl+F: totalLines=%d fmCount=%d", ed.TotalLines(), ed.frontmatterLineCount())
+	t.Logf("After Ctrl+B: totalLines=%d fmCount=%d", ed.TotalLines(), ed.frontmatterLineCount())
 	t.Logf("Lines: %v", ed.GetLines())
 
 	if ed.doc.GetFrontmatter() == nil {
-		t.Fatal("Expected frontmatter after Ctrl+F")
+		t.Fatal("Expected frontmatter after Ctrl+B")
 	}
 
 	// Navigate to last line (empty body line, line 10)
@@ -194,7 +194,7 @@ func TestFrontmatterDelimiterEdit_BodyBlockRemovedThenDebounce(t *testing.T) {
 }
 
 // TestFrontmatterDelimiterEdit_DeleteClosingDelimiterEndOfDoc tests the
-// exact user scenario: empty editor -> Ctrl+F -> go to end of doc ->
+// exact user scenario: empty editor -> Ctrl+B -> go to end of doc ->
 // delete the closing '---' character by character.
 func TestFrontmatterDelimiterEdit_DeleteClosingDelimiterEndOfDoc(t *testing.T) {
 	doc, err := document.NewDocument("\n")
@@ -209,7 +209,7 @@ func TestFrontmatterDelimiterEdit_DeleteClosingDelimiterEndOfDoc(t *testing.T) {
 	var model tea.Model = m
 
 	// Insert frontmatter
-	model = sendKey(t, model, "ctrl+f")
+	model = sendKey(t, model, "ctrl+b")
 
 	// Navigate to the closing --- line (line 9), go to end
 	for range 7 {
