@@ -16,7 +16,11 @@ import (
 func runEdit(filepath string) {
 	var doc *document.Document
 	var content string
-	var err error
+	err := needTerminal(filepath)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "Error: %v\n", err)
+		os.Exit(1)
+	}
 
 	if filepath != "" {
 		doc, content, err = loadDocument(filepath)
