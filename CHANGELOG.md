@@ -12,6 +12,24 @@ track every release going forward.
 
 ### Added
 
+- **`cm eval --set` and `--get`.** `cm eval trip.cm --set nights=6 --get
+  total` tries another value without changing the file and prints only the
+  answer. `cm eval` also reads the `cm` fences of a `.md` file, and in a
+  terminal it shows each value's name beside it. Piped output is unchanged;
+  `--names` adds the names there.
+
+- **`cm check`** lists the problems in any number of `.cm` and `.md` files,
+  as text or JSON with suggested fixes, and exits 1 on an error.
+
+- **`cm fmt`** tidies the spacing of calculations. It never touches prose or
+  changes a result.
+
+- **`cm mcp`**, a Model Context Protocol server, lets AI agents calculate,
+  check, format and look up the language. It works only on the text it is
+  sent.
+
+- **JSON for `cm help` and `cm version`** with `--format json`.
+
 - **The editor never loses a version of your file.** It shows changes that
   another program makes, asks before a save would overwrite one, replaces
   the file in one step, and offers to restore unsaved text after a crash.
@@ -96,6 +114,11 @@ track every release going forward.
   server underlines the entry itself instead of line 1 (#238).
 
 ### Fixed
+
+- `cm evla budget.cm` says the command is unknown and suggests `cm eval
+  budget.cm`. Opening the editor without a terminal points to `cm eval`
+  instead of hanging. `cm help frontmatter` lists every key, including
+  `measurement`, the fiscal settings and `mode`.
 
 - **Editor colors and suggestions after `€` or an accent.** On a line with a
   non-ASCII character, such as `café = €5 in USD`, the language server's

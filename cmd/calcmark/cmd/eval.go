@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"context"
 	"fmt"
 	"io"
 	"os"
@@ -46,7 +47,7 @@ Examples:
   echo "x = 10" | cm eval       Evaluate from stdin`,
 	Args: cobra.MaximumNArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
-		return runEval(args)
+		return runEval(cmd.Context(), args)
 	},
 }
 
@@ -61,7 +62,7 @@ func init() {
 }
 
 // runEval evaluates a file or stdin and prints the results.
-func runEval(args []string) error {
+func runEval(ctx context.Context, args []string) error {
 	set := make([]docrun.Assignment, 0, len(evalSet))
 	for _, text := range evalSet {
 		a, err := docrun.ParseAssignment(text)
@@ -86,7 +87,7 @@ func runEval(args []string) error {
 		warnIslandFences(os.Stderr, src.Text)
 	}
 
-	run, err := docrun.Evaluate(src, set, localeFormatter())
+	run, err := docrun.Evaluate(ctx, src, set, localeFormatter())
 	if err != nil {
 		return returnError("%w", err)
 	}

@@ -111,6 +111,10 @@ The LSP server inherits all protections from the evaluation pipeline and adds:
 - **Full document sync**: The server uses full document sync mode (`TextDocumentSyncKind=1`), eliminating sync drift between client and server state.
 - **Loopback-only binding**: The future `cm watch` HTTP server will bind to `127.0.0.1` only, never `0.0.0.0`. A random session token in the URL prevents cross-origin access.
 
+## Model Context Protocol (`cm mcp`)
+
+`cm mcp` speaks to the AI agent that started it, over stdin and stdout. Its tools take the document's text and return data. They never open a file, run a command or use the network, so an agent gains no access it did not have. One call is limited to 1 MB of text and 10 seconds, and a failure inside one call is returned as an error without ending the session.
+
 ## Security Best Practices
 
 ### For Library Users

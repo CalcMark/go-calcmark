@@ -10,7 +10,9 @@ The CalcMark CLI (`cm`) provides commands for editing, evaluating, converting, a
 
 ```bash
 cm [file]            # Open editor (default command)
-cm eval [file.cm]    # Evaluate and print results
+cm eval [file]       # Evaluate and print results
+cm check <file>...   # List the problems in documents
+cm fmt [file]...     # Tidy the spacing of calculations
 cm convert <file.cm> # Convert to another format
 cm remote            # Open a remote document
 cm open [file]       # Hand a document to the calcmark.app web editor
@@ -22,6 +24,7 @@ cm help frontmatter  # List all frontmatter directives
 cm help --all        # Show everything at once
 cm watch <file.cm>   # Live HTML preview in browser
 cm lsp               # Start language server (stdio)
+cm mcp               # Start the MCP server for AI agents (stdio)
 cm version           # Print version info
 cm completion [shell] # Generate shell completions
 ```
@@ -73,15 +76,18 @@ See [Editor Shortcuts](/docs/user-guide/#editor-shortcuts) in the User Guide for
 
 ---
 
-## `cm eval [file.cm]` {#eval}
+## `cm eval [file]` {#eval}
 
-Evaluate a CalcMark file or stdin and print results.
+Evaluate a CalcMark file (`.cm`), the `cm` fences of a Markdown file (`.md`), or stdin, and print the results.
 
 ### Flags
 
 | Flag | Short | Description |
 |------|-------|-------------|
 | `--verbose` | `-v` | Show all intermediate values, not just the final result |
+| `--set name=value` | | Use this value instead of the document's. Repeatable. The file doesn't change |
+| `--get name` | | Print only this variable or global. Repeatable |
+| `--names` | | Print each value's name beside it. The default in a terminal |
 | `--strict` | | Exit non-zero when a line looks like a calculation but was treated as prose |
 | `--format` | | Output format: `text` (default), `json`, `html`, `md`, `cm` |
 
@@ -89,6 +95,9 @@ Evaluate a CalcMark file or stdin and print results.
 
 ```bash
 cm eval budget.cm                    # Print final results
+cm eval budget.cm --set rent=2000    # What if rent were 2000?
+cm eval budget.cm --set rent=2000 --get remaining   # Just that answer
+cm eval notes.md                     # The cm fences of a Markdown file
 cm eval -v budget.cm                 # Show all intermediate values
 echo "x = 10" | cm eval             # Evaluate from stdin
 echo "5 miles in km" | cm eval
@@ -98,11 +107,107 @@ cm eval --format html doc.cm         # HTML document
 cm eval --format md budget.cm        # Markdown with embedded results
 ```
 
-When reading from a file, only the last evaluated result is printed unless `-v` is used. With `-v`, every line that produces a value is shown.
+In a terminal, each value has its name beside it:
+
+```text
+nights  3
+rate    $120.00
+total   $360.00
+```
+
+When the output goes to a pipe or a file, it is the bare values, one per line, so scripts can read them. `--names` adds the names there too. With `-v`, the whole document is shown with each result after its line.
+
+### Trying Another Value {#what-if}
+
+`--set` answers "what if?" without editing the document. It replaces a variable or a frontmatter global, even one the document calculates, and everything that depends on it follows. The value can be any CalcMark expression. In a shell, put single quotes around a value with a `$` in it: `--set 'rate=$140'`. When both a variable and a global have the name, `@name` means the global.
+
+`--get` prints one value per line, in the order you ask. With `--format json` it prints one object, keyed by name:
+
+```json
+{
+  "total": {
+    "source": "total = nights * rate",
+    "value": "$720.00",
+    "type": "currency",
+    "numeric_value": 720,
+    "unit": "USD",
+    "variable": "total"
+  }
+}
+```
+
+A name that isn't in the document, in either flag, is an error that suggests the closest one.
 
 Use `--format` to select the output format. The available formats are the same as `cm convert --to` (see [Output Formats](#convert)). The default format can be changed in [Configuration](/docs/configuration/) via `default_format`.
 
 Use `--locale` to format output with locale-specific separators (e.g., `1.500,00` instead of `1,500.00` for de-DE).
+
+---
+
+## `cm check <file>...` {#check}
+
+List the problems in CalcMark and Markdown files: the same errors, warnings and hints the editor underlines. `-` reads stdin.
+
+```text
+$ cm check budget.cm
+budget.cm:12:9: error: undefined variable "rnt" — did you mean "rent"? [undefined_variable]
+Error: 1 file checked: 1 error
+```
+
+The exit code is 1 when there is an error, so it works in a script or a pre-commit hook.
+
+| Flag | Description |
+|------|-------------|
+| `--strict` | Fail on warnings too, such as a line that looks like a calculation but reads as text |
+| `--format` | `text` (default) or `json` |
+
+With `--format json`, each diagnostic has `line`, `column`, `severity`, `code` and `message`, and `fix` when the text to put there is known:
+
+```json
+{
+  "files": [
+    {
+      "file": "budget.cm",
+      "ok": false,
+      "diagnostics": [
+        {
+          "line": 12,
+          "column": 9,
+          "severity": "error",
+          "code": "undefined_variable",
+          "message": "undefined variable \"rnt\" — did you mean \"rent\"?",
+          "fix": "rent"
+        }
+      ]
+    }
+  ],
+  "errors": 1,
+  "warnings": 0
+}
+```
+
+---
+
+## `cm fmt [file]...` {#fmt}
+
+Tidy the spacing of the calculations in a document: one space around operators, none inside parentheses, one after a comma. Prose, frontmatter and other code stay exactly as they are. A line whose result would change is left alone, and so is the spacing of `/`, because `100 MB/s` and `1/3` mean something different from `1 / 3`.
+
+| Flag | Short | Description |
+|------|-------|-------------|
+| `--write` | `-w` | Write the result back to each file |
+| `--check` | | List the files that aren't tidy and exit 1, without changing them |
+
+```bash
+cm fmt budget.cm         # Print the tidied document
+cm fmt -w *.cm           # Rewrite the files that need it
+cm fmt --check *.cm      # For a pre-commit hook or CI
+```
+
+---
+
+## `cm mcp` {#mcp}
+
+Run a [Model Context Protocol](https://modelcontextprotocol.io) server on stdin and stdout, so an AI agent can calculate with CalcMark. The agent starts the command itself; see [Agents](/docs/agent-integration/#mcp) for the settings and the tools. The server works on the text the agent sends it and never opens a file or the network.
 
 ---
 
@@ -404,7 +509,10 @@ cm help --constants      # Same as cm help constants
 cm help --frontmatter    # Same as cm help frontmatter
 cm help --all            # Everything at once
 cm help eval             # Help for a specific command
+cm help functions --format json   # Any topic as JSON
 ```
+
+`--format json` prints one object with `functions`, `constants` and `frontmatter`, for the topics you ask for. Each function has its `name`, `syntax`, `description` and an `example` with its result. `cm version --format json` prints the version the same way.
 
 ---
 

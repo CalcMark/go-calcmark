@@ -6,6 +6,8 @@ Rules an agent must follow, because breaking them gives a missing or wrong resul
 
 - A line that does not parse as a calculation silently becomes Markdown prose. There is no comment syntax: `x = 20 # note` is prose.
 - Evaluate with `cm --format json --strict`. `--strict` exits non-zero when a line looks like a calculation but became prose. Check every intended line appears in a `results` array.
+- To try another value, leave the document alone: `cm eval doc.cm --set nights=6 --get total --format json` returns only `total`. `cm check --strict --format json doc.cm` lists every problem with its line and, when known, a `fix`. `cm fmt -w doc.cm` tidies calculation spacing. `cm help functions --format json` is the function list as data.
+- `cm mcp` is an MCP server on stdio with the tools `calculate`, `check`, `format` and `reference`. Add it to Claude Code with `claude mcp add calcmark -- cm mcp`.
 - Names are one word (`monthly_cost`, not `monthly cost` or `monthly-cost`). Variables cannot be reassigned. Multiply with `*` (`3 x 4` also works, but never `2(3)` or `3x` for a variable `x`). `-3^2` is `-9`.
 - Read numbers from `numeric_value` and `unit`. The display `value` is rounded and may rescale units (`1234567.891` shows `1.235M`; add `as precise` for the full value).
 - Data sizes are decimal (`1 GB in MB` is `1,000 MB`); `GiB`/`MiB` are binary, and `Mb`/`Gb` are bits. A cup is 240 mL. A rate times a number stays a rate (`$389/month * 12` is `$4,668.00/month`; use `$389/month over 1 year` for a total).
@@ -19,7 +21,7 @@ Rules an agent must follow, because breaking them gives a missing or wrong resul
 - Put every CalcMark setting under one top-level `calcmark:` frontmatter key (`exchange`, `globals`, `scale`, `convert_to`, `measurement`, `fiscal_year_starts`, `calendar_year_offset`, `mode`). Other tools' keys can sit beside it.
 - Read a frontmatter global with `@name`, short for `@globals.name`: with `tax_rate: 8%` under `globals`, `100 * @tax_rate` is `8`. `@scale` is always the scale factor, so a global named `scale` needs `@globals.scale`. A line that starts with `@` and a name that is not a global (`@sam thanks`) is text.
 - A frontmatter entry with no value (`volume:`) counts as not set and uses the default. A wrong name or value (`volume: pints`) is an error that names its line, and nothing calculates until it is fixed.
-- A `.cm` file is freeform: bare calculation lines and `cm` fences calculate, and so does any prose line that parses (a line reading `3 hours`); set `calcmark: mode: embedded` in a prose-heavy `.cm` file to calculate only fences. A `.md` file is embedded: only closed ` ```cm ` or ` ```calcmark ` fences calculate and every other line is Markdown. Evaluate a `.md` file with `cm convert file.md --embedded`; switch forms with `cm convert --raw`. `cm fences file.md` prints each fence's results as JSON without changing the file.
+- A `.cm` file is freeform: bare calculation lines and `cm` fences calculate, and so does any prose line that parses (a line reading `3 hours`); set `calcmark: mode: embedded` in a prose-heavy `.cm` file to calculate only fences. A `.md` file is embedded: only closed ` ```cm ` or ` ```calcmark ` fences calculate and every other line is Markdown. `cm eval file.md` prints a `.md` file's results and `cm convert file.md --embedded` renders it; switch forms with `cm convert --raw`. `cm fences file.md` prints each fence's results as JSON without changing the file.
 - Dates need a month name or ISO form: `Jan 3 2027`, `Jan 3, 2027`, `Sun, Jan 3, 2027` and `2027-01-03` are the same date. `3 Jan 2027` and `01/03/2027` are not dates. A bare year (`2027`) is a number; use `CY2027` or `Jan 1 2027`.
 - `as napkin` and `~` both round to 2 significant figures, and later lines use the rounded value, but they round different things. `as napkin` at the end of a line rounds the result of the whole calculation. `~` rounds only the value it touches, before the calculation uses it. `$1234 * 128` is `$157,952.00`; `$1234 * 128 as napkin` is `~$160K`; `~($1234 * 128)` is `~$160K`; `~$1234 * 128` is `$153,600.00`; `$1234 * ~128` is `$160,420.00`. To round a final answer, use `as napkin`. On a single value they match: `~432000 MB` is `~430 GB`.
 - Every function, keyword, unit, date form and frontmatter key, each with an example and the result the engine gives, is in https://calcmark.org/llms-full.txt. Prefer a spelling listed there over guessing one.
@@ -28,7 +30,7 @@ Each page below is also available as Markdown source at https://raw.githubuserco
 
 ## Docs
 
-- [Agents](https://calcmark.org/docs/agent-integration/): CLI usage, JSON output, exit codes, and the rules that trip agents. Source: docs/agent-integration.md
+- [Agents](https://calcmark.org/docs/agent-integration/): CLI usage, the MCP server, JSON output, exit codes, and the rules that trip agents. Source: docs/agent-integration.md
 - [Getting started](https://calcmark.org/docs/getting-started/): first document. Source: docs/getting-started.md
 - [Language reference](https://calcmark.org/docs/language-reference/): grammar, types, operators, precedence, diagnostics. Source: docs/language-reference.md
 - [Functions and natural language syntax](https://calcmark.org/docs/user-guide/functions/): every function with its natural language form. Source: docs/user-guide/functions.md
@@ -38,7 +40,7 @@ Each page below is also available as Markdown source at https://raw.githubuserco
 - [Formatting and display](https://calcmark.org/docs/user-guide/formatting/): rates, napkin math, `as precise`, multiplier suffixes. Source: docs/user-guide/formatting.md
 - [Frontmatter directives](https://calcmark.org/docs/user-guide/frontmatter/): the `calcmark:` key, `mode`, `globals`, `exchange`, `scale`, `convert_to`, `measurement`, fiscal settings. Source: docs/user-guide/frontmatter.md
 - [Named tables and arrays](https://calcmark.org/docs/user-guide/tables/): Markdown tables as data. Source: docs/user-guide/tables.md
-- [CLI reference](https://calcmark.org/docs/cli-reference/): `cm eval`, `cm convert`, `cm open`, `cm help`. Source: docs/cli-reference.md
+- [CLI reference](https://calcmark.org/docs/cli-reference/): `cm eval`, `cm check`, `cm fmt`, `cm mcp`, `cm convert`, `cm open`, `cm help`. Source: docs/cli-reference.md
 - [Worked Examples & Tips](https://calcmark.org/docs/user-guide/examples/): worked scenarios, practical tips and fixes for common issues. Source: docs/user-guide/examples.md
 - [The CalcMark Editor](https://calcmark.org/docs/editor/): the `cm` terminal editor. Source: docs/editor.md
 - [Configuration](https://calcmark.org/docs/configuration/): locale, appearance and formatter defaults. Source: docs/configuration.md

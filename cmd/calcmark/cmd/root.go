@@ -47,7 +47,7 @@ GitHub Gist support requires the gh CLI: https://cli.github.com`,
 			evalFormat = rootFormat
 			evalVerbose = rootVerbose
 			evalStrict = rootStrict
-			return runEval(nil)
+			return runEval(cmd.Context(), nil)
 		}
 
 		// If a file argument is provided, open in editor mode

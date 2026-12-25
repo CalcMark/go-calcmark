@@ -67,7 +67,7 @@ func TestEvaluate_SetInsideAFenceLeavesProseAlone(t *testing.T) {
 		Text: "nights = 1 is prose\n\n```cm\nnights = 3\ntotal = nights * 2\n```\n",
 		Mode: document.ModeEmbedded,
 	}
-	run, err := Evaluate(src, []Assignment{{"nights", "10"}}, display.DefaultFormatter())
+	run, err := Evaluate(t.Context(), src, []Assignment{{"nights", "10"}}, display.DefaultFormatter())
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -4,6 +4,7 @@
 package docrun
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"maps"
@@ -68,8 +69,8 @@ func (e *ParseError) Error() string { return "parse error: " + e.Err.Error() }
 func (e *ParseError) Unwrap() error { return e.Err }
 
 // Evaluate runs s with each assignment replacing the document's own value.
-// A document whose lines partly failed is still returned, with Run.Err set.
-func Evaluate(s Source, set []Assignment, df display.Formatter) (*Run, error) {
+// It stops with an error when ctx ends. A document whose lines partly failed is still returned, with Run.Err set.
+func Evaluate(ctx context.Context, s Source, set []Assignment, df display.Formatter) (*Run, error) {
 	doc, err := s.parse()
 	if err != nil {
 		return nil, &ParseError{err}
@@ -81,7 +82,7 @@ func Evaluate(s Source, set []Assignment, df display.Formatter) (*Run, error) {
 	}
 	eval := implDoc.NewEvaluator()
 	eval.SetDisplayFormatter(df)
-	err = eval.Evaluate(doc)
+	err = eval.EvaluateContext(ctx, doc)
 	if err != nil && !errors.Is(err, implDoc.ErrPartialEvaluation) {
 		return nil, fmt.Errorf("evaluation error: %w", err)
 	}

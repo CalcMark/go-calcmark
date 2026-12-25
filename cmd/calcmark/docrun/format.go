@@ -1,6 +1,7 @@
 package docrun
 
 import (
+	"context"
 	"slices"
 	"strings"
 
@@ -55,7 +56,7 @@ func Format(s Source) (string, error) {
 
 // meaning lists what each calculated line of s defines and gives.
 func meaning(s Source) []string {
-	run, err := Evaluate(s, nil, display.DefaultFormatter())
+	run, err := Evaluate(context.Background(), s, nil, display.DefaultFormatter())
 	if err != nil {
 		return []string{err.Error()}
 	}
