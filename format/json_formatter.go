@@ -220,6 +220,18 @@ func periodKindName(k types.PeriodKind) string {
 	return "unknown"
 }
 
+// NewJSONResult decomposes one value the way Format does for a line's result.
+// Source, Error and Variable are the caller's to fill in.
+func NewJSONResult(value types.Type, df display.Formatter) JSONResult {
+	var jr JSONResult
+	populateResult(&jr, value)
+	jr.Value = df.Format(value)
+	if arr, ok := value.(*types.Array); ok {
+		jr.Elements = arrayElements(arr, df)
+	}
+	return jr
+}
+
 // arrayElements decomposes each array element like a scalar result.
 func arrayElements(arr *types.Array, df display.Formatter) []JSONResult {
 	out := make([]JSONResult, len(arr.Elements))
@@ -317,13 +329,9 @@ func (f *JSONFormatter) Format(w io.Writer, doc *document.Document, opts Options
 				if stmt.IsBlank || stmt.IsResultLine {
 					continue
 				}
-				jr := JSONResult{Source: stmt.Source}
+				var jr JSONResult
 				if stmt.Result != nil {
-					populateResult(&jr, stmt.Result)
-					jr.Value = df.Format(stmt.Result)
-					if arr, ok := stmt.Result.(*types.Array); ok {
-						jr.Elements = arrayElements(arr, df)
-					}
+					jr = NewJSONResult(stmt.Result, df)
 				} else if msg, ok := diagByLine[stmt.Line]; ok && msg != "" {
 					// Per-result error: the diagnostic reported against THIS
 					// line, never a neighbor's (go-calcmark#113).
@@ -331,6 +339,7 @@ func (f *JSONFormatter) Format(w io.Writer, doc *document.Document, opts Options
 				} else if fallbackErr != "" {
 					jr.Error = fallbackErr
 				}
+				jr.Source = stmt.Source
 				jr.Variable = stmt.Variable
 				jb.Results = append(jb.Results, jr)
 			}

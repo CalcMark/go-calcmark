@@ -1,10 +1,14 @@
 package cmd
 
 import (
+	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
+	"strings"
 
 	"github.com/CalcMark/go-calcmark/v2/cmd/calcmark/config"
+	"github.com/CalcMark/go-calcmark/v2/cmd/calcmark/docrun"
 	"github.com/CalcMark/go-calcmark/v2/format/display"
 	"github.com/spf13/cobra"
 )
@@ -24,6 +28,9 @@ Examples:
   echo "x = 42" | cm --format json  Evaluate piped input as JSON
   cm eval calc.cm                 Evaluate file and print result
   cm eval < input.cm              Evaluate from stdin
+  cm eval calc.cm --set rate=5 --get total  Try another value
+  cm check *.cm                   List the problems in documents
+  cm fmt -w calc.cm               Tidy the spacing of calculations
   cm convert doc.cm --to=html     Convert to HTML
   cm remote --gist abc123         Open a GitHub Gist
   cm remote --http https://...    Open a public URL
@@ -31,8 +38,7 @@ Examples:
 GitHub Gist support requires the gh CLI: https://cli.github.com`,
 	// Don't dump usage on every error — just show the error message.
 	SilenceUsage: true,
-	// Allow 0 or 1 file argument
-	Args: cobra.MaximumNArgs(1),
+	Args:         oneFileOrSuggestion,
 	// When called without subcommand, open editor — unless stdin is piped,
 	// in which case evaluate and print the result (issue #23).
 	RunE: func(cmd *cobra.Command, args []string) error {
@@ -41,7 +47,7 @@ GitHub Gist support requires the gh CLI: https://cli.github.com`,
 			evalFormat = rootFormat
 			evalVerbose = rootVerbose
 			evalStrict = rootStrict
-			return runEval(nil)
+			return runEval(cmd.Context(), nil)
 		}
 
 		// If a file argument is provided, open in editor mode
@@ -53,6 +59,35 @@ GitHub Gist support requires the gh CLI: https://cli.github.com`,
 		runEdit("")
 		return nil
 	},
+}
+
+// oneFileOrSuggestion accepts no argument or one document. Anything else is
+// most likely a misspelled command, which would otherwise be read as a file.
+func oneFileOrSuggestion(cmd *cobra.Command, args []string) error {
+	if len(args) == 0 {
+		return nil
+	}
+	looksLikeFile := filepath.Ext(args[0]) != "" || strings.ContainsRune(args[0], filepath.Separator)
+	if looksLikeFile {
+		if len(args) > 1 {
+			return errors.New("the editor opens one file at a time; to read several, use cm check or cm eval")
+		}
+		return nil
+	}
+	if _, err := os.Stat(args[0]); err == nil && len(args) == 1 {
+		return nil
+	}
+	var names []string
+	for _, c := range cmd.Commands() {
+		if c.IsAvailableCommand() {
+			names = append(names, c.Name())
+		}
+	}
+	msg := fmt.Sprintf("unknown command %q", args[0])
+	if near, ok := docrun.Closest(args[0], names); ok {
+		return fmt.Errorf("%s; did you mean %q?", msg, "cm "+strings.Join(append([]string{near}, args[1:]...), " "))
+	}
+	return fmt.Errorf("%s (run cm --help for the list)", msg)
 }
 
 // Execute runs the root command.

@@ -1,8 +1,7 @@
 package cmd
 
 import (
-	"encoding/json"
-	"errors"
+	"context"
 	"fmt"
 	"io"
 	"os"
@@ -10,10 +9,10 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/CalcMark/go-calcmark/v2/cmd/calcmark/docrun"
 	"github.com/CalcMark/go-calcmark/v2/format"
-	implDoc "github.com/CalcMark/go-calcmark/v2/impl/document"
-	"github.com/CalcMark/go-calcmark/v2/impl/embedded"
 	"github.com/CalcMark/go-calcmark/v2/spec/document"
+	"github.com/charmbracelet/x/ansi"
 	"github.com/spf13/cobra"
 )
 
@@ -21,118 +20,162 @@ var (
 	evalVerbose bool
 	evalFormat  string
 	evalStrict  bool
+	evalNames   bool
+	evalSet     []string
+	evalGet     []string
 )
 
 var evalCmd = &cobra.Command{
-	Use:   "eval [file.cm]",
+	Use:   "eval [file]",
 	Short: "Evaluate CalcMark and print the result",
-	Long: `Evaluate a CalcMark file or stdin and print the result.
+	Long: `Evaluate a CalcMark file (.cm), the cm fences of a Markdown file (.md), or
+stdin, and print the results.
+
+In a terminal each value has its name beside it. Piped output is the bare
+values, one per line; --names adds the names there too.
+
+--set tries another value without changing the file. It replaces a variable or
+a global, even one the document calculates. --get prints only the values you
+name. Repeat either one as often as you need.
 
 Examples:
   cm eval calc.cm                Evaluate file and print result
   cm eval -v calc.cm             Evaluate with verbose output (all values)
   cm eval --format json calc.cm  Evaluate and output as JSON
+  cm eval trip.cm --set nights=6 --get total   What if? Just the answer
+  cm eval notes.md               Evaluate the cm fences of a Markdown file
   echo "x = 10" | cm eval       Evaluate from stdin`,
 	Args: cobra.MaximumNArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
-		return runEval(args)
+		return runEval(cmd.Context(), args)
 	},
 }
 
 func init() {
 	evalCmd.Flags().BoolVarP(&evalVerbose, "verbose", "v", false, "Show all intermediate values")
 	evalCmd.Flags().StringVar(&evalFormat, "format", "text", "Output format: text, json, html, md, cm")
+	evalCmd.Flags().BoolVar(&evalNames, "names", false, "Print each value's name beside it (text format; the default in a terminal)")
+	evalCmd.Flags().StringArrayVar(&evalSet, "set", nil, "Use this value instead of the document's, as name=value (repeatable; the file doesn't change)")
+	evalCmd.Flags().StringArrayVar(&evalGet, "get", nil, "Print only this variable or global (repeatable)")
 	evalCmd.Flags().BoolVar(&evalStrict, "strict", false, "Exit non-zero when a line looks like a calculation but was treated as prose")
 	rootCmd.AddCommand(evalCmd)
 }
 
-// runEval handles the eval subcommand - evaluates and prints the result
-func runEval(args []string) error {
-	var input string
-	var hasFile bool
+// runEval evaluates a file or stdin and prints the results.
+func runEval(ctx context.Context, args []string) error {
+	set := make([]docrun.Assignment, 0, len(evalSet))
+	for _, text := range evalSet {
+		a, err := docrun.ParseAssignment(text)
+		if err != nil {
+			return returnError("--set: %w", err)
+		}
+		set = append(set, a)
+	}
 
+	name := stdinName
 	if len(args) > 0 {
-		filename := args[0]
-		hasFile = true
-
-		// Read from file
-		if err := validateReadFilePath(filename); err != nil {
-			return returnError("invalid file: %w", err)
-		}
-
-		bytes, err := os.ReadFile(filename)
-		if err != nil {
-			return returnError("read file: %w", err)
-		}
-		if err := validateFileContent(bytes); err != nil {
-			return returnError("invalid file: %w", err)
-		}
-		input = string(bytes)
+		name = args[0]
 	}
-
-	if !hasFile {
-		// Read from stdin with same 1MB size limit as file input.
-		// Without a limit, a piped input could exhaust memory.
-		const maxStdinSize = 1*1024*1024 + 1 // 1MB + 1 byte to detect overflow
-		bytes, err := io.ReadAll(io.LimitReader(os.Stdin, maxStdinSize))
-		if err != nil {
-			return returnError("read stdin: %w", err)
-		}
-		if len(bytes) >= maxStdinSize {
-			return returnErrorMsg("stdin input too large (max 1MB)")
-		}
-		if err := validateStdinContent(bytes); err != nil {
-			return returnError("invalid input: %w", err)
-		}
-		input = string(bytes)
-
-		if strings.TrimSpace(input) == "" {
-			return returnErrorMsg("no input — pipe a document or pass a filename (run 'cm eval --help' for details)")
-		}
-	}
-
-	// Parse and evaluate
-	if embedded.ModeOf(input) == document.ModeEmbedded {
-		warnIslandFences(os.Stderr, input)
-	}
-	doc, err := embedded.ParseDocument(input, -1)
+	src, err := readSource(name)
 	if err != nil {
-		return returnError("parse error: %w", err)
+		return returnError("%w", err)
+	}
+	if name == stdinName && strings.TrimSpace(src.Text) == "" {
+		return returnErrorMsg("no input — pipe a document or pass a filename (run 'cm eval --help' for details)")
+	}
+	if src.Embedded() {
+		warnIslandFences(os.Stderr, src.Text)
 	}
 
-	eval := implDoc.NewEvaluator()
-	eval.SetDisplayFormatter(localeFormatter())
-	evalErr := eval.Evaluate(doc)
-	if evalErr != nil && !errors.Is(evalErr, implDoc.ErrPartialEvaluation) {
-		// Fatal evaluation error (e.g., frontmatter failure) — no output
-		return returnError("evaluation error: %w", evalErr)
+	run, err := docrun.Evaluate(ctx, src, set, localeFormatter())
+	if err != nil {
+		return returnError("%w", err)
+	}
+	if len(evalGet) > 0 {
+		return printAnswers(run, evalGet)
 	}
 
-	// Use the selected formatter for eval output (defaults to "text")
-	formatter := format.GetFormatter(evalFormat, "")
-
-	opts := format.Options{
-		Verbose:          evalVerbose,
-		DisplayFormatter: eval.GetDisplayFormatter(),
-	}
-
-	if err := formatter.Format(os.Stdout, doc, opts); err != nil {
+	if err := printRun(run); err != nil {
 		return returnError("format error: %w", err)
 	}
 
 	// If partial evaluation, output was formatted with partial results + diagnostics.
 	// Return error for non-zero exit code, but don't write JSON error envelope
 	// (the formatted output already contains diagnostic information).
-	if errors.Is(evalErr, implDoc.ErrPartialEvaluation) {
-		return fmt.Errorf("evaluation error: %w", evalErr)
+	if run.Err != nil {
+		return fmt.Errorf("evaluation error: %w", run.Err)
 	}
 
 	if evalStrict {
-		if err := strictProseCheck(doc); err != nil {
+		if err := strictProseCheck(run.Doc); err != nil {
 			return err
 		}
 	}
 
+	return nil
+}
+
+// printRun writes the whole document in the format asked for.
+func printRun(run *docrun.Run) error {
+	if evalFormat == "text" && !evalVerbose {
+		results := run.Results()
+		if evalNames || isTerminal(os.Stdout) && len(results) > 1 {
+			printNamed(os.Stdout, results)
+			return nil
+		}
+	}
+	return format.GetFormatter(evalFormat, "").Format(os.Stdout, run.Doc, format.Options{
+		Verbose:          evalVerbose,
+		DisplayFormatter: run.DisplayFormatter(),
+	})
+}
+
+// maxNameWidth keeps one long expression from pushing every value to the right.
+const maxNameWidth = 40
+
+// printNamed writes each result beside its name, or beside the calculation
+// itself when it has no name.
+func printNamed(w io.Writer, results []format.JSONResult) {
+	names := make([]string, len(results))
+	width := 0
+	for i, r := range results {
+		if names[i] = r.Variable; names[i] == "" {
+			names[i] = r.Source
+		}
+		if n := ansi.StringWidth(names[i]); n <= maxNameWidth {
+			width = max(width, n)
+		}
+	}
+	for i, r := range results {
+		value := r.Value
+		if r.Error != "" {
+			value = r.Error
+		}
+		pad := strings.Repeat(" ", max(width-ansi.StringWidth(names[i]), 0))
+		fmt.Fprintf(w, "%s%s  %s\n", names[i], pad, value)
+	}
+}
+
+// printAnswers writes only the values asked for: one per line, or as one JSON
+// object keyed by name.
+func printAnswers(run *docrun.Run, names []string) error {
+	answers, err := run.Answers(names)
+	if err != nil {
+		return returnError("evaluation error: %w", err)
+	}
+	if run.Err != nil {
+		fmt.Fprintln(os.Stderr, "Other lines have errors; run cm check to list them.")
+	}
+	if evalFormat == "json" {
+		byName := make(map[string]format.JSONResult, len(answers))
+		for i, name := range names {
+			byName[name] = answers[i]
+		}
+		return printJSON(os.Stdout, byName)
+	}
+	for _, a := range answers {
+		fmt.Println(a.Value)
+	}
 	return nil
 }
 
@@ -231,7 +274,5 @@ func parseEvalError(err error) jsonError {
 // writeJSONError writes a JSON error envelope to w.
 func writeJSONError(w io.Writer, err error) {
 	envelope := jsonErrorEnvelope{Error: parseEvalError(err)}
-	enc := json.NewEncoder(w)
-	enc.SetIndent("", "  ")
-	_ = enc.Encode(envelope)
+	_ = printJSON(w, envelope)
 }

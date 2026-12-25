@@ -4,7 +4,7 @@ summary: "Use CalcMark as a calculation engine from scripts, AI agents, and pipe
 weight: 36
 ---
 
-CalcMark works as a command-line calculation engine. Pipe a document in, get structured JSON out. No server, no SDK: just stdin and stdout.
+CalcMark works as a command-line calculation engine. Pipe a document in, get structured JSON out: no SDK, just stdin and stdout. Agents that speak MCP can use [`cm mcp`](#mcp) instead.
 
 {{< repo-file path="site/content/docs/agent-integration.md" text="View source on GitHub" >}}
 
@@ -71,6 +71,51 @@ Or evaluate a file:
 ```bash
 cm eval budget.cm --format json --strict
 ```
+
+### Ask What If
+
+`--set` replaces a value without editing the document, and `--get` returns only the answers you need:
+
+```bash
+cm eval budget.cm --set rent=2000 --set 'savings_rate=10%' --get remaining --format json
+```
+
+The output is one object keyed by name, such as `{"remaining": {"value": "$1,640.00", "numeric_value": 1640, "unit": "USD", ...}}`. A misspelled name is an error that suggests the right one.
+
+### Check Before You Hand It Over
+
+```bash
+cm check --strict --format json budget.cm notes.md
+```
+
+`cm check` lists the same problems a person would see underlined in the editor, with `line`, `column`, `code` and often a `fix` to put there. It exits 1 on an error, and with `--strict` on a warning too. `cm fmt -w budget.cm` tidies the spacing of the calculations without touching prose or results.
+
+## MCP Server {#mcp}
+
+`cm mcp` is a [Model Context Protocol](https://modelcontextprotocol.io) server. Add it to an agent once and the agent can calculate with CalcMark in any conversation:
+
+```bash
+claude mcp add calcmark -- cm mcp      # Claude Code
+```
+
+Other agents take the same command in their settings file:
+
+```json
+{
+  "mcpServers": {
+    "calcmark": { "command": "cm", "args": ["mcp"] }
+  }
+}
+```
+
+| Tool | Takes | Returns |
+|------|-------|---------|
+| `calculate` | `document`, and optionally `set`, `get`, `markdown`, `locale` | `results` with `name`, `value`, `number` and `unit`, and any `problems` |
+| `check` | `document`, `markdown` | `ok` and `problems`, each with its line and, when known, the fix |
+| `format` | `document`, `markdown` | The tidied `document` and whether it `changed` |
+| `reference` | `topic` (`functions`, `units` or `frontmatter`) and `search` | Syntax, descriptions and examples |
+
+Every tool works on the text it is given. The server never opens a file or the network, and one call can take at most 10 seconds and 1 MB of text. Set `markdown` to true for a `.md` file, where only the `cm` fences calculate.
 
 ## Rules That Trip Agents
 
@@ -269,7 +314,7 @@ sum of $50, $75, $100
 square root of 144
 ```
 
-Run `cm help functions` for the complete list with signatures.
+Run `cm help functions` for the complete list with signatures, or add `--format json` to read it from a program.
 
 ### Smart Type Handling
 

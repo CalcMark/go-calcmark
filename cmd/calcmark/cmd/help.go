@@ -2,13 +2,15 @@ package cmd
 
 import (
 	"fmt"
+	"io"
 	"os"
 	"sort"
 	"strings"
 	"text/tabwriter"
 
+	"github.com/CalcMark/go-calcmark/v2/cmd/calcmark/reference"
 	"github.com/CalcMark/go-calcmark/v2/impl/interpreter"
-	"github.com/CalcMark/go-calcmark/v2/spec/features"
+	"github.com/CalcMark/go-calcmark/v2/spec/document"
 	"github.com/CalcMark/go-calcmark/v2/spec/units"
 	"github.com/spf13/cobra"
 )
@@ -18,6 +20,7 @@ var (
 	helpShowConstants   bool
 	helpShowFrontmatter bool
 	helpShowAll         bool
+	helpFormat          string
 )
 
 var helpCmd = &cobra.Command{
@@ -30,20 +33,20 @@ Topics:
   constants    All unit constants grouped by quantity type
   frontmatter  All frontmatter directives with valid options and examples
 
-Use a topic or flag to select what to show. Use --all to show everything.`,
+Use a topic or flag to select what to show. Use --all to show everything.
+Add --format json to read any of them from a script or an agent.`,
 	// Accept arbitrary args so Cobra doesn't error on unknown subcommand names.
 	// This lets `cm help eval` still work via Cobra's default help routing.
 	Args:               cobra.ArbitraryArgs,
 	DisableFlagParsing: false,
-	Run: func(cmd *cobra.Command, args []string) {
+	RunE: func(cmd *cobra.Command, args []string) error {
 		// If args provided but not a known topic, delegate to Cobra's
 		// default help behavior (show help for that subcommand).
 		if len(args) > 0 {
 			// Check if arg is a known root subcommand
 			sub, _, err := rootCmd.Find(args)
 			if err == nil && sub != rootCmd {
-				sub.Help()
-				return
+				return sub.Help()
 			}
 		}
 
@@ -53,34 +56,47 @@ Use a topic or flag to select what to show. Use --all to show everything.`,
 
 		// If no flags set, show usage
 		if !showFuncs && !showConsts && !showFM {
-			cmd.Help()
-			return
+			return cmd.Help()
 		}
-
-		if showFuncs {
-			printFunctions()
-		}
-		if showConsts {
-			if showFuncs {
-				fmt.Println()
-			}
-			printConstants()
-		}
-		if showFM {
-			if showFuncs || showConsts {
-				fmt.Println()
-			}
-			printFrontmatter()
-		}
+		return printReference(showFuncs, showConsts, showFM)
 	},
+}
+
+// printReference prints the chosen topics, as text or as one JSON object.
+func printReference(functions, constants, frontmatter bool) error {
+	asJSON, err := wantsJSON(helpFormat)
+	if err != nil {
+		return err
+	}
+	if asJSON {
+		return printJSON(os.Stdout, reference.Of(functions, constants, frontmatter))
+	}
+	var topics []func()
+	if functions {
+		topics = append(topics, printFunctions)
+	}
+	if constants {
+		topics = append(topics, printConstants)
+	}
+	if frontmatter {
+		topics = append(topics, printFrontmatter)
+	}
+	for i, show := range topics {
+		if i > 0 {
+			fmt.Println()
+		}
+		show()
+	}
+	return nil
 }
 
 var helpFunctionsCmd = &cobra.Command{
 	Use:   "functions",
 	Short: "List all CalcMark functions",
 	Long:  `List all CalcMark functions with descriptions, synonyms, and usage patterns.`,
-	Run: func(cmd *cobra.Command, args []string) {
-		printFunctions()
+	Args:  cobra.NoArgs,
+	RunE: func(cmd *cobra.Command, args []string) error {
+		return printReference(true, false, false)
 	},
 }
 
@@ -88,8 +104,9 @@ var helpConstantsCmd = &cobra.Command{
 	Use:   "constants",
 	Short: "List all built-in constants",
 	Long:  `List all built-in unit constants with descriptions and aliases.`,
-	Run: func(cmd *cobra.Command, args []string) {
-		printConstants()
+	Args:  cobra.NoArgs,
+	RunE: func(cmd *cobra.Command, args []string) error {
+		return printReference(false, true, false)
 	},
 }
 
@@ -97,8 +114,9 @@ var helpFrontmatterCmd = &cobra.Command{
 	Use:   "frontmatter",
 	Short: "List all frontmatter directives",
 	Long:  `List all frontmatter directives with valid options, sub-keys, defaults, and YAML examples.`,
-	Run: func(cmd *cobra.Command, args []string) {
-		printFrontmatter()
+	Args:  cobra.NoArgs,
+	RunE: func(cmd *cobra.Command, args []string) error {
+		return printReference(false, false, true)
 	},
 }
 
@@ -107,6 +125,8 @@ func init() {
 	helpCmd.Flags().BoolVar(&helpShowConstants, "constants", false, "Show constants only")
 	helpCmd.Flags().BoolVar(&helpShowFrontmatter, "frontmatter", false, "Show frontmatter directives only")
 	helpCmd.Flags().BoolVar(&helpShowAll, "all", false, "Show all sections")
+
+	helpCmd.PersistentFlags().StringVar(&helpFormat, "format", "text", "Output format: text, json")
 
 	helpCmd.AddCommand(helpFunctionsCmd)
 	helpCmd.AddCommand(helpConstantsCmd)
@@ -124,7 +144,7 @@ func printFunctions() {
 	fmt.Fprintln(w)
 
 	// Build NL alias lookup from the spec/features registry
-	nlAliases := buildNLAliasMap()
+	nlAliases := reference.NaturalForms()
 
 	// Get functions by category
 	byCategory := interpreter.GetFunctionsByCategory()
@@ -162,48 +182,6 @@ func printFunctions() {
 	}
 }
 
-// buildNLAliasMap returns NL usage examples for each function name.
-// Combines parseable aliases from the spec/features registry with
-// keyword-based alternatives (over, at...per, per).
-func buildNLAliasMap() map[string][]string {
-	registry := features.DefaultRegistry()
-	result := make(map[string][]string)
-
-	// NL examples for functions with parseable aliases in the registry
-	for _, f := range registry.ByCategory(features.CategoryFunction) {
-		for _, alias := range f.Aliases {
-			if alias.Parseable {
-				result[f.Name] = append(result[f.Name], nlExample(f.Name, alias.Name))
-			}
-		}
-	}
-
-	// Keyword-based NL forms not represented as aliases
-	result["accumulate"] = append(result["accumulate"], "100 MB/s over 1 day")
-	result["convert_rate"] = append(result["convert_rate"], "1000 req/s per minute")
-	result["capacity"] = append(result["capacity"], "10 TB at 2 TB per disk")
-
-	return result
-}
-
-// nlExample returns a concrete NL usage example for a function alias.
-func nlExample(funcName, alias string) string {
-	switch alias {
-	case "average of":
-		return "average of 10, 20, 30"
-	case "square root of":
-		return "square root of 16"
-	case "read...from":
-		return "read 100 MB from ssd"
-	case "compress...using":
-		return "compress 1 GB using gzip"
-	case "transfer...across":
-		return "transfer 1 GB across regional gigabit"
-	default:
-		return alias
-	}
-}
-
 // printConstants prints all unit constants grouped by quantity type.
 func printConstants() {
 	w := tabwriter.NewWriter(os.Stdout, 0, 2, 2, ' ', 0)
@@ -212,23 +190,7 @@ func printConstants() {
 	fmt.Fprintln(w, "CalcMark Unit Constants")
 	fmt.Fprintln(w)
 
-	// Collect unique units (dedupe by Canonical name)
-	seen := make(map[string]bool)
-	var unitList []units.UnitMapping
-	for _, u := range units.StandardUnits {
-		if !seen[u.Canonical] {
-			unitList = append(unitList, u)
-			seen[u.Canonical] = true
-		}
-	}
-
-	// Sort by Quantity then Canonical name
-	sort.Slice(unitList, func(i, j int) bool {
-		if unitList[i].Quantity != unitList[j].Quantity {
-			return unitList[i].Quantity < unitList[j].Quantity
-		}
-		return unitList[i].Canonical < unitList[j].Canonical
-	})
+	unitList := reference.Units()
 
 	// Group by Quantity
 	byQuantity := make(map[string][]units.UnitMapping)
@@ -256,7 +218,7 @@ func printConstants() {
 			fmt.Fprintf(w, "    %s\n", u.Description)
 
 			// Print aliases (excluding canonical and symbol which are already shown)
-			aliases := filterAliases(u.Aliases, u.Canonical, u.Symbol)
+			aliases := reference.OtherNames(u)
 			if len(aliases) > 0 {
 				fmt.Fprintf(w, "    Aliases: %s\n", strings.Join(aliases, ", "))
 			}
@@ -352,15 +314,30 @@ func printFrontmatter() {
 		fmt.Fprintf(w, "    - %s\n", cat)
 	}
 	fmt.Fprintln(w)
-}
 
-// filterAliases returns aliases excluding the canonical name and symbol.
-func filterAliases(aliases []string, canonical, symbol string) []string {
-	result := make([]string, 0, len(aliases))
-	for _, a := range aliases {
-		if a != canonical && a != symbol {
-			result = append(result, a)
+	for _, key := range document.Registry {
+		if !describedAbove[key.Name] {
+			printFrontmatterKey(w, key)
 		}
 	}
-	return result
+}
+
+// describedAbove lists the keys printFrontmatter writes out by hand, with
+// examples. Every other key is described from the registry.
+var describedAbove = map[string]bool{"exchange": true, "globals": true, "scale": true, "convert_to": true}
+
+func printFrontmatterKey(w io.Writer, key document.RegisteredKey) {
+	fmt.Fprintln(w, key.Name)
+	fmt.Fprintln(w, strings.Repeat("-", len(key.Name)))
+	fmt.Fprintf(w, "  %s\n", key.Doc)
+	if len(key.EnumValues) > 0 {
+		fmt.Fprintf(w, "  Values: %s\n", strings.Join(key.EnumValues, ", "))
+	}
+	for _, field := range key.Fields {
+		fmt.Fprintf(w, "\n  %s: %s\n", field.Name, field.Doc)
+		for _, o := range field.Options {
+			fmt.Fprintf(w, "    - %s: %s\n", o.Value, o.Doc)
+		}
+	}
+	fmt.Fprintln(w)
 }

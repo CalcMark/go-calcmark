@@ -80,6 +80,9 @@ func runRemote() error {
 	if parseErr != nil {
 		return fmt.Errorf("parse error: %w", parseErr)
 	}
+	if err := needTerminal(""); err != nil {
+		return err
+	}
 	app := tui.NewEditorApp(doc, "", "")
 	configureApp(app)
 	runTUIApp(app)

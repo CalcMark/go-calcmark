@@ -15,7 +15,7 @@ import (
 // TestHelpFunctionsOutput verifies that help functions shows all function names.
 func TestHelpFunctionsOutput(t *testing.T) {
 	output := captureStdout(t, func() {
-		helpFunctionsCmd.Run(helpFunctionsCmd, []string{})
+		_ = helpFunctionsCmd.RunE(helpFunctionsCmd, []string{})
 	})
 
 	// Verify header is present
@@ -46,7 +46,7 @@ func TestHelpFunctionsOutput(t *testing.T) {
 // TestHelpConstantsOutput verifies that help constants shows unit information.
 func TestHelpConstantsOutput(t *testing.T) {
 	output := captureStdout(t, func() {
-		helpConstantsCmd.Run(helpConstantsCmd, []string{})
+		_ = helpConstantsCmd.RunE(helpConstantsCmd, []string{})
 	})
 
 	// Verify header is present
@@ -77,7 +77,7 @@ func TestHelpConstantsOutput(t *testing.T) {
 // TestHelpFrontmatterOutput verifies that help frontmatter shows all directives.
 func TestHelpFrontmatterOutput(t *testing.T) {
 	output := captureStdout(t, func() {
-		helpFrontmatterCmd.Run(helpFrontmatterCmd, []string{})
+		_ = helpFrontmatterCmd.RunE(helpFrontmatterCmd, []string{})
 	})
 
 	// Verify header
@@ -122,7 +122,7 @@ func TestHelpNoFlags(t *testing.T) {
 		helpShowConstants = false
 		helpShowFrontmatter = false
 		helpShowAll = false
-		helpCmd.Run(helpCmd, []string{})
+		_ = helpCmd.RunE(helpCmd, []string{})
 	})
 
 	if strings.Contains(output, "CalcMark Functions") {
@@ -140,7 +140,7 @@ func TestHelpAllFlag(t *testing.T) {
 		helpShowConstants = false
 		helpShowFrontmatter = false
 		helpShowAll = true
-		helpCmd.Run(helpCmd, []string{})
+		_ = helpCmd.RunE(helpCmd, []string{})
 	})
 	helpShowAll = false
 
@@ -162,7 +162,7 @@ func TestHelpOutputPipeable(t *testing.T) {
 
 	t.Run("functions", func(t *testing.T) {
 		output := captureStdout(t, func() {
-			helpFunctionsCmd.Run(helpFunctionsCmd, []string{})
+			_ = helpFunctionsCmd.RunE(helpFunctionsCmd, []string{})
 		})
 
 		if ansiPattern.MatchString(output) {
@@ -172,7 +172,7 @@ func TestHelpOutputPipeable(t *testing.T) {
 
 	t.Run("constants", func(t *testing.T) {
 		output := captureStdout(t, func() {
-			helpConstantsCmd.Run(helpConstantsCmd, []string{})
+			_ = helpConstantsCmd.RunE(helpConstantsCmd, []string{})
 		})
 
 		if ansiPattern.MatchString(output) {
@@ -182,7 +182,7 @@ func TestHelpOutputPipeable(t *testing.T) {
 
 	t.Run("frontmatter", func(t *testing.T) {
 		output := captureStdout(t, func() {
-			helpFrontmatterCmd.Run(helpFrontmatterCmd, []string{})
+			_ = helpFrontmatterCmd.RunE(helpFrontmatterCmd, []string{})
 		})
 
 		if ansiPattern.MatchString(output) {
