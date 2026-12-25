@@ -35,6 +35,11 @@ key down
 key down
 key down
 key down
+key down
+key down
+key down
+key down
+key down
 key enter
 ----
 -- debug:
@@ -50,6 +55,11 @@ mode=StateDefault cursorLine=0 cursorCol=11 cursorVisual=0 cursorHighlight=0 scr
 # Try Open From Gist again, this time press 'n' to discard and proceed
 run observe=debug
 key ctrl+h
+key down
+key down
+key down
+key down
+key down
 key down
 key down
 key down

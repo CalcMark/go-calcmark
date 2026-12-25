@@ -109,7 +109,7 @@ func TestSelectionOnAWrappedLineCoversTheSelectedText(t *testing.T) {
 	s := openTerminal(t, long+"\nnext line\n", 80, 24)
 	s.at(0, 60)
 	s.send(tea.KeyPressMsg{Code: tea.KeyDown, Mod: tea.ModShift})
-	if got, want := s.selected(), "chosen tail\nnext lin"; got != want {
+	if got, want := s.selected(), "chosen tail\nnext line"; got != want {
 		t.Errorf("highlighted %q, want %q", got, want)
 	}
 }

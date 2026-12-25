@@ -21,13 +21,13 @@ func TestFindGoesToMatchesAsYouType(t *testing.T) {
 	}
 
 	s.key(tea.KeyEnter)
-	s.isAt("Enter goes to the next one", 2, 17)
+	s.isAt("Enter goes to the next one", 2, 18)
 	s.key(tea.KeyDown)
-	s.isAt("so does ↓", 5, 21)
+	s.isAt("so does ↓", 5, 20)
 	s.key(tea.KeyEnter)
 	s.isAt("round to the first", 1, 5)
 	s.key(tea.KeyUp)
-	s.isAt("↑ goes back", 5, 21)
+	s.isAt("↑ goes back", 5, 20)
 	s.wants("the count", "3 of 3")
 	if got := s.source(); got != tripBudget {
 		t.Errorf("finding changed the document:\n%s", got)
