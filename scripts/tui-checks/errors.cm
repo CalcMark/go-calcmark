@@ -1,0 +1,10 @@
+# Trip budget
+
+flights = $640
+nights = 4
+hotel = $135 * nights
+food = $60 * night
+total = flights + hotel + food
+per_person = total / 2
+ratio = flights / 0
+rate = 3 days * $20/hour
