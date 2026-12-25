@@ -237,7 +237,7 @@ test('Settings changes a color, turns one off, keeps both, and resets', async ()
 	await row('Functions').locator('.checkbox-container').click();
 	const seen = await eventually(async () => {
 		const p = await parts(page, '.markdown-reading-view');
-		return p.variable.color === 'rgb(204, 51, 0)' && p.function.color === p.function.around && p;
+		return p.variable?.color === 'rgb(204, 51, 0)' && p.function && p.function.color === p.function.around && p.keyword && p;
 	}, 'the note to follow the settings');
 	assert.notEqual(seen.keyword.color, seen.keyword.around);
 	// The sample in the Settings window follows too.
@@ -254,7 +254,10 @@ test('Settings changes a color, turns one off, keeps both, and resets', async ()
 		}
 		return null;
 	}, 'the note in its own window');
-	assert.equal((await parts(popout, '.markdown-reading-view')).variable.color, 'rgb(204, 51, 0)');
+	// Obsidian may draw the note again while the window opens, so the parts can
+	// be gone for a moment after they were first there.
+	const color = async (page) => (await parts(page, '.markdown-reading-view')).variable?.color;
+	await eventually(async () => (await color(popout)) === 'rgb(204, 51, 0)', 'the color in the new window');
 	const saved = JSON.parse(readFileSync(`${vault}/.obsidian/plugins/calcmark/data.json`, 'utf8'));
 	assert.deepEqual(saved.colors.variable, { on: true, color: '#cc3300' });
 	assert.equal(saved.colors.function.on, false);
@@ -263,9 +266,9 @@ test('Settings changes a color, turns one off, keeps both, and resets', async ()
 	await row('Functions').locator('.checkbox-container').click();
 	await eventually(async () => {
 		const p = await parts(page, '.markdown-reading-view');
-		return p.variable.color !== 'rgb(204, 51, 0)' && p.function.color !== p.function.around;
+		return p.variable && p.function && p.variable.color !== 'rgb(204, 51, 0)' && p.function.color !== p.function.around;
 	}, 'the default colors again');
-	await eventually(async () => (await parts(popout, '.markdown-reading-view')).variable.color !== 'rgb(204, 51, 0)', 'the other window to follow');
+	await eventually(async () => ![undefined, 'rgb(204, 51, 0)'].includes(await color(popout)), 'the other window to follow');
 	await popout.close();
 	await settings.close();
 });
