@@ -861,6 +861,8 @@ still_fine = fine + 1
 
 A few functions estimate with ordinary floating-point numbers, which end at about 1.8e308: `capacity`, `read` and `transfer_time` answer larger ones with `the number is too large for this calculation`.
 
+A document can have any number of calculations in a row. One line can hold up to 10,000 names, numbers and signs; a longer one isn't calculated, and the lines around it are.
+
 ### Comparison
 
 | Operator | Name | Example | Result |

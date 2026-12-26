@@ -2,6 +2,7 @@ package parser
 
 import (
 	"fmt"
+	"maps"
 	"slices"
 
 	"github.com/CalcMark/go-calcmark/v2/spec/ast"
@@ -43,16 +44,38 @@ func NewRecursiveDescentParser(source string) *RecursiveDescentParser {
 	}
 }
 
-// checkTokenLimit validates that token count doesn't exceed security limit
-func (p *RecursiveDescentParser) checkTokenLimit() error {
-	if len(p.tokens) > MaxTokenCount {
-		return &SecurityError{
-			Message: fmt.Sprintf("token count exceeds security limit: %d tokens (max %d)", len(p.tokens), MaxTokenCount),
-			Limit:   "MaxTokenCount",
-			Actual:  len(p.tokens),
+// linesOverTokenLimit returns, for each line with more than MaxTokenCount
+// tokens, how many it has. O(tokens).
+func (p *RecursiveDescentParser) linesOverTokenLimit() map[int]int {
+	over := map[int]int{}
+	line, count := 0, 0
+	for _, t := range p.tokens {
+		if t.Type == lexer.NEWLINE || t.Type == lexer.EOF {
+			continue
+		}
+		if t.Line != line {
+			line, count = t.Line, 0
+		}
+		if count++; count > MaxTokenCount {
+			over[line] = count
 		}
 	}
-	return nil
+	return over
+}
+
+func tokenLimitMessage(count int) string {
+	return fmt.Sprintf("token count exceeds security limit: %d tokens (max %d)", count, MaxTokenCount)
+}
+
+// checkTokenLimit rejects source with a line past the token limit, naming the
+// first one.
+func (p *RecursiveDescentParser) checkTokenLimit() error {
+	over := p.linesOverTokenLimit()
+	if len(over) == 0 {
+		return nil
+	}
+	count := over[slices.Min(slices.Collect(maps.Keys(over)))]
+	return &SecurityError{Message: tokenLimitMessage(count), Limit: "MaxTokenCount", Actual: count}
 }
 
 // Parse parses the source and returns an AST.

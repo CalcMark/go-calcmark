@@ -6,7 +6,7 @@ const (
 	// Example: (((((...))))) with 100+ levels
 	MaxNestingDepth = 100
 
-	// MaxTokenCount limits total tokens to prevent "token bomb" attacks
+	// MaxTokenCount limits the tokens on one line to prevent "token bomb" attacks
 	// Example: x1+x2+x3+...+x10000
 	MaxTokenCount = 10000
 

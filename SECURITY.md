@@ -22,8 +22,8 @@ CalcMark is designed to be safe for evaluating user-provided calculation code. T
 - Maximum expression depth: **100 levels**
 - Example: `(((((...))))` with 100 nested parentheses
 
-**Token Count** (planned):
-- Maximum tokens per document: **10,000 tokens**
+**Token Count**:
+- Maximum tokens on one line: **10,000 tokens**; the lines around it still calculate
 - Prevents "token bomb" attacks
 
 **Exponents**:
