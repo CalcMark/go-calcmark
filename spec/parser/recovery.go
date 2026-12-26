@@ -24,9 +24,6 @@ type Statement struct {
 // error.
 func ParseStatements(source string) ([]Statement, error) {
 	p := NewRecursiveDescentParser(source)
-	if err := p.checkTokenLimit(); err != nil {
-		return nil, err
-	}
 	return p.parseStatementsRecovering()
 }
 
@@ -69,14 +66,17 @@ func (p *RecursiveDescentParser) parseStatementsRecovering() ([]Statement, error
 	return out, nil
 }
 
-// limitsByLine maps each line holding a number or name that is too long to
-// the error for the first one on it.
+// limitsByLine maps each line that is over a limit to its error: too many
+// tokens, or the first number or name on it that is too long.
 func (p *RecursiveDescentParser) limitsByLine() map[int]*ParseError {
 	byLine := make(map[int]*ParseError, len(p.limits))
 	for _, limit := range p.limits {
 		if _, seen := byLine[limit.Line]; !seen {
 			byLine[limit.Line] = &ParseError{Message: limit.Message, Line: limit.Line, Column: limit.Column}
 		}
+	}
+	for line, count := range p.linesOverTokenLimit() {
+		byLine[line] = &ParseError{Message: tokenLimitMessage(count), Line: line, Column: 1}
 	}
 	return byLine
 }

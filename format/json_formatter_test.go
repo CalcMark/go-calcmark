@@ -852,3 +852,22 @@ func TestJSONFormatterPlainProseHasNoDiagnostics(t *testing.T) {
 		}
 	}
 }
+
+// A value past the range of a JSON number leaves the number out. It used to
+// fail the whole output.
+func TestJSONLeavesOutNumbersItCannotHold(t *testing.T) {
+	for _, expr := range []string{"1e400", "-1e400", "1e400 kg", "$1e400", "1e400 MB/s"} {
+		t.Run(expr, func(t *testing.T) {
+			block := findCalcBlock(formatJSON(t, "x = "+expr+"\ny = 2\n", Options{}))
+			if block == nil || len(block.Results) != 2 {
+				t.Fatalf("got %+v, want 2 results", block)
+			}
+			if x := block.Results[0]; x.Value == "" || x.NumericValue != nil {
+				t.Errorf("value %q with numeric_value %v, want only the text", x.Value, x.NumericValue)
+			}
+			if y := block.Results[1]; y.NumericValue == nil || *y.NumericValue != 2 {
+				t.Errorf("y = %+v, want numeric_value 2", y)
+			}
+		})
+	}
+}

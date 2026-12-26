@@ -4,10 +4,12 @@ import (
 	"encoding/json"
 	"io"
 	"maps"
+	"math"
 
 	"github.com/CalcMark/go-calcmark/v2/format/display"
 	"github.com/CalcMark/go-calcmark/v2/spec/document"
 	"github.com/CalcMark/go-calcmark/v2/spec/types"
+	"github.com/shopspring/decimal"
 )
 
 // JSONFormatter formats CalcMark documents as JSON.
@@ -60,6 +62,7 @@ type JSONBlock struct {
 // Value is the locale-formatted display string.
 // Type is the CalcMark type name (e.g., "number", "currency", "fraction").
 // NumericValue, Unit, DateValue decompose the value for programmatic consumption.
+// NumericValue is left out for a value past the range of a JSON number.
 type JSONResult struct {
 	Source        string   `json:"source"`
 	Value         string   `json:"value,omitempty"`
@@ -97,6 +100,16 @@ type JSONDiagnostic struct {
 	Column   int    `json:"column,omitempty"`
 }
 
+// jsonNumber returns d as a JSON number, or nil when it is past the range of
+// one, about 1.8e308. The result's Value still has it as text.
+func jsonNumber(d decimal.Decimal) *float64 {
+	f := d.InexactFloat64()
+	if math.IsInf(f, 0) {
+		return nil
+	}
+	return &f
+}
+
 // populateResult fills type-specific decomposition fields on a JSONResult.
 func populateResult(jr *JSONResult, result types.Type) {
 	switch v := result.(type) {
@@ -106,23 +119,20 @@ func populateResult(jr *JSONResult, result types.Type) {
 		jr.Type = "text"
 	case *types.Number:
 		jr.Type = "number"
-		f := v.Value.InexactFloat64()
-		jr.NumericValue = &f
+		jr.NumericValue = jsonNumber(v.Value)
 		if v.IsNapkin {
 			jr.IsApproximate = true
 		}
 	case *types.Currency:
 		jr.Type = "currency"
-		f := v.Value.InexactFloat64()
-		jr.NumericValue = &f
+		jr.NumericValue = jsonNumber(v.Value)
 		jr.Unit = v.Code
 		if v.IsNapkin {
 			jr.IsApproximate = true
 		}
 	case *types.Quantity:
 		jr.Type = "quantity"
-		f := v.Value.InexactFloat64()
-		jr.NumericValue = &f
+		jr.NumericValue = jsonNumber(v.Value)
 		jr.Unit = v.Unit
 		if v.IsNapkin {
 			jr.IsApproximate = true
@@ -132,13 +142,11 @@ func populateResult(jr *JSONResult, result types.Type) {
 		}
 	case *types.Rate:
 		jr.Type = "rate"
-		f := v.Amount.Value.InexactFloat64()
-		jr.NumericValue = &f
+		jr.NumericValue = jsonNumber(v.Amount.Value)
 		jr.Unit = v.CompoundUnit()
 	case *types.Duration:
 		jr.Type = "duration"
-		f := v.Value.InexactFloat64()
-		jr.NumericValue = &f
+		jr.NumericValue = jsonNumber(v.Value)
 		jr.Unit = v.Unit
 	case *types.Date:
 		jr.Type = "date"
@@ -147,12 +155,10 @@ func populateResult(jr *JSONResult, result types.Type) {
 		jr.Type = "time"
 	case *types.Percentage:
 		jr.Type = "percentage"
-		f := v.Value.InexactFloat64()
-		jr.NumericValue = &f
+		jr.NumericValue = jsonNumber(v.Value)
 	case *types.Fraction:
 		jr.Type = "fraction"
-		f := v.ToDecimal().InexactFloat64()
-		jr.NumericValue = &f
+		jr.NumericValue = jsonNumber(v.ToDecimal())
 		if v.Num().IsInt64() {
 			n := v.Num().Int64()
 			jr.Numerator = &n

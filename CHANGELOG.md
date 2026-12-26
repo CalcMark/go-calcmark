@@ -142,6 +142,14 @@ track every release going forward.
 - `cm fmt`, and the `check` and `format` tools of `cm mcp`, stop at a time
   limit.
 
+- **Long runs of calculations have results.** The limit of 10,000 tokens now
+  counts for each line. It counted for every line up to the next blank one, so
+  about 1,650 simple lines in a row got no results (#285).
+
+- JSON output leaves out `numeric_value` for a value past about 1.8e308, and
+  keeps the text. Such a value made the whole output fail, in `cm mcp` too
+  (#285).
+
 - In the editor, selecting part of a line that wraps highlights the text that
   is selected, and typing after Shift+arrow there and back no longer replaces
   the characters just typed.

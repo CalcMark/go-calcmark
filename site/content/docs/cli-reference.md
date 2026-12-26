@@ -334,7 +334,7 @@ The template receives a root object with two fields:
 | `.Result` | string | Locale-formatted evaluation result (empty if line has no result) |
 | `.RawResult` | string | Machine-readable ASCII result, always en-US format (HTML templates only) |
 
-> **JSON output:** In JSON format, each result includes `value` (locale-formatted for display), `type` (CalcMark type name), `numeric_value` (machine-readable number), and `unit` (unit identifier). Use `type` for dispatch, `numeric_value` + `unit` for computation. See [Configuration: JSON Output and Locale](/docs/configuration/#json-raw-value).
+> **JSON output:** In JSON format, each result includes `value` (locale-formatted for display), `type` (CalcMark type name), `numeric_value` (machine-readable number), and `unit` (unit identifier). Use `type` for dispatch, `numeric_value` + `unit` for computation. A value past the range of a JSON number, about 1.8e308, has no `numeric_value`; `value` still holds it as text. See [Configuration: JSON Output and Locale](/docs/configuration/#json-raw-value).
 
 **Frontmatter fields** (when `.Frontmatter` is non-nil):
 
