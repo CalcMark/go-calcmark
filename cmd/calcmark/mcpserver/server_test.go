@@ -167,3 +167,18 @@ func TestEveryToolThatCalculatesStopsWithTheCall(t *testing.T) {
 		t.Errorf("format: %v, want context.Canceled", err)
 	}
 }
+
+// A value too large for a JSON number keeps its text, and the other results
+// come back too.
+func TestCalculate_ValueTooLargeForAJSONNumber(t *testing.T) {
+	out, msg := call[CalculateOutput](t, connect(t), "calculate", map[string]any{"document": "x = 1e400\ny = 2\n"})
+	if msg != "" || len(out.Results) != 2 {
+		t.Fatalf("%d results, error %q, want 2 results", len(out.Results), msg)
+	}
+	if x := out.Results[0]; x.Value != "1e400" || x.Number != nil {
+		t.Errorf("x = %q with number %v, want the text 1e400 alone", x.Value, x.Number)
+	}
+	if y := out.Results[1]; y.Number == nil || *y.Number != 2 {
+		t.Errorf("y = %+v, want the number 2", y)
+	}
+}
