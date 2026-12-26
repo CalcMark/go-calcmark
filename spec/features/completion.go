@@ -1,8 +1,10 @@
 package features
 
 import (
+	"cmp"
 	"fmt"
 	"maps"
+	"math"
 	"slices"
 	"strings"
 	"unicode"
@@ -192,6 +194,9 @@ func UnitSuggestions(prefix string) []Suggestion {
 // VariableSuggestions returns variable suggestions matching prefix.
 // Filters out variables defined at or after cursorLine when definedLines is provided.
 // vars maps variable names to their formatted display values.
+// Names come in the order the document defines them, then names with no
+// line (constants, frontmatter globals) by name, so asking twice gives the
+// same list. O(n log n) in the number of variables.
 func VariableSuggestions(vars map[string]string, prefix string, cursorLine int, definedLines map[string]int) []Suggestion {
 	if vars == nil {
 		return nil
@@ -200,7 +205,7 @@ func VariableSuggestions(vars map[string]string, prefix string, cursorLine int, 
 	prefix = strings.ToLower(prefix)
 	var suggestions []Suggestion
 
-	for varName, value := range vars {
+	for _, varName := range slices.SortedFunc(maps.Keys(vars), byDefinition(definedLines)) {
 		if !MatchesPrefix(varName, prefix) {
 			continue
 		}
@@ -213,12 +218,26 @@ func VariableSuggestions(vars map[string]string, prefix string, cursorLine int, 
 		suggestions = append(suggestions, Suggestion{
 			Name:        varName,
 			Category:    "variable",
-			Description: value,
+			Description: vars[varName],
 			InsertText:  varName,
 		})
 	}
 
 	return suggestions
+}
+
+// byDefinition orders names by the line that defines them, then names with
+// no line, ties by name.
+func byDefinition(definedLines map[string]int) func(a, b string) int {
+	line := func(name string) int {
+		if n, ok := definedLines[name]; ok {
+			return n
+		}
+		return math.MaxInt
+	}
+	return func(a, b string) int {
+		return cmp.Or(cmp.Compare(line(a), line(b)), cmp.Compare(a, b))
+	}
 }
 
 // DirectiveSuggestions returns @scale and the frontmatter globals. Each
