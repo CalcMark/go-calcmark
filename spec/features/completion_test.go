@@ -1,6 +1,7 @@
 package features
 
 import (
+	"slices"
 	"strings"
 	"testing"
 )
@@ -352,6 +353,23 @@ func TestVariableSuggestions(t *testing.T) {
 		}
 		if !found {
 			t.Error("should suggest 'price' defined before cursor line 1")
+		}
+	})
+
+	// A list that shuffles each time it is asked for puts another name under
+	// the person's Enter.
+	t.Run("lists names as the document defines them, then the rest by name", func(t *testing.T) {
+		vars := map[string]string{"years": "10", "PI": "3.14", "principal": "$1000", "E": "2.72", "rate": "5%"}
+		definedLines := map[string]int{"principal": 0, "rate": 1, "years": 2}
+		want := []string{"principal", "rate", "years", "E", "PI"}
+		for range 50 {
+			var got []string
+			for _, s := range VariableSuggestions(vars, "", 10, definedLines) {
+				got = append(got, s.Name)
+			}
+			if !slices.Equal(got, want) {
+				t.Fatalf("got %v, want %v", got, want)
+			}
 		}
 	})
 
