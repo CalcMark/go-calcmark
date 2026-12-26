@@ -123,10 +123,11 @@ func calculateTransferTime(size *types.Quantity, scope string, networkType strin
 	totalSeconds := rttSeconds + transmissionSeconds
 
 	// Create duration
-	duration, err := types.NewDuration(
-		decimal.NewFromFloat(totalSeconds),
-		"second",
-	)
+	seconds, err := fromFloat(totalSeconds)
+	if err != nil {
+		return nil, err
+	}
+	duration, err := types.NewDuration(seconds, "second")
 	if err != nil {
 		return nil, err
 	}

@@ -1,6 +1,7 @@
 package lsp
 
 import (
+	"context"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -56,7 +57,7 @@ func (s *Server) textDocumentDidOpen(ctx *glsp.Context, params *protocol.DidOpen
 		return nil
 	}
 
-	snap := s.evaluateAs(source, -1, modeForURI(uri))
+	snap := s.evaluateAs(context.Background(), source, -1, modeForURI(uri))
 	snap.Version = params.TextDocument.Version
 	snap.HTML = s.renderHTML(snap)
 	debugLog("didOpen: evaluated, diagnostics=%d", len(snap.Diagnostics))
@@ -214,7 +215,7 @@ func (s *Server) scheduleEvaluation(ctx *glsp.Context, uri string, ds *documentS
 		}
 		ds.mu.RUnlock()
 
-		snap := s.evaluateAs(source, editLine, modeForURI(uri))
+		snap := s.evaluateAs(context.Background(), source, editLine, modeForURI(uri))
 		snap.Version = version
 		snap.HTML = s.renderHTML(snap)
 

@@ -849,6 +849,18 @@ two_years_daily = (1 + 5% / 365) ^ 730
 
 Past that, the line is an error instead of a number too big to use: `2 ^ 1001` gives `exponent 1001 exceeds maximum allowed magnitude (1000)`. A power whose answer has more than 10,000 digits before the decimal point is an error too, and digits after the point are rounded at the 10,000th. For growth over more periods, [`compound`](#growth) takes up to 10,000.
 
+### Size of a result
+
+Every result follows the same size limit as a power. A value with more than 10,000 digits before the decimal point is an error on its own line, `the result has more than 10000 digits`, and digits after the point are rounded at the 10,000th. Lines that don't use the value keep their results:
+
+```calcmark {expect="error"}
+fine = 1e6000 / 1e5998
+too_big = 1e6000 * 1e6000
+still_fine = fine + 1
+```
+
+A few functions estimate with ordinary floating-point numbers, which end at about 1.8e308: `capacity`, `read` and `transfer_time` answer larger ones with `the number is too large for this calculation`.
+
 ### Comparison
 
 | Operator | Name | Example | Result |

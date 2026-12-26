@@ -164,6 +164,20 @@ func (interp *Interpreter) evalNode(node ast.Node) (types.Type, error) {
 		return nil, nil
 	}
 	result, err := interp.evalNodeUnpositioned(node)
+	if err == nil && result != nil {
+		result, err = LimitDigits(result)
+	}
+	if err != nil {
+		return nil, withPosition(node, err)
+	}
+	return result, nil
+}
+
+// evalUnlimited is evalNode for the operands of a power and compound's period
+// count, whose own checks take a number of any size and name the limit it
+// breaks. Whatever node is made of is still limited.
+func (interp *Interpreter) evalUnlimited(node ast.Node) (types.Type, error) {
+	result, err := interp.evalNodeUnpositioned(node)
 	return result, withPosition(node, err)
 }
 

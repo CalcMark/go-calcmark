@@ -1,6 +1,7 @@
 package interpreter
 
 import (
+	"errors"
 	"fmt"
 
 	"github.com/CalcMark/go-calcmark/v2/spec/ast"
@@ -23,6 +24,9 @@ func (interp *Interpreter) evalRateLiteral(node *ast.RateLiteral) (types.Type, e
 
 	// Evaluate the amount (numerator)
 	amountVal, err := interp.evalNode(node.Amount)
+	if errors.Is(err, ErrTooManyDigits) {
+		return nil, err
+	}
 	if err != nil {
 		return nil, fmt.Errorf("rate amount evaluation failed: %w", err)
 	}

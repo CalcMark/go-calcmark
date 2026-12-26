@@ -1,6 +1,7 @@
 package lsp
 
 import (
+	"context"
 	"encoding/json"
 
 	implDoc "github.com/CalcMark/go-calcmark/v2/impl/document"
@@ -11,7 +12,13 @@ import (
 // publish for it. mode is ModeEmbedded for a markdown file; "" reads
 // calcmark.mode from the source.
 func Diagnose(source string, mode specDoc.Mode) []specDoc.Diagnostic {
-	return NewServer().evaluateAs(source, -1, mode).Diagnostics
+	return DiagnoseContext(context.Background(), source, mode)
+}
+
+// DiagnoseContext is Diagnose that also stops, with a timeout diagnostic, when
+// ctx ends.
+func DiagnoseContext(ctx context.Context, source string, mode specDoc.Mode) []specDoc.Diagnostic {
+	return NewServer().evaluateAs(ctx, source, -1, mode).Diagnostics
 }
 
 // SuggestedFix returns the text that replaces d's range to fix it, when the

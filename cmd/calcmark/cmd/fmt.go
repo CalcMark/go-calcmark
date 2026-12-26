@@ -1,8 +1,10 @@
 package cmd
 
 import (
+	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/CalcMark/go-calcmark/v2/cmd/calcmark/docfile"
 	"github.com/CalcMark/go-calcmark/v2/cmd/calcmark/docrun"
@@ -41,6 +43,15 @@ func init() {
 	rootCmd.AddCommand(fmtCmd)
 }
 
+// fmtTimeout bounds the calculations that show a document still means the same.
+const fmtTimeout = 30 * time.Second
+
+func formatInTime(src docrun.Source) (string, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), fmtTimeout)
+	defer cancel()
+	return docrun.Format(ctx, src)
+}
+
 func runFmt(names []string) error {
 	if len(names) == 0 {
 		names = []string{stdinName}
@@ -54,7 +65,7 @@ func runFmt(names []string) error {
 		if err != nil {
 			return err
 		}
-		tidy, err := docrun.Format(src)
+		tidy, err := formatInTime(src)
 		if err != nil {
 			return fmt.Errorf("%s: %w", name, err)
 		}

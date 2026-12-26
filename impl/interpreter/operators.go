@@ -20,12 +20,16 @@ func (interp *Interpreter) evalBinaryOp(b *ast.BinaryOp) (types.Type, error) {
 		return interp.evalTrailingPercentOff(b.Operator, b.Left, off)
 	}
 
-	left, err := interp.evalNode(b.Left)
+	evalOperand := interp.evalNode
+	if b.Operator == "^" {
+		evalOperand = interp.evalUnlimited
+	}
+	left, err := evalOperand(b.Left)
 	if err != nil {
 		return nil, err
 	}
 
-	right, err := interp.evalNode(b.Right)
+	right, err := evalOperand(b.Right)
 	if err != nil {
 		return nil, err
 	}
