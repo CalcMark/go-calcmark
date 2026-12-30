@@ -337,7 +337,7 @@ func (s *Server) evaluateAs(ctx context.Context, source string, editingLine int,
 	if !s.runEvaluation(ctx, snap, doc) {
 		return snap
 	}
-	snap.Diagnostics = append(snap.Diagnostics, collectSuggestions(snap)...)
+	snap.Diagnostics = append(snap.Diagnostics, collectSuggestions(ctx, snap)...)
 	snap.Diagnostics = append(snap.Diagnostics, frontmatterNamespaceDiagnostics(doc.GetFrontmatter())...)
 	snap.Diagnostics = append(snap.Diagnostics, noValueDiagnostics(snap.missing, editingLine)...)
 	if mode == "" {
