@@ -1,6 +1,7 @@
 package lsp
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"strings"
@@ -29,7 +30,7 @@ type SuggestionData struct {
 
 // collectSuggestions finds suggestions for the evaluated calc lines of
 // snap. A line with an error, or with no value, gets none.
-func collectSuggestions(snap *DocumentSnapshot) []specDoc.Diagnostic {
+func collectSuggestions(ctx context.Context, snap *DocumentSnapshot) []specDoc.Diagnostic {
 	if snap.Document == nil || snap.Evaluator == nil {
 		return nil
 	}
@@ -50,6 +51,9 @@ func collectSuggestions(snap *DocumentSnapshot) []specDoc.Diagnostic {
 		}
 		lineOff := implDoc.BlockLineOffset(snap.Document, node.ID)
 		for i, line := range cb.Source() {
+			if ctx.Err() != nil {
+				return out
+			}
 			if erroredLines[i+1] {
 				continue
 			}
